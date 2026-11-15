@@ -795,9 +795,10 @@ donanımda duruyor. Bu yüzden kasanın "kaydı" kendi PIN'i oldu, parmak izi on
 
 ## F. Gürültüyü patlat — eğlence modu
 
-Pano'ya bir kart ekledim. En gürültülü uygulamalar, büyüklüğü bildirim sayısına
-göre değişen baloncuklar olarak yüzüyor ve birbirinden sekiyor. Dokununca
-parçacıklarla patlıyor, "+sayı" yükseliyor, skor sayarak artıyor.
+Uygulamalar sekmesine bir kart ekledim. En gürültülü uygulamalar, büyüklüğü
+bildirim sayısına göre değişen baloncuklar olarak yüzüyor ve birbirinden
+sekiyor. Dokununca parçacıklarla patlıyor, "+sayı" yükseliyor, skor sayarak
+artıyor.
 
 - Sonunda en gürültülü uygulama ve Android'in o uygulamaya ait bildirim
   ayarlarını tek dokunuşla açan bir düğme. Orada kapatılan bildirimler arşive de
@@ -818,7 +819,77 @@ parçacıklarla patlıyor, "+sayı" yükseliyor, skor sayarak artıyor.
   `excludeSemantics` alt öğelerin dokunma eylemini de siliyordu. Eylemler artık
   doğrudan bu düğümlerde ve seçili sekme "seçili" olarak okunuyor
 
-## H. Mühendislik
+## H. Yeni arayüz — Sohbetler, Material 3, ölçülen erişilebilirlik
+
+Uygulama işini yapıyordu ama bir bildirim kaydı gibi görünüyordu: Pano'da
+yarışan degrade kartlar, neyle kıyaslanacağı belli olmayan sayılar, eklendiği
+sırayla dizilmiş ayarlar. Benzer uygulamalara baktım (Notisave, WAMR ve bildirim
+geçmişi tutan diğerleri); ortak noktaları mesajları kişiye göre sohbet olarak
+göstermek. Yapıyı buna göre yeniden kurdum.
+
+**Dört sekme, her biri tek bir soruya cevap veriyor**
+
+- **Sohbetler** — "Bana kim ne yazdı?" Mesajlar uygulamaya ve kişiye göre
+  gruplanıyor; satırda son mesaj, okunmamış ve gönderenin sildiği mesaj sayısı
+  var. Sohbetin içinde mesajlar gün başlıklarının altında baloncuklarda,
+  fotoğraflar yerinde. Gönderenin sildiği mesaj yerinde duruyor, çerçeveli ve
+  "Gönderen sildi" etiketiyle. Alt menüdeki sekme okunmamışları sayıyor
+- **Bildirimler** — Arşivin tamamı: arama geçmişi, tarih aralığı, okunmamış,
+  yıldızlı, fotoğraflı, gönderenin sildiği ve etiketli süzgeçleri, son kodlar
+- **Uygulamalar** — Pano kalktı. Yerine bugünün sayısını dünküyle kıyaslayan
+  bir etkinlik kartı (dokununca İstatistikler), "Gürültüyü patlat" ve en
+  gürültülüden başlayan uygulama listesi geldi
+- **Ayarlar** — Ne saklanır, kim görür, ne zaman uyarır: Gizlilik ve güvenlik,
+  Uyarılar, Fotoğraflar, Depolama ve yedek, Görünüm, Hakkında. Tema ve dil artık
+  bölümlü düğmelerle seçiliyor
+
+**Tek renk sistemi**
+
+Eski sabit palet açık ve koyu temada aynı anda doğru olamıyordu: koyu
+kartlardaki gri yazının kontrastı 2,2:1'di (WCAG en az 4,5:1 istiyor) ve bir
+kenarlık rengi ARGB sırasının tersiyle yazılmıştı. Artık bütün renk şeması tek bir marka
+indigosundan Material 3 ile üretiliyor; "silindi" ve "başarılı" tonları da aynı
+yoldan geliyor. Hiçbir ekran kendi rengini seçmiyor. Bileşenler de standart:
+Material 3 alt menü, kaydırınca küçülen büyük başlıklar, hap biçimli arama
+kutuları, süzgeç çipleri.
+
+**Tutarlılık**
+
+- Aynı şeye tek isim: "Geri çekildi" ile "silindi" karışıyordu, artık her yerde
+  "Gönderen sildi". Anlık uyarının başlığı da "Silinen mesaj saklandı"
+- Ayarlardaki her satırın simgesi aynı boyda bir kutuda; rengi ayarın açık mı,
+  kapalı mı, yıkıcı mı olduğunu söylüyor
+- İngilizcede "Vault lock" ile "Clear Old Notifications" aynı ekrandaydı; bütün
+  başlıklar Material'in önerdiği cümle düzeninde (Türkçede de)
+- Etkinlik kartında bugünün sayısının yanındaki en gürültülü uygulama sayısı tüm
+  zamanlara ait; kart artık bunu "Toplamda" diye söylüyor
+- Sessiz saatler satırı "bildirim yakalamayı duraklat" diyordu. Oysa Faz 10'dan
+  beri bildirimler sessiz saatlerde de saklanıyor, yalnızca anlık uyarı
+  bekletiliyor; metin artık bunu söylüyor
+- Uygulama ayrıntısındaki "Geri al" sahteydi, satır hemen siliniyordu. Artık
+  arşivdeki gibi 4 saniyelik gerçek bir pencere var
+- Türkçe arayüzde haftalık grafiğin gün adları İngilizceydi, bildirim
+  ayrıntısındaki tarih İngilizce sırayla yazılıyordu; ikisi de dile uyuyor.
+  Hakkında'daki İngilizce sabit metin kalktı
+
+**Erişilebilirlik bir testle ölçülüyor**
+
+`accessibility_test.dart` altı ana ekranı (Sohbetler, silinmiş mesajlı bir
+sohbet, Bildirimler, Uygulamalar, İstatistikler, Ayarlar) gerçekçi verilerle,
+Türkçe, açık ve koyu temada çiziyor. Pencereyi sayfanın tamamı görünene kadar
+büyütüp Flutter'ın kontrast (WCAG AA), 48 dp dokunma alanı ve etiket kurallarına
+göre denetliyor. Bulduğu ve düzelttiklerim:
+
+- 40 dp'lik süzgeç çipleri ve ekran okuyucunun 24 dp gördüğü arama kutusu
+- Etiketsiz anahtarlar (artık "WhatsApp saklansın" diye okunuyor)
+- Türkçede 94 piksel taşan "Son kodlar" başlığı
+- Ayarlarda açık mor zemin üstünde beyaz yazılı "Ekle" düğmesi (1,71:1). Testin
+  ilk hâli yalnızca ilk ekranı denetliyordu ve bunu kaçırmıştı; pencereyi
+  büyütmesi bu yüzden
+
+"Animasyonları kaldır" açıkken alt menünün göstergesi de artık kaymıyor.
+
+## I. Mühendislik
 
 - Sürüm **2.0.0+2** ve gerçek bir pubspec açıklaması
 - GitHub Actions (`.github/workflows/ci.yml`): her PR'da `flutter analyze`,
@@ -831,17 +902,18 @@ parçacıklarla patlıyor, "+sayı" yükseliyor, skor sayarak artıyor.
   Veritabanı yalnızca sürüm düşürmede sıfırlanıyor
 - Kotlin katmanının ilk birim testleri: `CodeExtractorTest` (13 test)
 
-## I. Doğrulama
+## J. Doğrulama
 
 | Kontrol | Sonuç |
 |---|---|
 | `flutter analyze` | **No issues found!** |
-| `flutter test` | **185/185 geçti** (önce 83) |
+| `flutter test` | **216/216 geçti** (önce 83) |
+| Erişilebilirlik denetimi | 6 ekran × 2 tema, hepsi geçti |
 | Kotlin birim testleri | **13/13 geçti** (önce hiç yoktu) |
-| `flutter build apk --release` | Başarılı, 58,3 MB |
+| `flutter build apk --release` | Başarılı, 58,8 MB |
 | Android 16 emülatörü, sürüm derlemesi | Her dilim uçtan uca denendi |
 
-## J. Hâlâ açık bırakılanlar
+## K. Hâlâ açık bırakılanlar
 
 - Android 15+ bazı telefonlarda doğrulama kodu içeren bildirimleri güvenilmeyen
   dinleyicilerden gizliyor. Emülatörde bu ayar kabuktan değiştirilemediği için
@@ -851,3 +923,5 @@ parçacıklarla patlıyor, "+sayı" yükseliyor, skor sayarak artıyor.
 - Şifreli yedeklerde hâlâ kimlik doğrulama (HMAC/AEAD) yok
 - Kotlin katmanında yalnızca kod çıkarıcının testi var; dinleyici, işçiler ve
   göçler cihazda elle deneniyor
+- Sohbetler, uygulamanın bildirim başlığına yazdığı ada göre gruplanıyor.
+  Rehberde adı değişen kişi yeni bir sohbet olarak başlıyor

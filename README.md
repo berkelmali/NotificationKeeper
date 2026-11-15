@@ -5,7 +5,7 @@
 ![Notification Keeper Banner](https://raw.githubusercontent.com/berkelmali/NotificationKeeper/main/assets/logo.png)
 
 **A modern, privacy-first notification management, OTP extraction, and analytics vault for Android.**  
-*Built with Flutter, Kotlin, Room DB, and Material 3 Glassmorphism.*
+*Built with Flutter, Kotlin, Room DB and Material 3.*
 
 [![CI](https://github.com/berkelmali/NotificationKeeper/actions/workflows/ci.yml/badge.svg)](https://github.com/berkelmali/NotificationKeeper/actions/workflows/ci.yml)
 [![Version](https://img.shields.io/badge/version-2.0.0-6366F1)](CHANGELOG.md)
@@ -14,10 +14,10 @@
 [![Kotlin](https://img.shields.io/badge/Kotlin-Android-7F52FF?logo=kotlin)](https://kotlinlang.org)
 [![Room Database](https://img.shields.io/badge/Storage-Room%20DB%20v7-4285F4?logo=sqlite)](https://developer.android.com/training/data-storage/room)
 [![Security](https://img.shields.io/badge/Security-AES--256%20%2B%20PIN%20%2B%20Fingerprint-10B981)](#-security--privacy-first-architecture)
-[![Localization](https://img.shields.io/badge/Languages-EN%20%7C%20TR-purple)](#-multi-language-support)
+[![Localization](https://img.shields.io/badge/Languages-EN%20%7C%20TR-purple)](#-11-multi-language-support--material-3-design)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/berkelmali/NotificationKeeper/pulls)
 
-[Features](#-key-features) • [Architecture](#-system-architecture) • [Getting Started](#-getting-started) • [Security](#-security--privacy-first-architecture) • [Project Structure](#-project-structure) • [License](#-license)
+[The App](#-the-app-at-a-glance) • [Features](#-key-features) • [Architecture](#-system-architecture) • [Getting Started](#-getting-started) • [Security](#-security--privacy-first-architecture) • [Project Structure](#-project-structure) • [License](#-license)
 
 </div>
 
@@ -30,6 +30,19 @@
 Everything runs **100% locally on your device**. No external servers, no tracking, no ads, and no telemetry.
 
 Two things set it apart from a plain notification log: the **[Recall Radar](#-12-recall-radar--catch-deleted-messages)** flags messages whose sender tried to unsend them, and the **[Code Shredder](#-13-code-shredder--ephemeral-verification-codes)** destroys captured verification codes once they expire, so yesterday's archive stops being today's liability.
+
+---
+
+## 🧭 The App at a Glance
+
+Four tabs, each answering one question:
+
+| Tab | The question it answers | What is on it |
+|---|---|---|
+| 💬 **Chats** | *What did people write to me?* | Messages grouped by person and app, newest chat first, like a messenger. Each row shows the last message, how many are unread and how many the sender deleted. Inside a chat, messages sit in bubbles under day headers, photos are shown in place, and a message the sender deleted stays readable, marked *Deleted by sender*. |
+| 🔔 **Notifications** | *What arrived, from anything?* | The whole archive: search with recent searches, a date range, filters (unread, starred, photos, deleted by sender, tagged, by tag, by app) and the recent codes ribbon. Swipe to delete — with a real undo. |
+| 📱 **Apps** | *Who is making the noise?* | Today's activity compared with yesterday, opening full statistics; *Pop the noise*; and which apps are kept, the loudest first. |
+| ⚙️ **Settings** | *What is kept, who can see it, when am I told?* | Grouped by decision: Privacy (vault, code shredder, notification access), Alerts (keyword radar, quiet hours), Photos, Storage (retention, backup), Appearance and About. |
 
 ---
 
@@ -74,7 +87,7 @@ Two things set it apart from a plain notification log: the **[Recall Radar](#-12
 ### ⏳ 7. Granular App Controls & Quiet Hours
 - **Per-App Monitoring**: Selectively enable or disable notification recording for specific apps.
 - **Per-App Temporary Snooze**: Snooze logging for specific noisy apps for 1 hour, 8 hours, or 24 hours.
-- **Quiet Hours (Do Not Disturb)**: Schedule quiet windows where notifications keep being archived but no instant alert popup is raised. Nothing is dropped — the dashboard shows how many were captured quietly.
+- **Quiet Hours (Do Not Disturb)**: Schedule quiet windows where notifications keep being archived but no instant alert popup is raised. Nothing is dropped — Statistics shows how many were captured quietly.
 
 ### 🧹 8. Automated Data Hygiene & Retention
 - **WorkManager Auto-Cleanup**: Set automated background retention policies (Keep Forever, 3, 7, 30, or 90 days).
@@ -88,16 +101,18 @@ Two things set it apart from a plain notification log: the **[Recall Radar](#-12
 ### 📱 10. Native Home Screen Widget
 - **Launcher Widget**: Native Android AppWidget (`NotificationWidgetProvider`) displaying the 4 most recent notifications right on your home screen with real-time updates.
 
-### 🌐 11. Multi-Language Support & Glassmorphic UI
+### 🌐 11. Multi-Language Support & Material 3 Design
 - **Languages**: Full localization for English (`en`) and Turkish (`tr`), covering the Flutter UI as well as the alerts the native listener posts.
-- **Modern Design**: Ultra-sleek dark and light themes, subtle gradients, Glassmorphic cards, card-shaped skeleton loaders, and edge-to-edge layout.
-- **Motion With Manners**: One indicator slides between tabs (with a haptic tick), a new tab fades in with a slight zoom, and counters count up in same-width digits so they never jitter. Android's *Remove animations* setting turns all of it off.
-- **Screen-Reader Ready**: Every key of the vault's PIN pad and every tab can be pressed with TalkBack, and the selected tab is announced as selected.
+- **One Colour System**: The whole light and dark colour scheme is generated from a single brand indigo (Material 3, `DynamicSchemeVariant.fidelity`), plus two extra tones for *deleted* and *success* derived the same way. No screen picks its own colours, so nothing drifts between screens or themes.
+- **Familiar Components**: The standard Material 3 navigation bar (with an unread badge on Chats), large titles that collapse on scroll, pill-shaped search fields, filter chips, segmented buttons for theme and language, and card-shaped skeleton loaders.
+- **Motion With Manners**: The navigation indicator slides between tabs (with a haptic tick), a new tab fades in with a slight zoom, and counters count up in same-width digits so they never jitter. Android's *Remove animations* setting turns all of it off.
+- **Accessible, and Tested That Way**: Every main screen is rendered in both themes, in Turkish, with realistic data, and checked by an automated test against WCAG AA text contrast, Android's 48 dp touch target and a label on everything that can be tapped. Every key of the vault's PIN pad and every tab can be pressed with TalkBack, and the selected tab is announced as selected.
 
 ### ↩️ 12. Recall Radar — Catch Deleted Messages
-- **Withdrawal Detection**: Android tells a listener *why* a notification disappeared. When the posting app pulls one back within seconds of sending it — exactly what a messaging app does the moment a sender deletes ("unsends") a message — the archived copy is flagged as **Recalled**.
+- **Withdrawal Detection**: Android tells a listener *why* a notification disappeared. When the posting app pulls one back within seconds of sending it — exactly what a messaging app does the moment a sender deletes ("unsends") a message — the archived copy is flagged as **Deleted by sender**.
 - **Your Copy Survives**: The message text was already saved; only the fact that someone tried to take it back is new information.
-- **Dedicated Filter & Alert**: A `↩️ Recalled` chip appears in the archive as soon as something is withdrawn, a dashboard counter tracks it, and an optional instant alert tells you the moment it happens.
+- **Dedicated Filter & Alert**: A *Deleted by sender* filter appears in the archive as soon as something is withdrawn, the chat's row counts the deleted messages, Statistics tracks them, and an optional instant alert tells you the moment it happens.
+- **Still Readable in the Chat**: In Chats, the deleted message keeps its place in the conversation, outlined and marked *Deleted by sender* — photo included.
 - **Honest by Design**: Apps also cancel their own notifications innocently, so this is a strong signal, not proof. The detector requires a near-instant withdrawal *and* a conversation-style notification, and the UI says "the message **may** have been deleted" rather than asserting it.
 
 ### 🔥 13. Code Shredder — Ephemeral Verification Codes
@@ -108,7 +123,7 @@ Two things set it apart from a plain notification log: the **[Recall Radar](#-12
 - **Off by Default**: Destroying data is never turned on behind a user's back.
 
 ### 🫧 14. Pop the Noise — a Fun Mode
-- **Your Noise, as Bubbles**: The dashboard's *Pop the noise* card turns your noisiest apps into floating bubbles, each sized by how many notifications that app sent. They drift and bounce off each other.
+- **Your Noise, as Bubbles**: The *Pop the noise* card on the Apps tab turns your noisiest apps into floating bubbles, each sized by how many notifications that app sent. They drift and bounce off each other.
 - **Burst Them**: A tap pops a bubble with particles, a haptic thump and a `+count` that floats away while the score counts up.
 - **Then Do Something About It**: The summary names the loudest app and opens Android's own notification settings for it in one tap — and says plainly that notifications turned off there won't reach the archive either.
 - **Calm Mode**: With *Remove animations* on, the bubbles sit still in a grid and simply disappear when tapped.
@@ -145,13 +160,13 @@ flowchart TD
         REPO --> SP[SettingsProvider]
         REPO --> STP[StatsProvider]
         
-        GUARD{Vault} -->|Unlocked| UI[Material 3 Glassmorphic UI]
+        GUARD{Vault} -->|Unlocked| UI[Material 3 UI]
         GUARD -->|Locked| LOCK[VaultLockScreen: PIN + fingerprint]
         
-        UI --> DASH[Dashboard Screen]
-        UI --> ARCH[Archive & Search Screen]
-        UI --> APPS[Apps Management Screen]
-        UI --> SETT[Settings & Security Screen]
+        UI --> CHATS[Chats: messages grouped into conversations]
+        UI --> ARCH[Notifications: archive & search]
+        UI --> APPS[Apps: activity, statistics & Pop the noise]
+        UI --> SETT[Settings: privacy, alerts, storage]
     end
 ```
 
@@ -183,6 +198,7 @@ flowchart TD
 
 ### Known limits, stated plainly
 - **Recall Radar is a heuristic** (see feature 12) — a strong signal that a message was withdrawn, not a guarantee.
+- **Chats are grouped by app and by the name the app puts in the notification's title.** A contact renamed in the phone book starts a new chat, and an app that puts something other than the chat's name there groups less neatly.
 - The vault is an **access lock**: the archive sits in the app's private storage and is not separately encrypted, and *Forgot PIN* trusts the phone's screen lock.
 - Encrypted backups are **not authenticated** (no HMAC/AEAD). A wrong passphrase is caught by padding and JSON validation rather than by a MAC, and a tampered file is detected only if it fails to parse.
 - The **Kotlin layer is mostly untested**: only the code extractor has JVM unit tests. The listener, the workers and the Room migrations are covered by manual device testing only.
@@ -273,16 +289,17 @@ NotificationKeeper/
 │   │       └── vault_service.dart                  # Vault PIN: PBKDF2 hash & attempt limit
 │   ├── domain/
 │   │   ├── apps/known_apps.dart                    # Verified names for apps not installed
-│   │   └── models/                                 # Notification, AppInfo & Stats models
+│   │   └── models/                                 # Notification, Conversation, AppInfo & Stats
 │   ├── l10n/
 │   │   ├── app_en.arb                              # English localization template
 │   │   ├── app_tr.arb                              # Turkish localization
 │   │   └── generated/                              # flutter gen-l10n output (checked in)
 │   ├── presentation/
 │   │   ├── providers/                              # State management (Provider)
-│   │   ├── screens/                                # UI Screens (Dashboard, Archive, Settings, etc.)
-│   │   ├── theme/                                  # AppTheme & AppColors design tokens
-│   │   └── widgets/                                # GlassCard, Heatmap, OTP Ribbon, etc.
+│   │   ├── screens/                                # Chats, Notifications, Apps, Statistics, Settings…
+│   │   ├── theme/                                  # Material 3 theme, AppTokens, spacing & radii
+│   │   ├── util/chat_time.dart                     # "14:05 / Yesterday / Monday" chat times
+│   │   └── widgets/                                # AppCard, ChatAvatar, Heatmap, Recent codes…
 │   └── main.dart                                   # App entrypoint & theme initialization
 ├── test/                                           # Automated unit and widget tests
 ├── tools/notification_simulator/                   # Test app that posts & unsends photo messages
@@ -307,14 +324,17 @@ Test suite includes:
 - **`notification_provider_test.dart`**: Archive filtering, the `recalled` filter mode, and the guarantee that the shred pass runs *before* the archive is read — and never blocks it if it fails.
 - **`backup_service_test.dart`**: AES-256 round-trip, per-backup random salt and IV, restoring legacy (pre-PBKDF2) backups, invalid passphrase rejection, corruption handling.
 - **`settings_provider_test.dart`**: SharedPreferences persistence for retention days, keyword radar, biometric flags, and the code-shred window.
-- **`app_info_model_test.dart`** / **`stats_model_test.dart`**: App preferences, snooze state, and dashboard aggregates.
+- **`app_info_model_test.dart`** / **`stats_model_test.dart`**: App preferences, snooze state, and the statistics aggregates (including a given day's count, for today versus yesterday).
+- **`conversation_test.dart`**: What counts as a message (group summaries never do), grouping by app and chat name — with "(2 messages)" counters stripped — and chats sorted by their latest message.
+- **`chat_time_test.dart`**: Chat times and day headers — a time today, *Yesterday*, a weekday within the week, a date after that — counted in calendar days.
 - **`vault_service_test.dart`**: PIN format, salted hashing (the PIN itself is never stored), the attempt limit and escalating lockout, and that a restart does not reset it.
 - **`vault_provider_test.dart`**: Fingerprint unlock only ever on top of a PIN, how an unlock attempt ended, and the round trip to Android's fingerprint settings.
 - **`vault_lock_screen_test.dart`**: Re-lock timing, and the lock covering any screen left open on top — unlocking returns to it.
 - **`pin_pad_test.dart`**: The keypad, length limits, the wrong-PIN reset, and the lockout countdown format.
 - **`recent_codes_widget_test.dart`**: OTP filtering, copy-to-clipboard actions, and auto-masking timer.
 - **`noise_pop_screen_test.dart`**: Pop the noise — which apps become bubbles and how big, scoring, the summary and its "turn down" button, playing again, and that the game stops asking for frames once it is over.
-- **`animated_counter_test.dart`** / **`custom_bottom_nav_test.dart`**: Counting up, reduced motion, same-width digits; tab taps and the selected tab announced to screen readers.
+- **`animated_counter_test.dart`** / **`app_navigation_bar_test.dart`**: Counting up, reduced motion, same-width digits; the four tabs, the unread badge (capped at 99+), the selected tab announced to screen readers, and an indicator that stops sliding when animations are removed.
+- **`accessibility_test.dart`**: The design audit — Chats, a chat with a deleted message, Notifications, Apps, Statistics and Settings, each rendered in the dark and the light theme in Turkish with realistic data, against Flutter's text-contrast (WCAG AA), 48 dp touch-target and tap-label guidelines.
 - **`app_picker_screen_test.dart`**: The first-run picker — which apps start ticked, keeping and skipping, search, and that anyone already keeping an app is never asked.
 
 The Kotlin code extractor has JVM unit tests of its own (run from `android/`):
