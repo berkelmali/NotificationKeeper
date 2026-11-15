@@ -7,11 +7,13 @@
 **A modern, privacy-first notification management, OTP extraction, and analytics vault for Android.**  
 *Built with Flutter, Kotlin, Room DB, and Material 3 Glassmorphism.*
 
+[![CI](https://github.com/berkelmali/NotificationKeeper/actions/workflows/ci.yml/badge.svg)](https://github.com/berkelmali/NotificationKeeper/actions/workflows/ci.yml)
+[![Version](https://img.shields.io/badge/version-2.0.0-6366F1)](CHANGELOG.md)
 [![GitHub License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Dart SDK](https://img.shields.io/badge/Dart%20SDK-%5E3.10.7-02569B?logo=dart)](https://dart.dev)
 [![Kotlin](https://img.shields.io/badge/Kotlin-Android-7F52FF?logo=kotlin)](https://kotlinlang.org)
 [![Room Database](https://img.shields.io/badge/Storage-Room%20DB%20v7-4285F4?logo=sqlite)](https://developer.android.com/training/data-storage/room)
-[![Security](https://img.shields.io/badge/Security-AES--256%20%2B%20Biometric-10B981)](#-security--privacy-first-architecture)
+[![Security](https://img.shields.io/badge/Security-AES--256%20%2B%20PIN%20%2B%20Fingerprint-10B981)](#-security--privacy-first-architecture)
 [![Localization](https://img.shields.io/badge/Languages-EN%20%7C%20TR-purple)](#-multi-language-support)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/berkelmali/NotificationKeeper/pulls)
 
@@ -88,7 +90,9 @@ Two things set it apart from a plain notification log: the **[Recall Radar](#-12
 
 ### 🌐 11. Multi-Language Support & Glassmorphic UI
 - **Languages**: Full localization for English (`en`) and Turkish (`tr`), covering the Flutter UI as well as the alerts the native listener posts.
-- **Modern Design**: Ultra-sleek dark and light themes, subtle gradients, Glassmorphic cards, Shimmer loaders, and edge-to-edge layout.
+- **Modern Design**: Ultra-sleek dark and light themes, subtle gradients, Glassmorphic cards, card-shaped skeleton loaders, and edge-to-edge layout.
+- **Motion With Manners**: One indicator slides between tabs (with a haptic tick), a new tab fades in with a slight zoom, and counters count up in same-width digits so they never jitter. Android's *Remove animations* setting turns all of it off.
+- **Screen-Reader Ready**: Every key of the vault's PIN pad and every tab can be pressed with TalkBack, and the selected tab is announced as selected.
 
 ### ↩️ 12. Recall Radar — Catch Deleted Messages
 - **Withdrawal Detection**: Android tells a listener *why* a notification disappeared. When the posting app pulls one back within seconds of sending it — exactly what a messaging app does the moment a sender deletes ("unsends") a message — the archived copy is flagged as **Recalled**.
@@ -102,6 +106,12 @@ Two things set it apart from a plain notification log: the **[Recall Radar](#-12
 - **History Survives**: The notification row is kept, so the archive still records *that* a code arrived from an app at a given time. Only the secret is destroyed.
 - **Runs While Closed**: A WorkManager job shreds on a schedule; the app also runs a pass on launch and on every archive refresh, so nothing expired is ever drawn on screen.
 - **Off by Default**: Destroying data is never turned on behind a user's back.
+
+### 🫧 14. Pop the Noise — a Fun Mode
+- **Your Noise, as Bubbles**: The dashboard's *Pop the noise* card turns your noisiest apps into floating bubbles, each sized by how many notifications that app sent. They drift and bounce off each other.
+- **Burst Them**: A tap pops a bubble with particles, a haptic thump and a `+count` that floats away while the score counts up.
+- **Then Do Something About It**: The summary names the loudest app and opens Android's own notification settings for it in one tap — and says plainly that notifications turned off there won't reach the archive either.
+- **Calm Mode**: With *Remove animations* on, the bubbles sit still in a grid and simply disappear when tapped.
 
 ---
 
@@ -156,8 +166,8 @@ flowchart TD
 | **Local Database** | Native Android **Room ORM** (v7 schema migration pipeline) |
 | **Background Tasks** | Android Jetpack **WorkManager** (`androidx.work:work-runtime-ktx`) |
 | **State Management** | [Provider](https://pub.dev/packages/provider) (`^6.1.5`) |
-| **Security & Auth** | [local_auth](https://pub.dev/packages/local_auth), [encrypt](https://pub.dev/packages/encrypt) (AES-256), [pointycastle](https://pub.dev/packages/pointycastle) (PBKDF2-HMAC-SHA256), [crypto](https://pub.dev/packages/crypto) (SHA-256) |
-| **Charts & Visuals** | [fl_chart](https://pub.dev/packages/fl_chart), [shimmer](https://pub.dev/packages/shimmer), [google_fonts](https://pub.dev/packages/google_fonts) |
+| **Security & Auth** | [androidx.biometric](https://developer.android.com/jetpack/androidx/releases/biometric) (BiometricPrompt + Keystore), [local_auth](https://pub.dev/packages/local_auth), [encrypt](https://pub.dev/packages/encrypt) (AES-256), [pointycastle](https://pub.dev/packages/pointycastle) (PBKDF2-HMAC-SHA256), [crypto](https://pub.dev/packages/crypto) (SHA-256) |
+| **Charts & Visuals** | [fl_chart](https://pub.dev/packages/fl_chart), [shimmer](https://pub.dev/packages/shimmer) |
 | **Localization** | `flutter_localizations`, ARB generation (`app_en.arb`, `app_tr.arb`) |
 | **File I/O & Sharing** | [file_picker](https://pub.dev/packages/file_picker), [share_plus](https://pub.dev/packages/share_plus), [path_provider](https://pub.dev/packages/path_provider) |
 
@@ -183,7 +193,7 @@ flowchart TD
 
 ### Prerequisites
 - [Flutter SDK](https://docs.flutter.dev/get-started/install) — any version whose bundled **Dart SDK satisfies `^3.10.7`** (see `pubspec.yaml`). Check yours with `flutter --version`.
-- [Android Studio](https://developer.android.com/studio) / Android SDK (API Level 21+ / Target SDK 34)
+- [Android Studio](https://developer.android.com/studio) / Android SDK — the app runs on Android 7.0 (API 24) and later, and targets API 36
 - Java Development Kit (JDK 17 recommended)
 
 ### Installation & Run
@@ -213,6 +223,13 @@ flowchart TD
    ```bash
    flutter build apk --release
    ```
+   With no signing details the release build is signed with the debug key, which is fine for installing it yourself. To sign with your own key, create `android/key.properties` (it is gitignored, like any `.jks`):
+   ```properties
+   storeFile=/absolute/path/to/upload-keystore.jks
+   storePassword=<store password>
+   keyAlias=upload
+   keyPassword=<key password>
+   ```
 
 ### ⚙️ Granting Notification Access
 Upon first launch:
@@ -228,24 +245,34 @@ Upon first launch:
 ```
 NotificationKeeper/
 ├── android/
-│   └── app/src/main/
-│       ├── AndroidManifest.xml
-│       ├── kotlin/com/example/notification_keeper/
-│       │   ├── app/MainActivity.kt                # Platform MethodChannel handler
-│       │   ├── data/
-│       │   │   ├── database/AppDatabase.kt         # Room DB instance & migration v1-v7
-│       │   │   ├── dao/NotificationDao.kt          # SQLite Data Access Object
-│       │   │   └── entity/NotificationEntity.kt    # Notification & Preference entities
-│       │   ├── service/NotificationListener.kt     # Interceptor + Recall Radar
-│       │   ├── widget/NotificationWidgetProvider.kt# Android Home Screen Widget
-│       │   ├── worker/RetentionWorker.kt           # WorkManager daily cleanup job
-│       │   └── worker/CodeShredWorker.kt           # WorkManager OTP shredder
-│       └── res/                                    # Widget layouts, icons & XML strings
+│   └── app/src/
+│       ├── main/
+│       │   ├── AndroidManifest.xml
+│       │   ├── kotlin/com/example/notification_keeper/
+│       │   │   ├── app/MainActivity.kt                # Platform MethodChannel handler
+│       │   │   ├── apps/AppCatalog.kt                  # Real app names & icons from Android
+│       │   │   ├── data/
+│       │   │   │   ├── database/AppDatabase.kt         # Room DB instance & migration v1-v7
+│       │   │   │   ├── dao/NotificationDao.kt          # SQLite Data Access Object
+│       │   │   │   └── entity/NotificationEntity.kt    # Notification & Preference entities
+│       │   │   ├── service/NotificationListener.kt     # Interceptor + Recall Radar
+│       │   │   ├── service/CodeExtractor.kt            # Finds the one-time code in a message
+│       │   │   ├── service/NotificationImageStore.kt   # Keeps message photos (photo vault)
+│       │   │   ├── service/NotificationEvents.kt       # Live updates to the open archive
+│       │   │   ├── vault/BiometricGuard.kt             # Fingerprint unlock via a Keystore key
+│       │   │   ├── widget/NotificationWidgetProvider.kt# Android Home Screen Widget
+│       │   │   ├── worker/RetentionWorker.kt           # WorkManager daily cleanup job
+│       │   │   └── worker/CodeShredWorker.kt           # WorkManager OTP shredder
+│       │   └── res/                                    # Widget layouts, icons & XML strings
+│       └── test/                                       # Kotlin unit tests (JVM)
 ├── lib/
 │   ├── data/
 │   │   ├── repositories/notification_repository.dart# MethodChannel communication bridge
-│   │   └── services/backup_service.dart            # AES-256 backup & restore logic
+│   │   └── services/
+│   │       ├── backup_service.dart                 # AES-256 backup & restore logic
+│   │       └── vault_service.dart                  # Vault PIN: PBKDF2 hash & attempt limit
 │   ├── domain/
+│   │   ├── apps/known_apps.dart                    # Verified names for apps not installed
 │   │   └── models/                                 # Notification, AppInfo & Stats models
 │   ├── l10n/
 │   │   ├── app_en.arb                              # English localization template
@@ -258,6 +285,8 @@ NotificationKeeper/
 │   │   └── widgets/                                # GlassCard, Heatmap, OTP Ribbon, etc.
 │   └── main.dart                                   # App entrypoint & theme initialization
 ├── test/                                           # Automated unit and widget tests
+├── tools/notification_simulator/                   # Test app that posts & unsends photo messages
+├── .github/workflows/ci.yml                        # CI: analyze, tests, Kotlin unit tests
 ├── pubspec.yaml                                    # Dependencies & asset declarations
 ├── LICENSE                                         # MIT License
 └── README.md                                       # Project documentation
@@ -284,6 +313,8 @@ Test suite includes:
 - **`vault_lock_screen_test.dart`**: Re-lock timing, and the lock covering any screen left open on top — unlocking returns to it.
 - **`pin_pad_test.dart`**: The keypad, length limits, the wrong-PIN reset, and the lockout countdown format.
 - **`recent_codes_widget_test.dart`**: OTP filtering, copy-to-clipboard actions, and auto-masking timer.
+- **`noise_pop_screen_test.dart`**: Pop the noise — which apps become bubbles and how big, scoring, the summary and its "turn down" button, playing again, and that the game stops asking for frames once it is over.
+- **`animated_counter_test.dart`** / **`custom_bottom_nav_test.dart`**: Counting up, reduced motion, same-width digits; tab taps and the selected tab announced to screen readers.
 - **`app_picker_screen_test.dart`**: The first-run picker — which apps start ticked, keeping and skipping, search, and that anyone already keeping an app is never asked.
 
 The Kotlin code extractor has JVM unit tests of its own (run from `android/`):
@@ -295,6 +326,8 @@ The Kotlin code extractor has JVM unit tests of its own (run from `android/`):
 - **`CodeExtractorTest.kt`**: English and Turkish messages (upper case, without Turkish letters), codes before or after the word or split in two, and the traps — phone numbers, amounts, years, dates and times.
 
 `flutter analyze` is clean — zero infos, warnings or errors.
+
+**Continuous integration** ([`ci.yml`](.github/workflows/ci.yml)) runs on every pull request and every push to `main`: `flutter analyze`, `flutter test`, a check that the checked-in translations match `flutter gen-l10n`, and the Kotlin unit tests.
 
 > The rest of the Kotlin layer (listener, workers, Room migrations) has no automated tests. Migration `v6 → v7` in particular is worth exercising once on a device that already has data before shipping.
 
