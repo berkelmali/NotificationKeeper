@@ -144,8 +144,14 @@ class _NoisePopScreenState extends State<NoisePopScreen> with SingleTickerProvid
       final rows = (_bubbles.length / columns).ceil().clamp(1, 99);
       final cellW = size.width / columns;
       final cellH = math.min(cellW, size.height / rows);
+      // Centred as a block, so a few bubbles do not hang at the top of an
+      // empty screen; a last, shorter row is centred too.
+      final top = (size.height - rows * cellH) / 2;
       for (var i = 0; i < _bubbles.length; i++) {
-        _bubbles[i].position = Offset(cellW * (i % columns + 0.5), cellH * (i ~/ columns + 0.5));
+        final row = i ~/ columns;
+        final inRow = math.min(columns, _bubbles.length - row * columns);
+        final left = (size.width - inRow * cellW) / 2;
+        _bubbles[i].position = Offset(left + cellW * (i % columns + 0.5), top + cellH * (row + 0.5));
         _bubbles[i].velocity = Offset.zero;
       }
       return;

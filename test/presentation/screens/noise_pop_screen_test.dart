@@ -118,6 +118,18 @@ void main() {
     expect(find.text('All quiet!'), findsNothing);
   });
 
+  testWidgets('with reduced motion the bubbles sit still in a centred grid', (tester) async {
+    await pumpGame(tester, apps);
+    final first = tester.getCenter(bubble('com.instagram.android'));
+    final second = tester.getCenter(bubble('com.whatsapp'));
+    final third = tester.getCenter(bubble('com.google.android.youtube'));
+
+    expect(first.dy, second.dy, reason: 'side by side in the first row');
+    expect(third.dx, closeTo((first.dx + second.dx) / 2, 0.5), reason: 'a short last row is centred');
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.getCenter(bubble('com.whatsapp')), second, reason: 'nothing drifts');
+  });
+
   testWidgets('with nothing to pop it says so', (tester) async {
     await pumpGame(tester, const []);
     expect(find.textContaining('Nothing to pop yet'), findsOneWidget);
