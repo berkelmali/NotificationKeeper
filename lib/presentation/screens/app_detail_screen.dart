@@ -1,431 +1,219 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import '../../data/repositories/notification_repository.dart';
-import '../../domain/models/notification_model.dart';
 import '../../domain/models/app_info_model.dart';
-import '../theme/app_colors.dart';
+import '../../domain/models/notification_model.dart';
+import '../../l10n/generated/app_localizations.dart';
+import '../providers/app_list_provider.dart';
+import '../providers/notification_provider.dart';
+import '../theme/app_tokens.dart';
+import '../util/chat_time.dart';
+import '../widgets/app_icon_widget.dart';
+import '../widgets/date_header.dart';
 import '../widgets/notification_card.dart';
 import '../widgets/notification_detail_sheet.dart';
-import '../widgets/shimmer_loading.dart';
-import '../widgets/date_header.dart';
-import '../widgets/app_icon_widget.dart';
-import '../providers/notification_provider.dart';
-import '../providers/app_list_provider.dart';
-import '../../l10n/generated/app_localizations.dart';
 
-/// Feature 6 (Clone from Past Notifications): App-specific notification detail page
-/// Shows all notifications from a single app with stats and timeline
-class AppDetailScreen extends StatefulWidget {
+/// One app's notifications, with its counts and a snooze.
+///
+/// It reads the archive live instead of keeping a copy of its own: the copy
+/// went stale (a star or a read in the details did not show here), and its
+/// "undo" only reloaded a row that was already gone from the database. Now a
+/// delete is the same real, undoable delete as everywhere else.
+class AppDetailScreen extends StatelessWidget {
   final String packageName;
   final String appName;
 
-  const AppDetailScreen({
-    super.key,
-    required this.packageName,
-    required this.appName,
-  });
+  const AppDetailScreen({super.key, required this.packageName, required this.appName});
 
-  @override
-  State<AppDetailScreen> createState() => _AppDetailScreenState();
-}
-
-class _AppDetailScreenState extends State<AppDetailScreen>
-    with SingleTickerProviderStateMixin {
-  final NotificationRepository _repo = NotificationRepository();
-  List<NotificationModel> _notifications = [];
-  bool _isLoading = true;
-  late AnimationController _animController;
-  late Animation<double> _fadeAnimation;
-
-  @override
-  void initState() {
-    super.initState();
-    _animController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 600),
-    );
-    _fadeAnimation = CurvedAnimation(
-      parent: _animController,
-      curve: Curves.easeOutCubic,
-    );
-    _loadNotifications();
-  }
-
-  @override
-  void dispose() {
-    _animController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _loadNotifications() async {
-    setState(() => _isLoading = true);
-    try {
-      _notifications = await _repo.getNotificationsByApp(widget.packageName);
-    } catch (e) {
-      debugPrint("Error loading app notifications: $e");
-    }
-    setState(() => _isLoading = false);
-    _animController.forward();
-  }
-
-  String _getDateLabel(DateTime date) {
-    final l10n = AppLocalizations.of(context)!;
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final yesterday = today.subtract(const Duration(days: 1));
-    final dateOnly = DateTime(date.year, date.month, date.day);
-
-    if (dateOnly == today) return l10n.dateGroupToday;
-    if (dateOnly == yesterday) return l10n.dateGroupYesterday;
-    if (now.difference(date).inDays < 7) return l10n.dateGroupThisWeek;
-    if (now.difference(date).inDays < 30) return l10n.dateGroupThisMonth;
+  static String _dayLabel(AppLocalizations l10n, DateTime date, DateTime now) {
+    final days = daysAgo(date, now);
+    if (days <= 0) return l10n.dateGroupToday;
+    if (days == 1) return l10n.dateGroupYesterday;
+    if (days < 7) return l10n.dateGroupThisWeek;
+    if (days < 30) return l10n.dateGroupThisMonth;
     return l10n.dateGroupOlder;
   }
 
-  List<dynamic> _buildGroupedList(List<NotificationModel> notifications) {
-    final List<dynamic> items = [];
-    String? lastLabel;
-
-    for (var i = 0; i < notifications.length; i++) {
-      final date = DateTime.fromMillisecondsSinceEpoch(notifications[i].timestamp);
-      final label = _getDateLabel(date);
-      if (label != lastLabel) {
-        items.add(label);
-        lastLabel = label;
-      }
-      items.add(notifications[i]);
-    }
-    return items;
-  }
-
-  void _showDetail(NotificationModel notification) {
-    final provider = Provider.of<NotificationProvider>(context, listen: false);
-    provider.markAsRead(notification.id);
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => ChangeNotifierProvider.value(
-        value: provider,
-        child: Consumer<NotificationProvider>(
-          builder: (context, p, _) {
-            final updated = p.allNotifications
-                .where((n) => n.id == notification.id)
-                .firstOrNull;
-            return NotificationDetailSheet(
-              notification: updated ?? notification,
-              onStarToggle: () => p.toggleStar(notification.id),
-              onDelete: () {
-                p.deleteNotification(notification.id);
-                _notifications.removeWhere((n) => n.id == notification.id);
-                setState(() {});
-              },
-            );
-          },
-        ),
-      ),
-    );
+  void _copy(BuildContext context, NotificationModel n) {
+    final l10n = AppLocalizations.of(context)!;
+    Clipboard.setData(ClipboardData(text: '${n.title ?? ''}\n${n.content ?? ''}'.trim()));
+    HapticFeedback.selectionClick();
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(l10n.copiedToClipboard), duration: const Duration(seconds: 2)));
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final color = AppColors.colorForPackage(widget.packageName);
     final l10n = AppLocalizations.of(context)!;
+    final provider = context.watch<NotificationProvider>();
+    final now = DateTime.now();
+    final notifications =
+        provider.allNotifications.where((n) => n.packageName == packageName && !provider.isPendingDelete(n.id)).toList()
+          ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+    final today = notifications
+        .where((n) => daysAgo(DateTime.fromMillisecondsSinceEpoch(n.timestamp), now) == 0)
+        .length;
+    final starred = notifications.where((n) => n.isStarred).length;
+
+    final items = <Object>[];
+    String? lastLabel;
+    for (final n in notifications) {
+      final label = _dayLabel(l10n, DateTime.fromMillisecondsSinceEpoch(n.timestamp), now);
+      if (label != lastLabel) {
+        items.add(label);
+        lastLabel = label;
+      }
+      items.add(n);
+    }
 
     return Scaffold(
       body: CustomScrollView(
         slivers: [
-          // ─── App Bar with Hero ───
-          SliverAppBar(
-            expandedHeight: 200,
-            pinned: true,
-            backgroundColor: isDark ? AppColors.surfaceDark : Colors.white,
-            leading: IconButton(
-              icon: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: (isDark ? Colors.black : Colors.white).withValues(alpha: 0.5),
-                  borderRadius: BorderRadius.circular(12),
+          SliverAppBar.large(
+            title: Row(
+              children: [
+                Hero(
+                  tag: 'app_icon_$packageName',
+                  child: AppIconWidget(packageName: packageName, appName: appName, size: 32),
                 ),
-                child: const Icon(Icons.arrow_back_rounded, size: 20),
-              ),
-              onPressed: () => Navigator.pop(context),
+                const SizedBox(width: Space.md),
+                Flexible(child: Text(appName, maxLines: 1, overflow: TextOverflow.ellipsis)),
+              ],
             ),
-            // New feature: per-app temporary snooze
             actions: [
-              Consumer<AppListProvider>(
-                builder: (context, appList, _) {
-                  AppInfoModel? current;
-                  try {
-                    current = appList.allApps.firstWhere((a) => a.packageName == widget.packageName);
-                  } catch (_) {
-                    current = null;
-                  }
-                  final isSnoozed = current?.isSnoozed ?? false;
-
-                  return PopupMenuButton<int>(
-                    icon: Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: (isSnoozed ? AppColors.warning : (isDark ? Colors.black : Colors.white))
-                            .withValues(alpha: isSnoozed ? 0.25 : 0.5),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(
-                        isSnoozed ? Icons.snooze_rounded : Icons.notifications_paused_outlined,
-                        size: 20,
-                        color: isSnoozed ? AppColors.warning : null,
-                      ),
-                    ),
-                    tooltip: isSnoozed ? l10n.snoozedLabel : l10n.snoozeTooltip,
-                    onSelected: (minutes) {
-                      if (minutes == -1) {
-                        appList.unsnoozeApp(widget.packageName);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(l10n.appUnsnoozed(widget.appName))),
-                        );
-                      } else {
-                        appList.snoozeApp(widget.packageName, minutes);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(l10n.appSnoozed(widget.appName))),
-                        );
-                      }
-                    },
-                    itemBuilder: (context) => [
-                      PopupMenuItem(value: 60, child: Text(l10n.snooze1Hour)),
-                      PopupMenuItem(value: 480, child: Text(l10n.snooze8Hours)),
-                      PopupMenuItem(value: 1440, child: Text(l10n.snooze24Hours)),
-                      if (isSnoozed) PopupMenuItem(value: -1, child: Text(l10n.cancelSnooze)),
-                    ],
-                  );
-                },
-              ),
-              const SizedBox(width: 8),
+              _SnoozeMenu(packageName: packageName, appName: appName),
+              const SizedBox(width: Space.sm),
             ],
-            flexibleSpace: FlexibleSpaceBar(
-              background: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      color.withValues(alpha: 0.3),
-                      isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
-                    ],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                  ),
-                ),
-                child: SafeArea(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const SizedBox(height: 20),
-                      Hero(
-                        tag: 'app_icon_${widget.packageName}',
-                        child: AppIconWidget(
-                          packageName: widget.packageName,
-                          appName: widget.appName,
-                          size: 64,
-                          fontSize: 26,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        widget.appName,
-                        style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        widget.packageName,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
           ),
-
-          // ─── Stats Row ───
           SliverToBoxAdapter(
-            child: FadeTransition(
-              opacity: _fadeAnimation,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                child: Row(
-                  children: [
-                    _MiniStat(
-                      label: l10n.statTotal,
-                      value: '${_notifications.length}',
-                      icon: Icons.notifications_rounded,
-                      color: color,
-                    ),
-                    const SizedBox(width: 12),
-                    _MiniStat(
-                      label: l10n.statToday,
-                      value: '$_todayCount',
-                      icon: Icons.today_rounded,
-                      color: AppColors.accent,
-                    ),
-                    const SizedBox(width: 12),
-                    _MiniStat(
-                      label: l10n.statStarred,
-                      value: '$_starredCount',
-                      icon: Icons.star_rounded,
-                      color: AppColors.warning,
-                    ),
-                  ],
-                ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(Space.page, 0, Space.page, Space.sm),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _Count(label: l10n.statTotal, value: notifications.length, icon: Icons.inventory_2_outlined),
+                  ),
+                  const SizedBox(width: Space.md),
+                  Expanded(
+                    child: _Count(label: l10n.statToday, value: today, icon: Icons.today_rounded),
+                  ),
+                  const SizedBox(width: Space.md),
+                  Expanded(
+                    child: _Count(label: l10n.statStarred, value: starred, icon: Icons.star_outline_rounded),
+                  ),
+                ],
               ),
             ),
           ),
-
-          // ─── Notification List ───
-          if (_isLoading)
-            const SliverFillRemaining(
-              child: ShimmerLoading(),
-            )
-          else if (_notifications.isEmpty)
+          if (notifications.isEmpty)
             SliverFillRemaining(
+              hasScrollBody: false,
               child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.inbox_rounded,
-                      size: 64,
-                      color: AppColors.textTertiary,
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      l10n.noNotifications,
-                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                            color: AppColors.textTertiary,
-                          ),
-                    ),
-                  ],
+                child: Text(
+                  l10n.noNotifications,
+                  style: context.text.bodyLarge?.copyWith(color: context.colors.onSurfaceVariant),
                 ),
               ),
             )
           else
-            SliverList(
-              delegate: SliverChildBuilderDelegate(
-                (context, index) {
-                  final grouped = _buildGroupedList(_notifications);
-                  if (index >= grouped.length) return null;
-
-                  final item = grouped[index];
-                  if (item is String) {
-                    return DateHeader(label: item);
-                  }
-                  final notification = item as NotificationModel;
-                  return NotificationCard(
-                    notification: notification,
-                    index: index,
-                    onTap: () => _showDetail(notification),
-                    onDismissed: () {
-                      final provider = Provider.of<NotificationProvider>(context, listen: false);
-                      provider.deleteNotification(notification.id);
-                      _notifications.removeWhere((n) => n.id == notification.id);
-                      setState(() {});
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(l10n.notificationDeleted),
-                          action: SnackBarAction(
-                            label: l10n.undoAction,
-                            textColor: AppColors.accent,
-                            onPressed: () => _loadNotifications(),
-                          ),
-                        ),
-                      );
-                    },
-                    onStarToggle: () {
-                      Provider.of<NotificationProvider>(context, listen: false)
-                          .toggleStar(notification.id);
-                    },
-                  );
-                },
-                childCount: _buildGroupedList(_notifications).length,
-              ),
+            SliverList.builder(
+              itemCount: items.length,
+              itemBuilder: (context, index) {
+                final item = items[index];
+                if (item is String) return DateHeader(label: item);
+                final n = item as NotificationModel;
+                return NotificationCard(
+                  notification: n,
+                  index: index,
+                  onTap: () => NotificationDetailSheet.show(context, n),
+                  onLongPress: () => _copy(context, n),
+                  onDismissed: () =>
+                      NotificationDetailSheet.deleteWithUndo(ScaffoldMessenger.of(context), provider, n.id, l10n),
+                );
+              },
             ),
+          const SliverToBoxAdapter(child: SizedBox(height: Space.xxl)),
+        ],
+      ),
+    );
+  }
+}
 
-          // Bottom padding
-          const SliverToBoxAdapter(
-            child: SizedBox(height: 32),
+class _Count extends StatelessWidget {
+  final String label;
+  final int value;
+  final IconData icon;
+
+  const _Count({required this.label, required this.value, required this.icon});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colors;
+    return Container(
+      padding: const EdgeInsets.all(Space.md),
+      decoration: BoxDecoration(color: cs.surfaceContainer, borderRadius: BorderRadius.circular(Radii.lg)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: cs.primary),
+          const SizedBox(height: Space.sm),
+          Text(
+            '$value',
+            style: context.text.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: context.text.labelMedium?.copyWith(color: cs.onSurfaceVariant),
           ),
         ],
       ),
     );
   }
-
-  int get _todayCount {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    return _notifications.where((n) {
-      final date = DateTime.fromMillisecondsSinceEpoch(n.timestamp);
-      return date.isAfter(today);
-    }).length;
-  }
-
-  int get _starredCount {
-    return _notifications.where((n) => n.isStarred).length;
-  }
 }
 
-class _MiniStat extends StatelessWidget {
-  final String label;
-  final String value;
-  final IconData icon;
-  final Color color;
+/// Pause one app for a while without switching it off for good.
+class _SnoozeMenu extends StatelessWidget {
+  final String packageName;
+  final String appName;
 
-  const _MiniStat({
-    required this.label,
-    required this.value,
-    required this.icon,
-    required this.color,
-  });
+  const _SnoozeMenu({required this.packageName, required this.appName});
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final l10n = AppLocalizations.of(context)!;
+    final appList = context.watch<AppListProvider>();
+    AppInfoModel? current;
+    for (final a in appList.allApps) {
+      if (a.packageName == packageName) current = a;
+    }
+    final snoozed = current?.isSnoozed ?? false;
+    final messenger = ScaffoldMessenger.of(context);
 
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: isDark ? 0.1 : 0.08),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: color.withValues(alpha: 0.2),
-            width: 0.5,
-          ),
-        ),
-        child: Column(
-          children: [
-            Icon(icon, color: color, size: 20),
-            const SizedBox(height: 6),
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-                color: color,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 10,
-                color: isDark ? AppColors.textTertiary : AppColors.textSecondaryLight,
-              ),
-            ),
-          ],
-        ),
-      ),
+    return PopupMenuButton<int>(
+      tooltip: snoozed ? l10n.snoozedLabel : l10n.snoozeTooltip,
+      icon: Icon(snoozed ? Icons.snooze_rounded : Icons.notifications_paused_outlined),
+      style: snoozed ? IconButton.styleFrom(backgroundColor: context.tokens.recalledContainer) : null,
+      onSelected: (minutes) {
+        if (minutes == -1) {
+          appList.unsnoozeApp(packageName);
+          messenger.showSnackBar(SnackBar(content: Text(l10n.appUnsnoozed(appName))));
+        } else {
+          appList.snoozeApp(packageName, minutes);
+          messenger.showSnackBar(SnackBar(content: Text(l10n.appSnoozed(appName))));
+        }
+      },
+      itemBuilder: (context) => [
+        PopupMenuItem(value: 60, child: Text(l10n.snooze1Hour)),
+        PopupMenuItem(value: 480, child: Text(l10n.snooze8Hours)),
+        PopupMenuItem(value: 1440, child: Text(l10n.snooze24Hours)),
+        if (snoozed) PopupMenuItem(value: -1, child: Text(l10n.cancelSnooze)),
+      ],
     );
   }
 }

@@ -47,6 +47,15 @@ class StatsModel {
     return sorted.first.value;
   }
 
+  /// Notifications on one calendar day, from the last-seven-days counts; 0
+  /// for a day outside them.
+  int countOn(DateTime day) {
+    for (final d in dailyCounts) {
+      if (d.date.year == day.year && d.date.month == day.month && d.date.day == day.day) return d.count;
+    }
+    return 0;
+  }
+
   List<MapEntry<String, int>> get topApps {
     final sorted = appCounts.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));

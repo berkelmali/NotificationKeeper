@@ -7,7 +7,7 @@ import '../../domain/models/app_info_model.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../providers/app_list_provider.dart';
 import '../providers/settings_provider.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_tokens.dart';
 import '../widgets/app_icon_widget.dart';
 
 /// First run, right after notification access is granted: which apps should
@@ -113,10 +113,7 @@ class _AppPickerScreenState extends State<AppPickerScreen> {
 
     return Scaffold(
       body: Container(
-        decoration: BoxDecoration(
-          gradient: isDark ? AppColors.darkGradient : null,
-          color: isDark ? null : AppColors.backgroundLight,
-        ),
+        color: context.colors.surface,
         child: SafeArea(
           child: AnimatedSwitcher(
             duration: MediaQuery.of(context).disableAnimations ? Duration.zero : const Duration(milliseconds: 300),
@@ -153,10 +150,10 @@ class _AppPickerScreenState extends State<AppPickerScreen> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppColors.primaryStart.withValues(alpha: 0.15),
+                  color: context.colors.primary.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(16),
                 ),
-                child: const Icon(Icons.checklist_rounded, color: AppColors.primaryStart, size: 28),
+                child: Icon(Icons.checklist_rounded, color: context.colors.primary, size: 28),
               ),
               const SizedBox(height: 16),
               Text(
@@ -164,13 +161,13 @@ class _AppPickerScreenState extends State<AppPickerScreen> {
                 style: TextStyle(
                   fontSize: 26,
                   fontWeight: FontWeight.w800,
-                  color: isDark ? AppColors.textPrimary : AppColors.textPrimaryLight,
+                  color: context.colors.onSurface,
                 ),
               ),
               const SizedBox(height: 8),
               Text(
                 l10n.appPickerSubtitle,
-                style: TextStyle(height: 1.45, color: isDark ? AppColors.textSecondary : AppColors.textSecondaryLight),
+                style: TextStyle(height: 1.45, color: context.colors.onSurfaceVariant),
               ),
             ],
           ),
@@ -184,7 +181,7 @@ class _AppPickerScreenState extends State<AppPickerScreen> {
               hintText: l10n.appsSearchHint,
               prefixIcon: const Icon(Icons.search_rounded),
               filled: true,
-              fillColor: isDark ? AppColors.cardDark : AppColors.cardLight,
+              fillColor: context.colors.surfaceContainerHighest,
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
               contentPadding: const EdgeInsets.symmetric(vertical: 12),
             ),
@@ -214,52 +211,26 @@ class _AppPickerScreenState extends State<AppPickerScreen> {
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
           child: Column(
             children: [
-              AnimatedOpacity(
-                opacity: count == 0 ? 0.5 : 1,
-                duration: const Duration(milliseconds: 200),
-                child: Container(
-                  height: 52,
-                  decoration: BoxDecoration(
-                    gradient: AppColors.primaryGradient,
-                    borderRadius: BorderRadius.circular(14),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.primaryStart.withValues(alpha: count == 0 ? 0 : 0.4),
-                        blurRadius: 16,
-                        offset: const Offset(0, 6),
+              FilledButton(
+                onPressed: count == 0 || _saving ? null : _keep,
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                child: _saving
+                    ? SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2.5, color: context.colors.onPrimary),
+                      )
+                    : Text(
+                        count == 0 ? l10n.appPickerNone : l10n.appPickerKeep(count),
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
                       ),
-                    ],
-                  ),
-                  child: ElevatedButton(
-                    onPressed: count == 0 || _saving ? null : _keep,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.transparent,
-                      disabledBackgroundColor: Colors.transparent,
-                      shadowColor: Colors.transparent,
-                      foregroundColor: Colors.white,
-                      disabledForegroundColor: Colors.white,
-                      minimumSize: const Size.fromHeight(52),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    ),
-                    child: _saving
-                        ? const SizedBox(
-                            width: 22,
-                            height: 22,
-                            child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
-                          )
-                        : Text(
-                            count == 0 ? l10n.appPickerNone : l10n.appPickerKeep(count),
-                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
-                          ),
-                  ),
-                ),
               ),
               const SizedBox(height: 8),
               TextButton(
                 onPressed: _saving ? null : _skip,
                 child: Text(
                   l10n.appPickerSkip,
-                  style: TextStyle(color: isDark ? AppColors.textTertiary : AppColors.textSecondaryLight),
+                  style: TextStyle(color: context.colors.onSurfaceVariant),
                 ),
               ),
             ],
@@ -283,8 +254,8 @@ class _AppPickerScreenState extends State<AppPickerScreen> {
             : null,
         controlAffinity: ListTileControlAffinity.trailing,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        tileColor: selected ? AppColors.primaryStart.withValues(alpha: isDark ? 0.12 : 0.08) : null,
-        activeColor: AppColors.primaryStart,
+        tileColor: selected ? context.colors.primary.withValues(alpha: isDark ? 0.12 : 0.08) : null,
+        activeColor: context.colors.primary,
       ),
     );
   }
@@ -301,11 +272,11 @@ class _SectionLabel extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
       child: Text(
         text.toUpperCase(),
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w700,
           letterSpacing: 1.1,
-          color: AppColors.textTertiary,
+          color: context.colors.onSurfaceVariant,
         ),
       ),
     );

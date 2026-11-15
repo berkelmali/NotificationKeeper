@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../providers/vault_provider.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_tokens.dart';
 import '../widgets/pin_pad.dart';
 
 enum VaultSetupMode {
@@ -127,7 +127,6 @@ class _VaultSetupScreenState extends State<VaultSetupScreen> with WidgetsBinding
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final firstTime = widget.mode == VaultSetupMode.create;
 
     // Once the PIN is saved, backing out of the fingerprint offer is "PIN only".
@@ -137,7 +136,7 @@ class _VaultSetupScreenState extends State<VaultSetupScreen> with WidgetsBinding
         if (!didPop && !_busy) _finish();
       },
       child: Scaffold(
-        backgroundColor: isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
+        backgroundColor: context.colors.surface,
         appBar: AppBar(backgroundColor: Colors.transparent, elevation: 0),
         body: SafeArea(
           child: Center(
@@ -209,8 +208,8 @@ class _BiometricOffer extends StatelessWidget {
         Container(
           width: 96,
           height: 96,
-          decoration: BoxDecoration(shape: BoxShape.circle, color: AppColors.primaryStart.withValues(alpha: 0.12)),
-          child: const Icon(Icons.fingerprint_rounded, size: 56, color: AppColors.primaryStart),
+          decoration: BoxDecoration(shape: BoxShape.circle, color: context.colors.primary.withValues(alpha: 0.12)),
+          child: Icon(Icons.fingerprint_rounded, size: 56, color: context.colors.primary),
         ),
         const SizedBox(height: 24),
         Text(
@@ -222,14 +221,14 @@ class _BiometricOffer extends StatelessWidget {
         Text(
           l10n.vaultBiometricOfferBody,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: AppColors.textSecondary, height: 1.5),
+          style: TextStyle(color: context.colors.onSurfaceVariant, height: 1.5),
         ),
         if (needsFinger) ...[
           const SizedBox(height: 16),
           Text(
             l10n.vaultNoBiometricEnrolled,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: AppColors.warning, height: 1.4),
+            style: TextStyle(color: context.tokens.recalled, height: 1.4),
           ),
         ],
         const SizedBox(height: 28),

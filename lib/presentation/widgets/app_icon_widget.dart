@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../providers/app_registry.dart';
-import '../theme/app_colors.dart';
 
 /// An app's real launcher icon, from Android via [AppRegistry].
 ///
@@ -41,21 +40,26 @@ class AppIconWidget extends StatelessWidget {
           ? appName!
           : context.appLabel(packageName);
       final initial = name.isNotEmpty ? name.characters.first.toUpperCase() : '?';
-      final bgColor = AppColors.colorForPackage(packageName);
+      final cs = Theme.of(context).colorScheme;
+      final pairs = [
+        (cs.primaryContainer, cs.onPrimaryContainer),
+        (cs.secondaryContainer, cs.onSecondaryContainer),
+        (cs.tertiaryContainer, cs.onTertiaryContainer),
+      ];
+      final (background, foreground) = pairs[packageName.hashCode.abs() % pairs.length];
       child = Container(
         key: const ValueKey('initial'),
         width: size,
         height: size,
         decoration: BoxDecoration(
-          color: bgColor.withValues(alpha: 0.2),
+          color: background,
           borderRadius: BorderRadius.circular(size * 0.28),
-          border: Border.all(color: bgColor.withValues(alpha: 0.4), width: 1),
         ),
         child: Center(
           child: Text(
             initial,
             style: TextStyle(
-              color: bgColor,
+              color: foreground,
               fontWeight: FontWeight.bold,
               fontSize: fontSize ?? (size * 0.45),
             ),

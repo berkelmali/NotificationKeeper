@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_tokens.dart';
 
 /// A lockout countdown as m:ss (h:mm:ss past an hour) - the same in every
 /// language. Rounds up, so a fresh 30-second lockout reads 0:30, not 0:29.
@@ -96,8 +96,7 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = isDark ? AppColors.textPrimary : AppColors.textPrimaryLight;
+    final textColor = context.colors.onSurface;
     final hasError = widget.errorText != null;
     final dotCount = math.max(widget.minLength, _digits.length);
 
@@ -114,7 +113,7 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
           Text(
             widget.subtitle!,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 14, color: AppColors.textSecondary, height: 1.4),
+            style: TextStyle(fontSize: 14, color: context.colors.onSurfaceVariant, height: 1.4),
           ),
         ],
         const SizedBox(height: 28),
@@ -143,10 +142,10 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: filled
-                        ? (hasError ? AppColors.error : AppColors.primaryStart)
+                        ? (hasError ? context.colors.error : context.colors.primary)
                         : Colors.transparent,
                     border: Border.all(
-                      color: hasError ? AppColors.error : AppColors.textTertiary,
+                      color: hasError ? context.colors.error : context.colors.onSurfaceVariant,
                       width: 2,
                     ),
                   ),
@@ -165,7 +164,7 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
                       widget.errorText!,
                       key: ValueKey(widget.errorText),
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: AppColors.error, fontSize: 13, fontWeight: FontWeight.w600),
+                      style: TextStyle(color: context.colors.error, fontSize: 13, fontWeight: FontWeight.w600),
                     )
                   : const SizedBox.shrink(),
             ),
@@ -215,7 +214,7 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
           child: FilledButton(
             onPressed: widget.enabled && _digits.length >= widget.minLength ? _submit : null,
             style: FilledButton.styleFrom(
-              backgroundColor: AppColors.primaryStart,
+              backgroundColor: context.colors.primary,
               padding: const EdgeInsets.symmetric(vertical: 16),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             ),
@@ -249,7 +248,6 @@ class _Key extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Semantics(
@@ -262,9 +260,9 @@ class _Key extends StatelessWidget {
         onLongPress: onLongPress,
         excludeSemantics: true,
         child: Material(
-          color: accent
-              ? AppColors.primaryStart.withValues(alpha: 0.18)
-              : (isDark ? AppColors.cardDark.withValues(alpha: 0.6) : AppColors.cardLight),
+          // Tonal keys: the fingerprint key in the primary container, digits
+          // one step above the page.
+          color: accent ? context.colors.primaryContainer : context.colors.surfaceContainerHighest,
           shape: const CircleBorder(),
           child: InkWell(
             customBorder: const CircleBorder(),
@@ -275,13 +273,13 @@ class _Key extends StatelessWidget {
               height: size,
               child: Center(
                 child: icon != null
-                    ? Icon(icon, size: 28, color: accent ? AppColors.primaryStart : AppColors.textSecondary)
+                    ? Icon(icon, size: 28, color: accent ? context.colors.onPrimaryContainer : context.colors.onSurfaceVariant)
                     : Text(
                         label!,
                         style: TextStyle(
                           fontSize: 26,
                           fontWeight: FontWeight.w600,
-                          color: isDark ? AppColors.textPrimary : AppColors.textPrimaryLight,
+                          color: context.colors.onSurface,
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),

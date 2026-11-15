@@ -1,13 +1,14 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'dashboard_screen.dart';
+import 'conversations_screen.dart';
 import 'archive_screen.dart';
 import 'apps_screen.dart';
 import 'settings_screen.dart';
 import 'permission_screen.dart';
 import 'app_picker_screen.dart';
-import '../widgets/custom_bottom_nav.dart';
+import '../widgets/app_navigation_bar.dart';
+import '../../domain/models/conversation.dart';
 import '../../data/repositories/notification_repository.dart';
 import '../../data/services/notification_events.dart';
 import '../providers/notification_provider.dart';
@@ -36,11 +37,13 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver, Si
   StreamSubscription<String>? _liveUpdates;
   Timer? _refreshTimer;
 
-  final List<Widget> _screens = const [
-    DashboardScreen(),
-    ArchiveScreen(),
-    AppsScreen(),
-    SettingsScreen(),
+  /// Chats · Notifications · Apps · Settings. Built once, so each tab keeps
+  /// its scroll position and filters while another is open.
+  late final List<Widget> _screens = [
+    ConversationsScreen(onChooseApps: () => _onItemTapped(2)),
+    const ArchiveScreen(),
+    const AppsScreen(),
+    const SettingsScreen(),
   ];
 
   @override
@@ -106,8 +109,23 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver, Si
         _hasPermission = enabled;
         _isLoading = false;
       });
+      if (enabled) _loadOnce();
     }
     return enabled;
+  }
+
+  bool _loaded = false;
+
+  /// The first load of the archive and today's numbers, once access is
+  /// granted. Every tab reads from these providers, so it happens here rather
+  /// than in whichever screen happens to be built first.
+  void _loadOnce() {
+    if (_loaded) return;
+    _loaded = true;
+    final stats = context.read<StatsProvider>();
+    final notifications = context.read<NotificationProvider>();
+    stats.fetchStats();
+    notifications.fetchNotifications().then((_) => stats.computeHourlyFromNotifications(notifications.allNotifications));
   }
 
   void _onItemTapped(int index) {
@@ -139,6 +157,11 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver, Si
       return const AppPickerScreen();
     }
 
+    // Unread messages in chats, for the badge on the Chats tab.
+    final unreadChats = context.select<NotificationProvider, int>(
+      (p) => p.allNotifications.where((n) => !n.isRead && Conversation.isMessage(n)).length,
+    );
+
     return Scaffold(
       body: FadeTransition(
         opacity: _tabCurve,
@@ -150,10 +173,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver, Si
           ),
         ),
       ),
-      extendBody: true,
-      bottomNavigationBar: CustomBottomNav(
+      bottomNavigationBar: AppNavigationBar(
         currentIndex: _selectedIndex,
         onTap: _onItemTapped,
+        unreadChats: unreadChats,
       ),
     );
   }

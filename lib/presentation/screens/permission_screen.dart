@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../data/repositories/notification_repository.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_tokens.dart';
 import '../../l10n/generated/app_localizations.dart';
 
 class PermissionScreen extends StatefulWidget {
@@ -43,8 +44,8 @@ class _PermissionScreenState extends State<PermissionScreen> {
     ),
     _OnboardingPage(
       icon: Icons.security_rounded,
-      gradient: const LinearGradient(
-        colors: [AppColors.warning, Color(0xFFFF9F43)],
+      gradient: LinearGradient(
+        colors: [context.tokens.recalled, const Color(0xFFFF9F43)],
       ),
       title: l10n.onboardTitle3,
       description: l10n.onboardDesc3,
@@ -82,16 +83,12 @@ class _PermissionScreenState extends State<PermissionScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final l10n = AppLocalizations.of(context)!;
     final pages = _pages(l10n);
 
     return Scaffold(
       body: Container(
-        decoration: BoxDecoration(
-          gradient: isDark ? AppColors.darkGradient : null,
-          color: isDark ? null : AppColors.backgroundLight,
-        ),
+        color: context.colors.surface,
         child: SafeArea(
           child: Column(
             children: [
@@ -121,10 +118,8 @@ class _PermissionScreenState extends State<PermissionScreen> {
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(4),
                       color: _currentPage == index
-                          ? AppColors.primaryStart
-                          : (isDark
-                              ? AppColors.cardBorder
-                              : AppColors.cardBorderLight),
+                          ? context.colors.primary
+                          : (context.colors.outlineVariant),
                     ),
                   );
                 }),
@@ -141,33 +136,12 @@ class _PermissionScreenState extends State<PermissionScreen> {
                       SizedBox(
                         width: double.infinity,
                         height: 52,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            gradient: AppColors.primaryGradient,
-                            borderRadius: BorderRadius.circular(14),
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppColors.primaryStart
-                                    .withValues(alpha: 0.4),
-                                blurRadius: 16,
-                                offset: const Offset(0, 6),
-                              ),
-                            ],
-                          ),
-                          child: ElevatedButton.icon(
-                            onPressed: () async {
-                              await _repo.openNotificationSettings();
-                            },
-                            icon: const Icon(Icons.settings_rounded),
-                            label: Text(l10n.openSettingsAction),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.transparent,
-                              shadowColor: Colors.transparent,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                            ),
-                          ),
+                        child: FilledButton.icon(
+                          onPressed: () async {
+                            await _repo.openNotificationSettings();
+                          },
+                          icon: const Icon(Icons.settings_rounded),
+                          label: Text(l10n.openSettingsAction),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -176,9 +150,7 @@ class _PermissionScreenState extends State<PermissionScreen> {
                         child: Text(
                           _isCheckingPermission ? l10n.checkingPermission : l10n.iHaveEnabledIt,
                           style: TextStyle(
-                            color: isDark
-                                ? AppColors.textSecondary
-                                : AppColors.textSecondaryLight,
+                            color: context.colors.onSurfaceVariant,
                           ),
                         ),
                       ),
@@ -209,9 +181,7 @@ class _PermissionScreenState extends State<PermissionScreen> {
                         child: Text(
                           l10n.skipAction,
                           style: TextStyle(
-                            color: isDark
-                                ? AppColors.textTertiary
-                                : AppColors.textSecondaryLight,
+                            color: context.colors.onSurfaceVariant,
                           ),
                         ),
                       ),
@@ -282,8 +252,8 @@ class _PermissionScreenState extends State<PermissionScreen> {
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                   color: Theme.of(context).brightness == Brightness.dark
-                      ? AppColors.textSecondary
-                      : AppColors.textSecondaryLight,
+                      ? context.colors.onSurfaceVariant
+                      : context.colors.onSurfaceVariant,
                   height: 1.5,
                 ),
           ),

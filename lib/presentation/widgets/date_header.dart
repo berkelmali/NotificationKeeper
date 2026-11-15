@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_tokens.dart';
 
+/// The label above a day's notifications: Today, Yesterday, Older. A plain
+/// subheader in the primary colour, the way Material lists group their rows.
 class DateHeader extends StatelessWidget {
   final String label;
 
@@ -8,42 +10,14 @@ class DateHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: isDark
-                  ? AppColors.primaryStart.withValues(alpha: 0.15)
-                  : AppColors.primaryStart.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: AppColors.primaryStart.withValues(alpha: 0.3),
-                width: 0.5,
-              ),
-            ),
-            child: Text(
-              label,
-              style: TextStyle(
-                color: AppColors.primaryStart,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.5,
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Container(
-              height: 0.5,
-              color: isDark ? AppColors.cardBorder : AppColors.cardBorderLight,
-            ),
-          ),
-        ],
+    return Semantics(
+      header: true,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(Space.page, Space.xl, Space.page, Space.sm),
+        child: Text(
+          label,
+          style: context.text.titleSmall?.copyWith(color: context.colors.primary, fontWeight: FontWeight.w700),
+        ),
       ),
     );
   }

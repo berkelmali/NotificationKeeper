@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shimmer/shimmer.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_tokens.dart';
 
 /// Placeholder while a list loads: cards shaped like the ones about to appear
 /// (an icon, a title, a line of text), so the screen does not jump when they
@@ -17,10 +17,9 @@ class ShimmerLoading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardColor = isDark ? AppColors.surfaceDark : Colors.white;
-    final boneColor = isDark ? AppColors.cardDark : const Color(0xFFE2E8F0);
-    final shineColor = isDark ? Color.lerp(AppColors.cardDark, Colors.white, 0.1)! : const Color(0xFFF8FAFC);
+    final cardColor = context.colors.surfaceContainer;
+    final boneColor = context.colors.surfaceContainerHighest;
+    final shineColor = Color.lerp(boneColor, context.colors.surface, 0.6)!;
     final shimmering = !MediaQuery.of(context).disableAnimations;
     final avatar = (itemHeight - 32).clamp(24.0, 44.0);
 
@@ -37,7 +36,6 @@ class ShimmerLoading extends StatelessWidget {
           decoration: BoxDecoration(
             color: cardColor,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: isDark ? AppColors.cardBorder : AppColors.cardBorderLight),
           ),
           // Only the bones shimmer: the shimmer paints every opaque pixel of
           // its child, so the card itself has to stay outside it.

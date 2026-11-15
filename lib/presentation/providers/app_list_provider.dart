@@ -143,6 +143,16 @@ class AppListProvider extends ChangeNotifier {
       }).toList();
     }
 
+    // Kept apps first, the busiest at the top - the ones worth a look - then
+    // everything else alphabetically, to scan for one to switch on.
+    filtered.sort((a, b) {
+      if (a.isMonitored != b.isMonitored) return a.isMonitored ? -1 : 1;
+      if (a.isMonitored && a.notificationCount != b.notificationCount) {
+        return b.notificationCount.compareTo(a.notificationCount);
+      }
+      return a.appName.toLowerCase().compareTo(b.appName.toLowerCase());
+    });
+
     _filteredApps = filtered;
   }
 }

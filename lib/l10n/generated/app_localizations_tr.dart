@@ -48,7 +48,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get tapToUnlock => 'AÇMAK İÇİN DOKUNUN';
 
   @override
-  String get recentCodesTitle => 'SON KODLAR';
+  String get recentCodesTitle => 'Son kodlar';
 
   @override
   String get tapToCopy => 'Kopyalamak için dokunun';
@@ -75,31 +75,25 @@ class AppLocalizationsTr extends AppLocalizations {
   String get statToday => 'Bugün';
 
   @override
-  String get statThisWeek => 'Bu Hafta';
+  String get statThisWeek => 'Bu hafta';
 
   @override
   String get statUnread => 'Okunmamış';
 
   @override
-  String get statCodesToday => 'Bugünkü Kodlar';
+  String get statCodesToday => 'Bugünkü kodlar';
 
   @override
-  String get statPriorityToday => 'Bugünkü Öncelikli';
+  String get weeklyTrend => 'Haftalık eğilim';
 
   @override
-  String get weeklyTrend => 'Haftalık Eğilim';
+  String get activityHeatmap => 'Saatlere göre etkinlik';
 
   @override
-  String get activityHeatmap => 'Aktivite Isı Haritası';
-
-  @override
-  String get topApps => 'En Çok Bildirim Gönderenler';
+  String get topApps => 'En çok bildirim gönderenler';
 
   @override
   String get recentSectionTitle => 'Son Bildirimler';
-
-  @override
-  String get seeAll => 'Tümünü Gör';
 
   @override
   String get emptyStateTitle => 'Henüz bildirim yok';
@@ -114,7 +108,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get searchHint => 'Bildirimlerde ara...';
 
   @override
-  String get recentSearches => 'Son Aramalar';
+  String get recentSearches => 'Son aramalar';
 
   @override
   String get clearAction => 'Temizle';
@@ -126,10 +120,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get dateGroupYesterday => 'Dün';
 
   @override
-  String get dateGroupThisWeek => 'Bu Hafta';
+  String get dateGroupThisWeek => 'Bu hafta';
 
   @override
-  String get dateGroupThisMonth => 'Bu Ay';
+  String get dateGroupThisMonth => 'Bu ay';
 
   @override
   String get dateGroupOlder => 'Daha Eski';
@@ -220,50 +214,44 @@ class AppLocalizationsTr extends AppLocalizations {
       'Arşivi görüntülemeden önce kimlik doğrulama iste';
 
   @override
-  String get sectionQuietHours => 'Sessiz Saatler';
-
-  @override
-  String get enableQuietHours => 'Sessiz Saatleri Etkinleştir';
+  String get enableQuietHours => 'Sessiz saatler';
 
   @override
   String get quietHoursSubtitle =>
-      'Belirlenen saatlerde bildirim yakalamayı duraklat';
+      'Belirlenen saatlerde her şey saklanır, yalnızca uyarılar bekletilir';
 
   @override
-  String get startTime => 'Başlangıç Saati';
+  String get startTime => 'Başlangıç saati';
 
   @override
-  String get endTime => 'Bitiş Saati';
+  String get endTime => 'Bitiş saati';
 
   @override
   String get quietHoursActiveNote =>
-      'Sessiz saatler şu anda aktif — bildirimler duraklatıldı';
+      'Sessiz saatler şu anda açık — bildirimler saklanıyor, uyarılar bekliyor';
 
   @override
   String get captureActiveNote => 'Bildirim yakalama aktif';
 
   @override
-  String get sectionKeywordRadar => 'Anahtar Kelime Radarı';
+  String get sectionKeywordRadar => 'Anahtar kelime radarı';
 
   @override
-  String get instantAlertsTitle => 'Anlık Uyarılar';
+  String get instantAlertsTitle => 'Anlık uyarılar';
 
   @override
   String get instantAlertsSubtitle =>
       'Bir kod veya öncelikli kelime yakalandığında beni hemen bilgilendir';
 
   @override
-  String get sectionDataManagement => 'Veri Yönetimi';
-
-  @override
-  String get clearOldNotificationsTitle => 'Eski Bildirimleri Temizle';
+  String get clearOldNotificationsTitle => 'Eski bildirimleri temizle';
 
   @override
   String get clearOldNotificationsSubtitle =>
       'Belirli bir süreden eski bildirimleri şimdi kaldır';
 
   @override
-  String get automaticCleanupTitle => 'Otomatik Temizlik';
+  String get automaticCleanupTitle => 'Otomatik temizlik';
 
   @override
   String get automaticCleanupOff => 'Kapalı — bildirimler süresiz saklanır';
@@ -274,14 +262,14 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String get exportNotificationsTitle => 'Bildirimleri Dışa Aktar';
+  String get exportNotificationsTitle => 'Bildirimleri dışa aktar';
 
   @override
   String get exportNotificationsSubtitle =>
       'Tüm bildirimleri JSON veya CSV olarak dışa aktar';
 
   @override
-  String get clearSearchHistoryTitle => 'Arama Geçmişini Temizle';
+  String get clearSearchHistoryTitle => 'Arama geçmişini temizle';
 
   @override
   String get clearSearchHistorySubtitle =>
@@ -291,24 +279,21 @@ class AppLocalizationsTr extends AppLocalizations {
   String get searchHistoryCleared => 'Arama geçmişi temizlendi';
 
   @override
-  String get deleteAllNotificationsTitle => 'Tüm Bildirimleri Sil';
+  String get deleteAllNotificationsTitle => 'Tüm bildirimleri sil';
 
   @override
   String get deleteAllNotificationsSubtitle =>
       'Saklanan tüm bildirimleri kalıcı olarak kaldır';
 
   @override
-  String get sectionBackupRestore => 'Yedekleme ve Geri Yükleme';
-
-  @override
-  String get backupNowTitle => 'Şimdi Yedekle';
+  String get backupNowTitle => 'Şimdi yedekle';
 
   @override
   String get backupNowSubtitle =>
       'Her şeyi saklayabileceğiniz veya paylaşabileceğiniz bir dosyaya kaydedin';
 
   @override
-  String get restoreFromBackupTitle => 'Yedekten Geri Yükle';
+  String get restoreFromBackupTitle => 'Yedekten geri yükle';
 
   @override
   String get restoreFromBackupSubtitle =>
@@ -318,7 +303,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get sectionService => 'Servis';
 
   @override
-  String get notificationAccessTitle => 'Bildirim Erişimi';
+  String get notificationAccessTitle => 'Bildirim erişimi';
 
   @override
   String get notificationAccessSubtitle => 'Bildirim dinleyici iznini yönetin';
@@ -336,28 +321,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get featureTags => 'Etiketler';
 
   @override
-  String get featureQuietHours => 'Sessiz Saatler';
-
-  @override
   String get featureCopy => 'Kopyala';
 
   @override
-  String get featureSearchHistory => 'Arama Geçmişi';
-
-  @override
-  String get featureAppDetails => 'Uygulama Detayları';
-
-  @override
-  String get featureBiometricLock => 'Biyometrik Kilit';
-
-  @override
-  String get featureKeywordRadar => 'Anahtar Kelime Radarı';
-
-  @override
   String get featureAutoCleanup => 'Otomatik Temizlik';
-
-  @override
-  String get featureCodeDetection => 'Kod Tespiti';
 
   @override
   String get sectionLanguage => 'Dil';
@@ -387,7 +354,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get failedToDeleteNotifications => 'Bildirimler silinemedi';
 
   @override
-  String get deleteAllQuestion => 'Tümü Silinsin mi?';
+  String get deleteAllQuestion => 'Tümü silinsin mi?';
 
   @override
   String get deleteAllConfirmBody =>
@@ -400,7 +367,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get failedToDelete => 'Silme başarısız oldu';
 
   @override
-  String get deleteAllAction => 'Tümünü Sil';
+  String get deleteAllAction => 'Tümünü sil';
 
   @override
   String get backupPassphraseHint =>
@@ -410,7 +377,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get passphraseOptionalLabel => 'Parola (opsiyonel)';
 
   @override
-  String get createBackupAction => 'Yedek Oluştur';
+  String get createBackupAction => 'Yedek oluştur';
 
   @override
   String backupFailed(String error) {
@@ -510,37 +477,37 @@ class AppLocalizationsTr extends AppLocalizations {
   String get filterOff => 'Kapalı';
 
   @override
-  String get selectAllAction => 'Tümünü Seç';
+  String get selectAllAction => 'Tümünü seç';
 
   @override
-  String get deselectAllAction => 'Seçimi Kaldır';
+  String get deselectAllAction => 'Seçimi kaldır';
 
   @override
   String get noAppsFound => 'Uygulama bulunamadı';
 
   @override
-  String get onboardTitle1 => 'Hiçbir Bildirimi Kaçırmayın';
+  String get onboardTitle1 => 'Hiçbir bildirimi kaçırmayın';
 
   @override
   String get onboardDesc1 =>
       'Notification Keeper, aldığınız her bildirimi yakalayıp arşivler; böylece istediğiniz zaman gözden geçirebilirsiniz.';
 
   @override
-  String get onboardTitle2 => 'Eksiksiz Geçmiş';
+  String get onboardTitle2 => 'Eksiksiz geçmiş';
 
   @override
   String get onboardDesc2 =>
       'Bildirim geçmişinizde arama yapın, filtreleyin ve düzenleyin. Yanlışlıkla kapattığınız önemli mesajı bulun.';
 
   @override
-  String get onboardTitle3 => 'Tek Bir İzin Gerekiyor';
+  String get onboardTitle3 => 'Tek bir izin gerekiyor';
 
   @override
   String get onboardDesc3 =>
       'Bildirimleri yakalayabilmemiz için \"Bildirim Erişimi\" iznine ihtiyacımız var. Verileriniz cihazınızda kalır ve asla paylaşılmaz.';
 
   @override
-  String get openSettingsAction => 'Ayarları Aç';
+  String get openSettingsAction => 'Ayarları aç';
 
   @override
   String get iHaveEnabledIt => 'Etkinleştirdim';
@@ -559,7 +526,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get checkingPermission => 'Kontrol ediliyor...';
 
   @override
-  String get iosNotSupportedTitle => 'iOS Desteklenmiyor';
+  String get iosNotSupportedTitle => 'iOS desteklenmiyor';
 
   @override
   String get iosNotSupportedBody =>
@@ -584,10 +551,10 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String get noTitle => 'Başlık Yok';
+  String get noTitle => 'Başlık yok';
 
   @override
-  String get noContent => 'İçerik Yok';
+  String get noContent => 'İçerik yok';
 
   @override
   String get copiedLabel => 'Kopyalandı';
@@ -637,7 +604,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get tagTravel => 'Seyahat';
 
   @override
-  String get addTagTitle => 'Etiket Ekle';
+  String get addTagTitle => 'Etiket ekle';
 
   @override
   String get enterTagNameHint => 'Etiket adı girin...';
@@ -680,13 +647,13 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String get filterRecalled => 'Geri çekilen';
+  String get filterRecalled => 'Gönderen sildi';
 
   @override
-  String get statRecalled => 'Geri çekilen';
+  String get statRecalled => 'Gönderen sildi';
 
   @override
-  String get recalledBadge => 'Geri çekildi';
+  String get recalledBadge => 'Gönderen sildi';
 
   @override
   String get recalledExplanation =>
@@ -694,11 +661,11 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String recalledAtLabel(String time) {
-    return 'Geri çekilme: $time';
+    return 'Silinme: $time';
   }
 
   @override
-  String get recalledEmptyState => 'Henüz geri çekilen bir şey yok';
+  String get recalledEmptyState => 'Henüz gönderenin sildiği bir mesaj yok';
 
   @override
   String get codeShredTitle => 'Kodları otomatik imha et';
@@ -996,4 +963,113 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get noisePopEmpty =>
       'Henüz patlatacak bir şey yok. Bildirimler geldikçe en gürültülü uygulamalar burada yüzecek.';
+
+  @override
+  String get navChats => 'Sohbetler';
+
+  @override
+  String get navNotifications => 'Bildirimler';
+
+  @override
+  String get chatsSearchHint => 'Sohbetlerde ara';
+
+  @override
+  String get chatsEmptyTitle => 'Henüz sohbet yok';
+
+  @override
+  String get chatsEmptyBody =>
+      'Sakladığın sohbet uygulamalarından (WhatsApp, Telegram, SMS) gelen mesajlar burada kişi kişi toplanır.';
+
+  @override
+  String get chatsChooseApps => 'Uygulamaları seç';
+
+  @override
+  String chatsNoMatch(String query) {
+    return '\"$query\" ile eşleşen sohbet yok';
+  }
+
+  @override
+  String chatDeletedCount(int count) {
+    return '$count silindi';
+  }
+
+  @override
+  String chatUnreadCount(int count) {
+    return '$count okunmamış';
+  }
+
+  @override
+  String chatMessageCount(int count) {
+    return '$count mesaj';
+  }
+
+  @override
+  String get chatPhoto => 'Fotoğraf';
+
+  @override
+  String get chatDeletedBySender => 'Gönderen sildi';
+
+  @override
+  String chatCopyCode(String code) {
+    return '$code kopyala';
+  }
+
+  @override
+  String get statisticsTitle => 'İstatistikler';
+
+  @override
+  String get statisticsSubtitle => 'En yoğun saatler, günler ve uygulamalar';
+
+  @override
+  String statComparedYesterday(int count) {
+    return 'dün $count';
+  }
+
+  @override
+  String appsTodaySummary(int today, int yesterday) {
+    return 'Bugün $today · dün $yesterday';
+  }
+
+  @override
+  String get sectionPrivacy => 'Gizlilik ve güvenlik';
+
+  @override
+  String get sectionAlerts => 'Uyarılar';
+
+  @override
+  String get sectionStorage => 'Depolama ve yedek';
+
+  @override
+  String get aboutTagline =>
+      'Her bildirim, içindeki kodlar ve gönderenlerin sildiği mesajlar - bu telefonda saklanır, hiçbir yere yüklenmez.';
+
+  @override
+  String appsNotificationCount(int count) {
+    return '$count bildirim saklandı';
+  }
+
+  @override
+  String get appsNothingKeptYet => 'Henüz bir şey saklanmadı';
+
+  @override
+  String get statTrendUp => 'Dünden fazla';
+
+  @override
+  String get statTrendDown => 'Dünden az';
+
+  @override
+  String get statTrendSame => 'Dünle aynı';
+
+  @override
+  String get themeLabel => 'Tema';
+
+  @override
+  String appsKeepToggle(String app) {
+    return '$app saklansın';
+  }
+
+  @override
+  String activityLoudestOverall(String app, int count) {
+    return 'Toplamda en gürültülü: $app ($count)';
+  }
 }

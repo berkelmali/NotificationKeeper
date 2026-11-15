@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../domain/models/notification_model.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_tokens.dart';
 import '../../l10n/generated/app_localizations.dart';
 
 /// Full-screen view of a photo kept by the photo vault.
@@ -177,13 +177,13 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen>
                       if (n.isRecalled) ...[
                         Row(
                           children: [
-                            const Icon(Icons.undo_rounded, size: 16, color: AppColors.warning),
+                            Icon(Icons.undo_rounded, size: 16, color: context.tokens.recalled),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 l10n.photoKeptAfterRecall,
-                                style: const TextStyle(
-                                  color: AppColors.warning,
+                                style: TextStyle(
+                                  color: context.tokens.recalled,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),

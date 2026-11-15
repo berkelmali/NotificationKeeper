@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_tokens.dart';
 import '../../l10n/generated/app_localizations.dart';
 
 class IOSFallbackScreen extends StatelessWidget {
@@ -10,9 +10,7 @@ class IOSFallbackScreen extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     return Scaffold(
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: AppColors.darkGradient,
-        ),
+        color: context.colors.surface,
         child: SafeArea(
           child: Center(
             child: Padding(
@@ -24,13 +22,13 @@ class IOSFallbackScreen extends StatelessWidget {
                     width: 100,
                     height: 100,
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [AppColors.error, Color(0xFFEE5A24)],
+                      gradient: LinearGradient(
+                        colors: [context.colors.error, const Color(0xFFEE5A24)],
                       ),
                       borderRadius: BorderRadius.circular(28),
                       boxShadow: [
                         BoxShadow(
-                          color: AppColors.error.withValues(alpha: 0.4),
+                          color: context.colors.error.withValues(alpha: 0.4),
                           blurRadius: 20,
                           offset: const Offset(0, 8),
                         ),
@@ -47,7 +45,7 @@ class IOSFallbackScreen extends StatelessWidget {
                     l10n.iosNotSupportedTitle,
                     style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                           fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
+                          color: context.colors.onSurface,
                         ),
                   ),
                   const SizedBox(height: 16),
@@ -55,7 +53,7 @@ class IOSFallbackScreen extends StatelessWidget {
                     l10n.iosNotSupportedBody,
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                          color: AppColors.textSecondary,
+                          color: context.colors.onSurfaceVariant,
                           height: 1.6,
                         ),
                   ),

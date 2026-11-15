@@ -1,0 +1,196 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:app/l10n/generated/app_localizations.dart';
+import 'package:app/presentation/providers/app_list_provider.dart';
+import 'package:app/presentation/providers/app_registry.dart';
+import 'package:app/presentation/providers/notification_provider.dart';
+import 'package:app/presentation/providers/settings_provider.dart';
+import 'package:app/presentation/providers/stats_provider.dart';
+import 'package:app/presentation/providers/vault_provider.dart';
+import 'package:app/presentation/screens/apps_screen.dart';
+import 'package:app/presentation/screens/archive_screen.dart';
+import 'package:app/presentation/screens/conversation_screen.dart';
+import 'package:app/presentation/screens/conversations_screen.dart';
+import 'package:app/presentation/screens/settings_screen.dart';
+import 'package:app/presentation/screens/statistics_screen.dart';
+import 'package:app/presentation/theme/app_theme.dart';
+
+/// The design audit, run on the rendered screens rather than on a stylesheet:
+/// every main screen, in both themes, against Flutter's own accessibility
+/// guidelines - text contrast (WCAG AA), Android's 48 dp touch target, and a
+/// label on everything that can be tapped. Filled with realistic data, so the
+/// badges, codes and deleted-message states are on screen too.
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  const channel = MethodChannel('com.example.notification_keeper/notifications');
+  final now = DateTime.now();
+  int ago(Duration d) => now.subtract(d).millisecondsSinceEpoch;
+
+  Map<String, Object?> row(
+    int id,
+    String pkg,
+    String title,
+    String content, {
+    required Duration age,
+    bool message = true,
+    bool read = false,
+    bool starred = false,
+    String? code,
+    Duration? recalledAfter,
+    String? tags,
+  }) =>
+      {
+        'id': id,
+        'packageName': pkg,
+        'title': title,
+        'content': content,
+        'timestamp': ago(age),
+        'category': message ? 'msg' : null,
+        'isGroupSummary': false,
+        'messagingUser': message ? title : null,
+        'isRead': read,
+        'isStarred': starred,
+        'tags': tags,
+        'isOtp': code != null,
+        'extractedCode': code,
+        'recalledAt': recalledAfter == null ? null : ago(age - recalledAfter),
+      };
+
+  final notifications = [
+    row(1, 'com.whatsapp', 'Ayşe Yılmaz', 'Akşam sekizde buluşuyor muyuz?', age: const Duration(minutes: 5)),
+    row(2, 'com.whatsapp', 'Mehmet', 'Toplantı yarına ertelendi', age: const Duration(hours: 1),
+        recalledAfter: const Duration(seconds: 2)),
+    row(3, 'com.google.android.apps.messaging', '444-0101', 'Doğrulama kodunuz 731905', age: const Duration(hours: 2),
+        read: true, code: '731905'),
+    row(4, 'com.android.shell', 'Yedekleme tamamlandı', 'Fotoğraflarınız yüklendi', age: const Duration(hours: 3),
+        message: false, read: true, starred: true, tags: 'iş'),
+    row(5, 'com.android.shell', 'Pil %15', 'Güç tasarrufu önerilir', age: const Duration(days: 1), message: false),
+  ];
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({'appPickerDone': true});
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      switch (call.method) {
+        case 'getAllNotifications':
+          return notifications;
+        case 'getStats':
+          return {
+            'totalCount': 5,
+            'todayCount': 4,
+            'weekCount': 5,
+            'appCounts': {'com.android.shell': 2, 'com.whatsapp': 2, 'com.google.android.apps.messaging': 1},
+            'dailyCounts': [
+              {'date': ago(const Duration(days: 1)), 'count': 1},
+              {'date': ago(Duration.zero), 'count': 4},
+            ],
+            'hourlyCounts': {9: 1, 14: 3},
+          };
+        case 'getMonitoredApps':
+          return [
+            {'packageName': 'com.whatsapp', 'appName': 'WhatsApp', 'isMonitored': true, 'notificationCount': 2},
+            {'packageName': 'com.android.shell', 'appName': 'Shell', 'isMonitored': true, 'notificationCount': 2},
+            {'packageName': 'com.android.chrome', 'appName': 'Chrome', 'isMonitored': false, 'notificationCount': 0},
+          ];
+        case 'getPhotoStorageStats':
+          return {'count': 0, 'bytes': 0};
+        case 'shredExpiredCodesNow':
+          return 0;
+      }
+      return null;
+    });
+  });
+
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
+  });
+
+  Future<void> pumpScreen(WidgetTester tester, Widget screen, Brightness brightness) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+
+    final notificationProvider = NotificationProvider();
+    final stats = StatsProvider();
+    final apps = AppListProvider();
+    final settings = SettingsProvider();
+    final vault = VaultProvider();
+    await notificationProvider.fetchNotifications();
+    await stats.fetchStats();
+    await apps.fetchApps();
+    await settings.loadSettings();
+    await vault.load();
+
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: notificationProvider),
+        ChangeNotifierProvider.value(value: stats),
+        ChangeNotifierProvider.value(value: apps),
+        ChangeNotifierProvider.value(value: settings),
+        ChangeNotifierProvider.value(value: vault),
+        ChangeNotifierProvider(create: (_) => AppRegistry()),
+      ],
+      child: MaterialApp(
+        theme: AppTheme.lightTheme,
+        darkTheme: AppTheme.darkTheme,
+        themeMode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+        locale: const Locale('tr'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: screen,
+      ),
+    ));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> meetsAllGuidelines(WidgetTester tester) async {
+    await expectLater(tester, meetsGuideline(textContrastGuideline));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+  }
+
+  /// The guidelines only judge what is on screen. A check of the first
+  /// screenful once passed a Settings page with an unreadable button further
+  /// down, and scrolling instead leaves rows half under the pinned app bar,
+  /// where they measure too small. So after the phone-sized check the window
+  /// grows until the whole page fits, and everything is judged at once.
+  Future<void> audit(WidgetTester tester) async {
+    final handle = tester.ensureSemantics();
+    await meetsAllGuidelines(tester);
+
+    final page = find.byWidgetPredicate(
+      (w) => w is Scrollable && axisDirectionToAxis(w.axisDirection) == Axis.vertical,
+    );
+    for (var grow = 0; grow < 3 && page.evaluate().isNotEmpty; grow++) {
+      final hidden = tester.state<ScrollableState>(page.first).position.maxScrollExtent;
+      if (hidden <= 0) break;
+      final size = tester.view.physicalSize;
+      tester.view.physicalSize = Size(size.width, size.height + (hidden + 1) * tester.view.devicePixelRatio);
+      await tester.pumpAndSettle();
+    }
+    await meetsAllGuidelines(tester);
+    handle.dispose();
+  }
+
+  final screens = <String, Widget Function()>{
+    'Chats': () => const ConversationsScreen(),
+    'A chat with a deleted message': () => const ConversationScreen(packageName: 'com.whatsapp', title: 'Mehmet'),
+    'Notifications': () => const ArchiveScreen(),
+    'Apps': () => const AppsScreen(),
+    'Statistics': () => const StatisticsScreen(),
+    'Settings': () => const SettingsScreen(),
+  };
+
+  for (final brightness in Brightness.values) {
+    group('${brightness.name} theme', () {
+      for (final entry in screens.entries) {
+        testWidgets('${entry.key} passes contrast, touch-target and label checks', (tester) async {
+          await pumpScreen(tester, entry.value(), brightness);
+          await audit(tester);
+        });
+      }
+    });
+  }
+}

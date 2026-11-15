@@ -6,6 +6,7 @@ import '../../data/repositories/notification_repository.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../providers/app_registry.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_tokens.dart';
 import '../widgets/animated_counter.dart';
 import '../widgets/app_icon_widget.dart';
 
@@ -306,16 +307,12 @@ class _NoisePopScreenState extends State<NoisePopScreen> with SingleTickerProvid
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: AppBar(backgroundColor: Colors.transparent, elevation: 0, title: Text(l10n.noisePopTitle)),
       body: Container(
-        decoration: BoxDecoration(
-          gradient: isDark ? AppColors.darkGradient : null,
-          color: isDark ? null : AppColors.backgroundLight,
-        ),
+        color: context.colors.surface,
         child: SafeArea(
           child: widget.apps.isEmpty
               ? Center(
@@ -324,7 +321,7 @@ class _NoisePopScreenState extends State<NoisePopScreen> with SingleTickerProvid
                     child: Text(
                       l10n.noisePopEmpty,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: AppColors.textSecondary, height: 1.5),
+                      style: TextStyle(color: context.colors.onSurfaceVariant, height: 1.5),
                     ),
                   ),
                 )
@@ -534,11 +531,11 @@ class _Score extends StatelessWidget {
         AnimatedCounter(
           value: popped,
           duration: const Duration(milliseconds: 450),
-          style: const TextStyle(fontSize: 44, fontWeight: FontWeight.w900, color: AppColors.primaryStart),
+          style: TextStyle(fontSize: 44, fontWeight: FontWeight.w900, color: context.colors.primary),
         ),
         Text(
           hint ?? l10n.noisePopPopped(popped),
-          style: const TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w600),
+          style: TextStyle(color: context.colors.onSurfaceVariant, fontWeight: FontWeight.w600),
         ),
       ],
     );
@@ -571,9 +568,9 @@ class _Summary extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.cardDark : Colors.white,
+        color: isDark ? context.colors.surfaceContainerHighest : Colors.white,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: isDark ? AppColors.cardBorder : AppColors.cardBorderLight),
+        border: Border.all(color: context.colors.outlineVariant),
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.2), blurRadius: 24, offset: const Offset(0, 8))],
       ),
       child: Column(
@@ -604,7 +601,7 @@ class _Summary extends StatelessWidget {
               icon: const Icon(Icons.notifications_paused_rounded),
               label: Text(l10n.noisePopTurnDown(name)),
               style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primaryStart,
+                backgroundColor: context.colors.primary,
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
             ),
@@ -613,7 +610,7 @@ class _Summary extends StatelessWidget {
           Text(
             l10n.noisePopTurnDownNote(name),
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.textTertiary, height: 1.4),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: context.colors.onSurfaceVariant, height: 1.4),
           ),
           const SizedBox(height: 4),
           Row(

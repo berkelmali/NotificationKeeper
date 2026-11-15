@@ -12,7 +12,7 @@
     <string name="alert_fallback_body">Notification Keeper\'da görüntülemek için dokunun</string>
 
     <!-- Yeni özellik A: Geri Çekme Radarı -->
-    <string name="recall_alert_title">Bir mesaj geri çekildi</string>
+    <string name="recall_alert_title">Silinen mesaj saklandı</string>
     <string name="recall_alert_body">%1$s bir mesajı sildi — mesaj arşivinizde duruyor</string>
     <string name="recall_alert_body_generic">Bir mesaj silindi — mesaj arşivinizde duruyor</string>
 </resources>

@@ -91,6 +91,28 @@ void main() {
       expect(_statsWith(appCounts: const {}).topApps, isEmpty);
     });
   });
+
+  group('StatsModel.countOn', () {
+    final stats = StatsModel(
+      totalCount: 12,
+      todayCount: 9,
+      weekCount: 12,
+      appCounts: const {},
+      dailyCounts: [
+        DailyCount(date: DateTime(2026, 11, 14), count: 3),
+        DailyCount(date: DateTime(2026, 11, 15), count: 9),
+      ],
+    );
+
+    test('finds a day by its date, whatever the time of day', () {
+      expect(stats.countOn(DateTime(2026, 11, 15, 23, 59)), 9);
+      expect(stats.countOn(DateTime(2026, 11, 14, 0, 1)), 3);
+    });
+
+    test('a day outside the last week counts as zero', () {
+      expect(stats.countOn(DateTime(2026, 10, 1)), 0);
+    });
+  });
 }
 
 StatsModel _statsWith({required Map<String, int> appCounts}) {

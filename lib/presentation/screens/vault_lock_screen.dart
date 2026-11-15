@@ -7,7 +7,7 @@ import '../../data/services/vault_service.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../providers/settings_provider.dart';
 import '../providers/vault_provider.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_tokens.dart';
 import '../widgets/pin_pad.dart';
 import 'vault_setup_screen.dart';
 
@@ -434,9 +434,8 @@ class _LockLayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Material(
-      color: isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
+      color: context.colors.surface,
       child: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -478,7 +477,7 @@ class _PinLock extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Icon(Icons.lock_rounded, size: 40, color: AppColors.primaryStart),
+        Icon(Icons.lock_rounded, size: 40, color: context.colors.primary),
         const SizedBox(height: 16),
         if (biometricSuspended) ...[
           _Notice(text: l10n.vaultBiometricChanged),
@@ -520,17 +519,17 @@ class _Notice extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.warning.withValues(alpha: 0.12),
+        color: context.tokens.recalled.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.warning.withValues(alpha: 0.4)),
+        border: Border.all(color: context.tokens.recalled.withValues(alpha: 0.4)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: AppColors.warning),
+          Icon(icon, color: context.tokens.recalled),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(text, style: const TextStyle(color: AppColors.warning, height: 1.4)),
+            child: Text(text, style: TextStyle(color: context.tokens.recalled, height: 1.4)),
           ),
         ],
       ),
@@ -553,7 +552,7 @@ class _LegacyLock extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Icon(error == null ? Icons.fingerprint_rounded : Icons.lock_outline_rounded,
-            size: 72, color: error == null ? AppColors.primaryStart : AppColors.error),
+            size: 72, color: error == null ? context.colors.primary : context.colors.error),
         const SizedBox(height: 24),
         Text(l10n.lockedTitle,
             style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: 4)),
@@ -561,7 +560,7 @@ class _LegacyLock extends StatelessWidget {
         Text(
           error ?? l10n.archiveProtectedMessage,
           textAlign: TextAlign.center,
-          style: TextStyle(color: error == null ? AppColors.textSecondary : AppColors.error),
+          style: TextStyle(color: error == null ? context.colors.onSurfaceVariant : context.colors.error),
         ),
         const SizedBox(height: 32),
         if (busy)
