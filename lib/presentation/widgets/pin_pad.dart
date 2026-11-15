@@ -255,6 +255,11 @@ class _Key extends StatelessWidget {
       child: Semantics(
         button: true,
         label: semanticLabel ?? label,
+        // The actions have to be on this node: excluding the children's
+        // semantics drops the InkWell's own, and the key could not be pressed
+        // with a screen reader.
+        onTap: onTap,
+        onLongPress: onLongPress,
         excludeSemantics: true,
         child: Material(
           color: accent

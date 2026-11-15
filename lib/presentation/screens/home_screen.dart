@@ -21,8 +21,15 @@ class MainScreen extends StatefulWidget {
   State<MainScreen> createState() => _MainScreenState();
 }
 
-class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
+class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   int _selectedIndex = 0;
+
+  /// Tab changes fade the new tab in with a slight zoom, rather than cutting.
+  /// Created up front: the first touch must not be in dispose(), when the
+  /// screen never got past the permission step.
+  late final AnimationController _tabFade;
+  late final CurvedAnimation _tabCurve;
+  late final Animation<double> _tabScale;
   final NotificationRepository _repo = NotificationRepository();
   bool _hasPermission = false;
   bool _isLoading = true;
@@ -39,6 +46,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    _tabFade = AnimationController(vsync: this, duration: const Duration(milliseconds: 280), value: 1);
+    _tabCurve = CurvedAnimation(parent: _tabFade, curve: Curves.easeOutCubic);
+    _tabScale = Tween<double>(begin: 0.985, end: 1).animate(_tabCurve);
     WidgetsBinding.instance.addObserver(this);
     _checkPermission();
   }
@@ -48,6 +58,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _liveUpdates?.cancel();
     _refreshTimer?.cancel();
+    _tabCurve.dispose();
+    _tabFade.dispose();
     super.dispose();
   }
 
@@ -99,9 +111,11 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   }
 
   void _onItemTapped(int index) {
+    if (index == _selectedIndex) return;
     setState(() {
       _selectedIndex = index;
     });
+    if (!MediaQuery.of(context).disableAnimations) _tabFade.forward(from: 0);
   }
 
   @override
@@ -126,9 +140,15 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     }
 
     return Scaffold(
-      body: IndexedStack(
-        index: _selectedIndex,
-        children: _screens,
+      body: FadeTransition(
+        opacity: _tabCurve,
+        child: ScaleTransition(
+          scale: _tabScale,
+          child: IndexedStack(
+            index: _selectedIndex,
+            children: _screens,
+          ),
+        ),
       ),
       extendBody: true,
       bottomNavigationBar: CustomBottomNav(

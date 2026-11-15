@@ -1765,6 +1765,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Skip for now'**
   String get appPickerSkip;
+
+  /// No description provided for @noisePopTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pop the noise'**
+  String get noisePopTitle;
+
+  /// No description provided for @noisePopCardSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your noisiest apps, as bubbles. Burst them.'**
+  String get noisePopCardSubtitle;
+
+  /// No description provided for @noisePopHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the bubbles'**
+  String get noisePopHint;
+
+  /// No description provided for @noisePopPopped.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} popped'**
+  String noisePopPopped(int count);
+
+  /// No description provided for @noisePopBubbleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{app}: {count}'**
+  String noisePopBubbleLabel(String app, int count);
+
+  /// No description provided for @noisePopDoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'All quiet!'**
+  String get noisePopDoneTitle;
+
+  /// No description provided for @noisePopDoneBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{total, plural, =1{You popped 1 notification.} other{You popped {total} notifications.}}'**
+  String noisePopDoneBody(int total);
+
+  /// No description provided for @noisePopLoudest.
+  ///
+  /// In en, this message translates to:
+  /// **'Loudest: {app} ({count})'**
+  String noisePopLoudest(String app, int count);
+
+  /// No description provided for @noisePopTurnDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn down {app}'**
+  String noisePopTurnDown(String app);
+
+  /// No description provided for @noisePopTurnDownNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens {app}\'s notification settings in Android. Turned off there, they won\'t reach the archive either.'**
+  String noisePopTurnDownNote(String app);
+
+  /// No description provided for @noisePopAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Play again'**
+  String get noisePopAgain;
+
+  /// No description provided for @noisePopDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get noisePopDone;
+
+  /// No description provided for @noisePopEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to pop yet. Once notifications come in, the noisiest apps float here.'**
+  String get noisePopEmpty;
 }
 
 class _AppLocalizationsDelegate

@@ -2,6 +2,7 @@ package com.example.notification_keeper.app
 
 import android.content.Intent
 import android.content.SharedPreferences
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -481,6 +482,29 @@ class MainActivity: FlutterFragmentActivity() {
                         val catalog = AppCatalog(applicationContext)
                         val identities = packages.distinct().map { catalog.identity(it, iconSize) }
                         withContext(Dispatchers.Main) { result.success(identities) }
+                    }
+                }
+                // Android's own notification settings for one app - the place
+                // where its noise is actually turned down.
+                "openAppNotificationSettings" -> {
+                    val pkg = call.argument<String>("packageName")
+                    if (pkg == null) {
+                        result.error("INVALID_ARGUMENT", "packageName is null", null)
+                    } else {
+                        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(Settings.EXTRA_APP_PACKAGE, pkg)
+                        } else {
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg"))
+                        }
+                        result.success(
+                            try {
+                                startActivity(intent)
+                                true
+                            } catch (e: Exception) {
+                                false
+                            }
+                        )
                     }
                 }
                 // The phone's own SMS app, whatever its brand - suggested at

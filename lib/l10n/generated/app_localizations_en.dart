@@ -955,4 +955,63 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get appPickerSkip => 'Skip for now';
+
+  @override
+  String get noisePopTitle => 'Pop the noise';
+
+  @override
+  String get noisePopCardSubtitle =>
+      'Your noisiest apps, as bubbles. Burst them.';
+
+  @override
+  String get noisePopHint => 'Tap the bubbles';
+
+  @override
+  String noisePopPopped(int count) {
+    return '$count popped';
+  }
+
+  @override
+  String noisePopBubbleLabel(String app, int count) {
+    return '$app: $count';
+  }
+
+  @override
+  String get noisePopDoneTitle => 'All quiet!';
+
+  @override
+  String noisePopDoneBody(int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: 'You popped $total notifications.',
+      one: 'You popped 1 notification.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String noisePopLoudest(String app, int count) {
+    return 'Loudest: $app ($count)';
+  }
+
+  @override
+  String noisePopTurnDown(String app) {
+    return 'Turn down $app';
+  }
+
+  @override
+  String noisePopTurnDownNote(String app) {
+    return 'Opens $app\'s notification settings in Android. Turned off there, they won\'t reach the archive either.';
+  }
+
+  @override
+  String get noisePopAgain => 'Play again';
+
+  @override
+  String get noisePopDone => 'Done';
+
+  @override
+  String get noisePopEmpty =>
+      'Nothing to pop yet. Once notifications come in, the noisiest apps float here.';
 }

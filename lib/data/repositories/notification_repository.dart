@@ -111,6 +111,17 @@ class NotificationRepository {
     }
   }
 
+  /// Opens Android's notification settings for one app.
+  Future<bool> openAppNotificationSettings(String packageName) async {
+    try {
+      final opened = await platform.invokeMethod<bool>('openAppNotificationSettings', {'packageName': packageName});
+      return opened ?? false;
+    } on PlatformException catch (e) {
+      debugPrint("Failed to open notification settings: '${e.message}'.");
+      return false;
+    }
+  }
+
   /// The phone's default SMS app, if it has one.
   Future<String?> getDefaultSmsPackage() async {
     try {

@@ -125,4 +125,28 @@ void main() {
     await tester.tap(find.byIcon(Icons.fingerprint_rounded));
     expect(asked, isTrue);
   });
+
+  testWidgets('every key can be pressed with a screen reader', (tester) async {
+    final semantics = tester.ensureSemantics();
+    String? submitted;
+    await tester.pumpWidget(_host(PinPad(
+      title: 'Enter PIN',
+      submitLabel: 'Unlock',
+      deleteLabel: 'Delete',
+      onSubmit: (pin) => submitted = pin,
+    )));
+
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('5')),
+      matchesSemantics(label: '5', isButton: true, hasTapAction: true),
+    );
+    // Press 1, 2, 3, 4 through the accessibility tree, as TalkBack would.
+    for (final digit in ['1', '2', '3', '4']) {
+      tester.semantics.tap(find.semantics.byLabel(digit));
+      await tester.pump();
+    }
+    await tester.tap(find.text('Unlock'));
+    expect(submitted, '1234');
+    semantics.dispose();
+  });
 }

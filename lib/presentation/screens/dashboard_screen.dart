@@ -14,6 +14,7 @@ import '../widgets/shimmer_loading.dart';
 import '../widgets/hourly_heatmap.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../providers/app_registry.dart';
+import 'noise_pop_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -288,6 +289,17 @@ class _DashboardScreenState extends State<DashboardScreen>
                       child: SizedBox(
                         height: 180,
                         child: _WeeklyChart(dailyCounts: stats.dailyCounts),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                  ],
+
+                  // ─── Fun mode: pop the noisiest apps ───
+                  if (stats != null && stats.topApps.isNotEmpty) ...[
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: _NoisePopCard(
+                        onTap: () => NoisePopScreen.open(context, stats.appCounts),
                       ),
                     ),
                     const SizedBox(height: 24),
@@ -590,6 +602,64 @@ class _WeeklyChart extends StatelessWidget {
             ],
           );
         }),
+      ),
+    );
+  }
+}
+
+/// The way into Pop the noise: a small, playful card on the dashboard.
+class _NoisePopCard extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _NoisePopCard({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Ink(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            gradient: LinearGradient(
+              colors: [
+                AppColors.primaryStart.withValues(alpha: isDark ? 0.28 : 0.16),
+                AppColors.accent.withValues(alpha: isDark ? 0.22 : 0.12),
+              ],
+            ),
+            border: Border.all(color: AppColors.primaryStart.withValues(alpha: 0.35)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: const BoxDecoration(shape: BoxShape.circle, gradient: AppColors.primaryGradient),
+                child: const Icon(Icons.bubble_chart_rounded, color: Colors.white),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.noisePopTitle,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(l10n.noisePopCardSubtitle, style: Theme.of(context).textTheme.bodySmall),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded),
+            ],
+          ),
+        ),
       ),
     );
   }

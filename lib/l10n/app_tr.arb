@@ -306,5 +306,18 @@
   "appPickerSmsHint": "SMS uygulaman - doğrulama kodları buraya gelir",
   "appPickerKeep": "{count} uygulamayı sakla",
   "appPickerNone": "En az bir uygulama işaretle",
-  "appPickerSkip": "Şimdilik geç"
+  "appPickerSkip": "Şimdilik geç",
+  "noisePopTitle": "Gürültüyü patlat",
+  "noisePopCardSubtitle": "En gürültülü uygulamaların baloncuk oldu. Patlat onları.",
+  "noisePopHint": "Baloncuklara dokun",
+  "noisePopPopped": "{count} patladı",
+  "noisePopBubbleLabel": "{app}: {count}",
+  "noisePopDoneTitle": "Ortalık sakinleşti!",
+  "noisePopDoneBody": "{total} bildirim patlattın.",
+  "noisePopLoudest": "En gürültülüsü: {app} ({count})",
+  "noisePopTurnDown": "{app} bildirimlerini kıs",
+  "noisePopTurnDownNote": "Android'de {app} bildirim ayarlarını açar. Orada kapatırsan arşive de gelmezler.",
+  "noisePopAgain": "Tekrar oyna",
+  "noisePopDone": "Bitti",
+  "noisePopEmpty": "Henüz patlatacak bir şey yok. Bildirimler geldikçe en gürültülü uygulamalar burada yüzecek."
 }

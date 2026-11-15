@@ -943,4 +943,57 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get appPickerSkip => 'Şimdilik geç';
+
+  @override
+  String get noisePopTitle => 'Gürültüyü patlat';
+
+  @override
+  String get noisePopCardSubtitle =>
+      'En gürültülü uygulamaların baloncuk oldu. Patlat onları.';
+
+  @override
+  String get noisePopHint => 'Baloncuklara dokun';
+
+  @override
+  String noisePopPopped(int count) {
+    return '$count patladı';
+  }
+
+  @override
+  String noisePopBubbleLabel(String app, int count) {
+    return '$app: $count';
+  }
+
+  @override
+  String get noisePopDoneTitle => 'Ortalık sakinleşti!';
+
+  @override
+  String noisePopDoneBody(int total) {
+    return '$total bildirim patlattın.';
+  }
+
+  @override
+  String noisePopLoudest(String app, int count) {
+    return 'En gürültülüsü: $app ($count)';
+  }
+
+  @override
+  String noisePopTurnDown(String app) {
+    return '$app bildirimlerini kıs';
+  }
+
+  @override
+  String noisePopTurnDownNote(String app) {
+    return 'Android\'de $app bildirim ayarlarını açar. Orada kapatırsan arşive de gelmezler.';
+  }
+
+  @override
+  String get noisePopAgain => 'Tekrar oyna';
+
+  @override
+  String get noisePopDone => 'Bitti';
+
+  @override
+  String get noisePopEmpty =>
+      'Henüz patlatacak bir şey yok. Bildirimler geldikçe en gürültülü uygulamalar burada yüzecek.';
 }
