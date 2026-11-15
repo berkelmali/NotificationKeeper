@@ -91,7 +91,10 @@ abstract class AppDatabase : RoomDatabase() {
                     "notification_keeper_database"
                 )
                 .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
-                .fallbackToDestructiveMigration() // For development simplicity
+                // Every upgrade path has a migration above. A missing one must
+                // fail loudly in testing, not wipe someone's archive: only a
+                // downgrade (an older build over a newer database) starts over.
+                .fallbackToDestructiveMigrationOnDowngrade()
                 .build()
                 INSTANCE = instance
                 instance
