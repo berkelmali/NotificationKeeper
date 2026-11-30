@@ -1,3 +1,6 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -5,6 +8,15 @@ plugins {
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// Release signing comes from android/key.properties when it exists. That file
+// and the keystore it points to are gitignored; without them, release builds
+// fall back to the debug key so `flutter build apk --release` still works.
+val keystoreProperties = Properties().apply {
+    val file = rootProject.file("key.properties")
+    if (file.exists()) FileInputStream(file).use { load(it) }
+}
+val hasReleaseKey = keystoreProperties.getProperty("storeFile") != null
 
 android {
     namespace = "com.example.notification_keeper.app"
@@ -32,11 +44,20 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hasReleaseKey) {
+            create("release") {
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")
         }
     }
 }
@@ -55,4 +76,10 @@ dependencies {
 
     // Merged from base.apk (com.example.fluter): WorkManager for RetentionWorker
     implementation("androidx.work:work-runtime-ktx:2.9.1")
+
+    // Vault: fingerprint unlock through a Keystore key (BiometricGuard)
+    implementation("androidx.biometric:biometric:1.1.0")
+
+    // Plain JVM unit tests for the Kotlin layer (android/app/src/test)
+    testImplementation("junit:junit:4.13.2")
 }

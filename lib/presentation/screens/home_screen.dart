@@ -1,11 +1,19 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
-import 'dashboard_screen.dart';
+import 'package:provider/provider.dart';
+import 'conversations_screen.dart';
 import 'archive_screen.dart';
 import 'apps_screen.dart';
 import 'settings_screen.dart';
 import 'permission_screen.dart';
-import '../widgets/custom_bottom_nav.dart';
+import 'app_picker_screen.dart';
+import '../widgets/app_navigation_bar.dart';
+import '../../domain/models/conversation.dart';
 import '../../data/repositories/notification_repository.dart';
+import '../../data/services/notification_events.dart';
+import '../providers/notification_provider.dart';
+import '../providers/stats_provider.dart';
+import '../providers/settings_provider.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -14,22 +22,36 @@ class MainScreen extends StatefulWidget {
   State<MainScreen> createState() => _MainScreenState();
 }
 
-class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
+class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   int _selectedIndex = 0;
+
+  /// Tab changes fade the new tab in with a slight zoom, rather than cutting.
+  /// Created up front: the first touch must not be in dispose(), when the
+  /// screen never got past the permission step.
+  late final AnimationController _tabFade;
+  late final CurvedAnimation _tabCurve;
+  late final Animation<double> _tabScale;
   final NotificationRepository _repo = NotificationRepository();
   bool _hasPermission = false;
   bool _isLoading = true;
+  StreamSubscription<String>? _liveUpdates;
+  Timer? _refreshTimer;
 
-  final List<Widget> _screens = const [
-    DashboardScreen(),
-    ArchiveScreen(),
-    AppsScreen(),
-    SettingsScreen(),
+  /// Chats · Notifications · Apps · Settings. Built once, so each tab keeps
+  /// its scroll position and filters while another is open.
+  late final List<Widget> _screens = [
+    ConversationsScreen(onChooseApps: () => _onItemTapped(2)),
+    const ArchiveScreen(),
+    const AppsScreen(),
+    const SettingsScreen(),
   ];
 
   @override
   void initState() {
     super.initState();
+    _tabFade = AnimationController(vsync: this, duration: const Duration(milliseconds: 280), value: 1);
+    _tabCurve = CurvedAnimation(parent: _tabFade, curve: Curves.easeOutCubic);
+    _tabScale = Tween<double>(begin: 0.985, end: 1).animate(_tabCurve);
     WidgetsBinding.instance.addObserver(this);
     _checkPermission();
   }
@@ -37,6 +59,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _liveUpdates?.cancel();
+    _refreshTimer?.cancel();
+    _tabCurve.dispose();
+    _tabFade.dispose();
     super.dispose();
   }
 
@@ -44,24 +70,70 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _checkPermission();
+      // Back from WhatsApp & co.: what arrived meanwhile should already be
+      // there. This used to need a cold start.
+      _refreshData();
+    } else if (state == AppLifecycleState.paused) {
+      // Commit deletes still inside their undo window, in case Android kills
+      // the process while the app is in the background.
+      context.read<NotificationProvider>().flushPendingDeletes();
     }
   }
   
+  /// Quiet reload of everything the archive and dashboard show. Bursts (a chat
+  /// app re-posting several times a second) collapse into one reload.
+  void _refreshData() {
+    if (!_hasPermission || !mounted) return;
+    _refreshTimer?.cancel();
+    _refreshTimer = Timer(const Duration(milliseconds: 300), () {
+      if (!mounted) return;
+      context.read<NotificationProvider>().fetchNotifications(silent: true);
+      context.read<StatsProvider>().fetchStats();
+    });
+  }
+
+  /// Live updates while the app is open. Only started once access is granted,
+  /// so there is nothing to listen to before that.
+  void _startLiveUpdates() {
+    _liveUpdates ??= NotificationEvents.stream.listen(
+      (_) => _refreshData(),
+      onError: (Object e) => debugPrint('Live updates unavailable: $e'),
+    );
+  }
+
   Future<bool> _checkPermission() async {
     final enabled = await _repo.isServiceEnabled();
+    if (enabled) _startLiveUpdates();
     if (mounted) {
       setState(() {
         _hasPermission = enabled;
         _isLoading = false;
       });
+      if (enabled) _loadOnce();
     }
     return enabled;
   }
 
+  bool _loaded = false;
+
+  /// The first load of the archive and today's numbers, once access is
+  /// granted. Every tab reads from these providers, so it happens here rather
+  /// than in whichever screen happens to be built first.
+  void _loadOnce() {
+    if (_loaded) return;
+    _loaded = true;
+    final stats = context.read<StatsProvider>();
+    final notifications = context.read<NotificationProvider>();
+    stats.fetchStats();
+    notifications.fetchNotifications().then((_) => stats.computeHourlyFromNotifications(notifications.allNotifications));
+  }
+
   void _onItemTapped(int index) {
+    if (index == _selectedIndex) return;
     setState(() {
       _selectedIndex = index;
     });
+    if (!MediaQuery.of(context).disableAnimations) _tabFade.forward(from: 0);
   }
 
   @override
@@ -80,15 +152,31 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       return PermissionScreen(onPermissionGranted: _checkPermission);
     }
 
+    // First run: nothing is kept until some app is switched on, so ask once.
+    if (!context.select<SettingsProvider, bool>((s) => s.appPickerDone)) {
+      return const AppPickerScreen();
+    }
+
+    // Unread messages in chats, for the badge on the Chats tab.
+    final unreadChats = context.select<NotificationProvider, int>(
+      (p) => p.allNotifications.where((n) => !n.isRead && Conversation.isMessage(n)).length,
+    );
+
     return Scaffold(
-      body: IndexedStack(
-        index: _selectedIndex,
-        children: _screens,
+      body: FadeTransition(
+        opacity: _tabCurve,
+        child: ScaleTransition(
+          scale: _tabScale,
+          child: IndexedStack(
+            index: _selectedIndex,
+            children: _screens,
+          ),
+        ),
       ),
-      extendBody: true,
-      bottomNavigationBar: CustomBottomNav(
+      bottomNavigationBar: AppNavigationBar(
         currentIndex: _selectedIndex,
         onTap: _onItemTapped,
+        unreadChats: unreadChats,
       ),
     );
   }

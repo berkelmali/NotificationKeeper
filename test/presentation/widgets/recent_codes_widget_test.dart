@@ -42,7 +42,7 @@ void main() {
         (tester) async {
       await tester.pumpWidget(_wrap(const RecentCodesWidget(notifications: [])));
       expect(find.byType(RecentCodesWidget), findsOneWidget);
-      expect(find.text('RECENT CODES'), findsNothing);
+      expect(find.text('Recent codes'), findsNothing);
     });
 
     testWidgets('renders nothing when no notification is OTP-flagged',
@@ -52,7 +52,7 @@ void main() {
         _notif(id: 2, isOtp: false),
       ];
       await tester.pumpWidget(_wrap(RecentCodesWidget(notifications: notifications)));
-      expect(find.text('RECENT CODES'), findsNothing);
+      expect(find.text('Recent codes'), findsNothing);
     });
 
     testWidgets(
@@ -62,7 +62,7 @@ void main() {
         (tester) async {
       final notifications = [_notif(id: 1, isOtp: true, extractedCode: null)];
       await tester.pumpWidget(_wrap(RecentCodesWidget(notifications: notifications)));
-      expect(find.text('RECENT CODES'), findsNothing);
+      expect(find.text('Recent codes'), findsNothing);
     });
 
     testWidgets('shows the header and the code when an OTP notification is present',
@@ -70,7 +70,7 @@ void main() {
       final notifications = [_notif(id: 1, isOtp: true, extractedCode: '482913')];
       await tester.pumpWidget(_wrap(RecentCodesWidget(notifications: notifications)));
 
-      expect(find.text('RECENT CODES'), findsOneWidget);
+      expect(find.text('Recent codes'), findsOneWidget);
       expect(find.text('482913'), findsOneWidget);
     });
 

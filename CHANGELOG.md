@@ -1,20 +1,17 @@
-# Notification Keeper — Birleştirme Değişiklik Listesi (Faz 1)
+# Notification Keeper — Değişiklik Günlüğü
 
-Bu paket, tam `app-release` (com.example.notification_keeper.app) proje
-klasörünüzün **üzerine** kopyalanacak dosyaları içerir. Kendi projenizdeki
-`ios/`, `build/`, `.dart_tool/`, gradle wrapper dosyaları vb. hiçbir şeye
-dokunmuyor — sadece aşağıdaki dosyaları değiştirin/ekleyin.
+Geliştirme fazlarına göre değişiklik kaydı; en eski faz en üstte.
 
-## Nasıl uygulanır
-1. Bu zip'i açın.
-2. İçindeki `android/`, `assets/`, `lib/`, `pubspec.yaml` klasör/dosyalarını
-   kendi tam `app-release` proje klasörünüzün üzerine kopyalayın (aynı
-   isimdeki dosyaların üzerine yazacak).
-3. Terminalde proje klasöründe: `flutter pub get`
-4. `flutter analyze` çalıştırıp olası hataları kontrol edin (ben derleme
-   yapamadığım için küçük düzeltmeler gerekebilir — bir hata görürseniz
-   bana yapıştırın, hemen düzeltelim).
-5. `flutter build apk` ile APK'yı üretin.
+# Faz 1 — Birleştirme
+
+`base.apk` (com.example.fluter) prototipindeki özellikler ana uygulamaya
+(com.example.notification_keeper.app) taşındı. `ios/`, `build/`,
+`.dart_tool/` ve gradle wrapper dosyalarına dokunulmadı.
+
+## Derleme
+1. `flutter pub get`
+2. `flutter analyze`
+3. `flutter build apk`
 
 ## Değiştirilen / Eklenen Dosyalar
 
@@ -62,8 +59,8 @@ dokunmuyor — sadece aşağıdaki dosyaları değiştirin/ekleyin.
 - CSV formatında dışa aktarma + paylaşma sayfasına bağlı
 
 ## Bilinen sınırlamalar / dikkat edilmesi gerekenler
-- Bu kodu derleyip test edemedim (bu ortamda Flutter/Android SDK yok). Küçük
-  derleme hataları çıkabilir; çıkarsa buraya yapıştırın, birlikte düzeltelim.
+- Bu faz derleyici ve cihaz doğrulaması olmadan tamamlandı; derleme ve cihaz
+  testleri Faz 11'de yapıldı.
 - `NotificationEntity` şeması değiştiği için mevcut kullanıcılarda uygulama
   güncellendiğinde Room migration (v3→v4) otomatik çalışacak, veri kaybı
   olmamalı — yine de test cihazında güncelleme senaryosunu bir kez deneyin.
@@ -74,8 +71,7 @@ dokunmuyor — sadece aşağıdaki dosyaları değiştirin/ekleyin.
 
 # Faz 2 — Yeni Özellikler (İlk Paket)
 
-Bu bölüm Faz 1'in üzerine ekler. Aynı şekilde dosyaları proje klasörünüzün
-üzerine kopyalayın; `flutter pub get` gerekmiyor (yeni paket eklenmedi).
+Bu bölüm Faz 1'in üzerine ekler; yeni paket bağımlılığı yok.
 
 ## Eklenen / değişen dosyalar (Faz 2)
 | Dosya | Değişiklik |
@@ -116,13 +112,12 @@ Bu bölüm Faz 1'in üzerine ekler. Aynı şekilde dosyaları proje klasörünü
 - `postInstantAlert()` bildirim küçük ikonu olarak `R.mipmap.ic_launcher`
   kullanıyor (tam renkli). Android 5+ bunu otomatik olarak durum çubuğunda
   siluete çeviriyor, ama ileride gerçek bir monokrom bildirim ikonu
-  eklemek isterseniz `res/drawable/ic_notification.xml` gibi ayrı bir kaynak
+  için `res/drawable/ic_notification.xml` gibi ayrı bir kaynak
   daha temiz olur.
 - Susturma (`snoozeApp`) hiç `app_preferences` satırı olmayan bir uygulamada
   çağrılırsa, o uygulamayı otomatik olarak `isMonitored = true` ile
   oluşturuyor — yani bir uygulamayı hiç açıp izlemeye almadan susturursanız,
-  susturma bitince otomatik olarak izlenmeye başlar. Bu bilinçli bir tercih;
-  farklı davranış isterseniz söyleyin.
+  susturma bitince otomatik olarak izlenmeye başlar. Bu bilinçli bir tercih.
 
 ---
 
@@ -190,7 +185,7 @@ Bu bölüm Faz 1'in üzerine ekler. Aynı şekilde dosyaları proje klasörünü
 ## Faz 4'e özel dikkat noktaları
 - `previewImage` olarak uygulamanın normal ikonunu kullandım (ayrı bir widget
   önizleme görseli tasarlamadım) — widget ekleme ekranında bu ikon görünür,
-  kozmetik bir detay, isterseniz sonra özelleştirilebilir.
+  kozmetik bir detay, ileride özelleştirilebilir.
 - Widget metni İngilizce sabit ("No notifications yet" vb.) — çoklu dil
   desteği eklenene kadar böyle kalacak.
 
@@ -275,10 +270,9 @@ sınıfını sistematik olarak taradım ve düzelttim:
    metinleri kullanılamadığı için bu listeleri `build()` sırasında
    dinamik olarak oluşturacak şekilde yeniden yapılandırdım.
 
-Yine de: bu kodu gerçek bir Flutter derleyicisinden geçiremedim. Yukarıdaki
-taramalar (parantez dengesi, `const`+çeviri çakışması, eksik import/tanım)
-elle yazdığım script'lerle yapıldı — `flutter analyze` çalıştırıp bir hata
-görürseniz doğrudan buraya yapıştırın.
+Bu faz derleyiciden geçirilmeden tamamlandı; yukarıdaki taramalar (parantez
+dengesi, `const`+çeviri çakışması, eksik import/tanım) betiklerle yapıldı.
+Derleme doğrulaması Faz 11'de yapıldı.
 
 ## Bilinen sınırlamalar (Faz 6)
 - Ana ekran widget'ının dili **cihazın sistem diline** göre belirlenir,
@@ -345,12 +339,12 @@ cihaz/emülatör olmadan kendi geçici klasörlerini verebiliyor).
 ## Bilinen kapsam dışı bırakılanlar
 - Native (Kotlin) taraf için otomatik test yazmadım — Room/WorkManager gibi
   bileşenler gerçek bir Android cihaz/emülatör veya Robolectric gibi bir
-  test çatısı gerektiriyor, bu ortamda çalıştıramıyorum. `NotificationDao`,
+  test çatısı gerektiriyor. `NotificationDao`,
   `NotificationListener` gibi sınıfların mantığını elle (kod okuyarak)
   doğruladım ama otomatik testleri yok.
 - Widget testleri sadece `RecentCodesWidget` için yazıldı (en yoğun yeni
-  mantığa sahip olan) — diğer ekranlar için benzer testler isterseniz
-  aynı deseni tekrarlayabilirim.
+  mantığa sahip olan) — diğer ekranlar için aynı desen
+  tekrarlanabilir.
 
 ---
 
@@ -405,13 +399,13 @@ geçmediğini söyler.
 | `presentation/screens/permission_screen.dart` | "I have enabled it" butonu artık sonucu bekliyor ve başarısızsa açık mesaj gösteriyor |
 | `lib/l10n/app_en.arb`, `app_tr.arb` | Yeni geri bildirim mesajları |
 
-## Dürüst olmam gereken nokta
+## Kesinlik notu
 Biyometrik hatalar (1) kesin ve doğrulanmış — bunlar gerçek, bilinen
 Android/`local_auth` gereksinimleri, yanlış olma ihtimalleri çok düşük.
 İzin ekranı düzeltmesi (2) ise **kesin kanıtlanmış bir kök neden** değil,
 kod okumasıyla bulabildiğim en olası açıklama + "her durumda hiç sessiz
-kalmayacak" bir çözüm. Test edip yine takılırsa (artık bir hata mesajıyla
-birlikte), o mesajı buraya yapıştırın — kesin nedeni birlikte buluruz.
+kalmayacak" bir çözüm. Sorun sürerse artık gösterilen hata mesajı, kesin nedeni bulmak için
+başlangıç noktası olur.
 
 ---
 
@@ -442,8 +436,8 @@ hazır bir yardımcı sağlıyor.
 
 ## Bilinen sınırlama
 Bu, bu tür "izin kontrolü yanlış negatif veriyor" hatalarının en yaygın ve
-belgelenmiş nedeni ve düzeltmesi. Yine de gerçek bir derleyici/cihazdan
-geçirilmedi — test edip başka bir şey görürseniz mesajı buraya yapıştırın.
+belgelenmiş nedeni ve düzeltmesi. Derleme ve cihaz doğrulaması
+Faz 11'de yapıldı.
 
 
 
@@ -460,9 +454,8 @@ Bu faz iki iş yapıyor: (1) README'de yazan **her** iddiayı koda karşı tek t
 doğruladım ve tutmayanları düzelttim, (2) projenin çizgisine oturan iki yeni
 özellik ekledim.
 
-> **Not:** Bu ortamda Flutter/Android SDK kurulu olmadığı için `flutter test`
-> ve `flutter analyze` yine çalıştırılamadı. Doğrulama statik okuma ile
-> yapıldı; testler yazıldı ama koşturulmadı.
+> **Not:** Bu faz yazılırken `flutter test` ve `flutter analyze` çalıştırılmadı;
+> doğrulama statik okuma ile yapıldı. Araç zinciriyle doğrulama Faz 11'de yapıldı.
 
 ## A. README'de yazıp da yapmayan davranışlar (düzeltildi)
 
@@ -716,3 +709,219 @@ Apps" olmasına rağmen bildirim göndermiş her uygulama tek tek kart olarak
   ayrıştırılamazsa fark ediliyor
 - `fallbackToDestructiveMigration()` hâlâ açık
 - Kotlin katmanının otomatik testi yok
+
+# Faz 12 — Seviye Atlama (v2.0.0)
+
+Uygulamayı 2.0 sürümüne taşıdım. İş dilim dilim ilerledi; her dilimi push
+etmeden önce `flutter analyze`, tüm testler, sürüm derlemesi ve Android 16
+emülatöründe uçtan uca deneme şartı koydum. Faz 11'de açık bıraktığım iki madde
+(`fallbackToDestructiveMigration` ve Kotlin katmanında hiç test olmaması) da bu
+turda kapandı.
+
+## A. Fotoğraf kasası — gönderen silse bile fotoğraf kalıyor
+
+Dinleyici yalnızca `EXTRA_PICTURE`'a bakıyordu. WhatsApp, Telegram ve çoğu
+sohbet uygulaması fotoğrafı MessagingStyle mesajına `content://` adresi olarak
+ekliyor; Android bu adresi dinleyiciye bildirim görünürken açıyor, bildirim geri
+çekildiği anda kapatıyor. "Herkesten sil" tam olarak bunu yapıyor, yani kopyanın
+bildirim gelir gelmez alınması gerekiyordu.
+
+- `NotificationImageStore` üç yere de bakıyor: mesaj verisindeki adres,
+  `EXTRA_PICTURE_ICON` (Android 12+) ve eski `EXTRA_PICTURE`. Uzun kenarı 1600
+  piksele indirip yeniden kodluyor; bu sırada GPS gibi meta veriler de siliniyor
+- Satır artık resim okunmadan **önce** yazılıyor. Önceki bir derlemede yavaş bir
+  resim okuması mesajın metnini de kaybettirmişti
+- Arşivde 📷 Fotoğraflar filtresi, tam ekran görüntüleyici (çift dokunuşla
+  yakınlaştırma, paylaşma, "gönderen sildi" notu); Ayarlar'da aç/kapa, kullanılan
+  alan ve "tüm fotoğrafları sil"
+- Test için `tools/notification_simulator`: WhatsApp biçiminde fotoğraf mesajı
+  atan ve geri çeken küçük bir uygulama. Emülatörde fotoğraf gönderimden 0,57 sn
+  sonra kopyalandı, geri çekme 70 ms içinde işaretlendi
+
+## B. Uygulama tanıma — Telegram artık Telegram
+
+İsimler paket adının son parçasından tahmin ediliyordu: Telegram "Messenger",
+Instagram "Android", Gmail "Gm" görünüyordu. `AppCatalog` artık Android'den
+gerçek adı ve simgeyi alıyor. Kurulu olmayan uygulamalar için Google Play'de tek
+tek doğrulanmış 48 girdilik bir tablo var; doğrulamadan geçemeyen 4 kimliği bir
+test dışarıda tutuyor. Uygulamalar listesi 253 sistem paketi yerine 24 gerçek
+uygulama gösteriyor, sistem uygulamaları menüden açılıyor.
+
+## C. Canlı arşiv, gerçek geri alma, hızlı açılış
+
+- Arşiv açıkken gelen bildirimler artık anında düşüyor (EventChannel); önceden
+  ancak uygulama kapatılıp açılınca görünüyordu
+- "Geri al" sahteydi: satır yerelde çoktan silinmişti. Şimdi 4 saniyelik gerçek
+  bir pencere var ve silme ancak sonra işleniyor
+- `google_fonts` kaldırıldı: her açılışta fonts.gstatic.com'a istek atıp hata
+  basıyordu. Soğuk açılış medyanı **1115 → 897 ms** (aynı oturumda A/B)
+- Liste kartlarındaki BackdropFilter kaldırıldı, beyaz açılış ekranı koyu oldu,
+  koyu temada beyaz kutu çizen 13 renk hatası düzeltildi
+
+## D. Kasa kaydı: kendi PIN'i ve birden çok parmak izi
+
+Android uygulamaların parmak izi kaydetmesine izin vermiyor; parmaklar güvenli
+donanımda duruyor. Bu yüzden kasanın "kaydı" kendi PIN'i oldu, parmak izi onun
+üstüne bir kolaylık.
+
+- PIN 4-8 hane; yalnızca tuzlu PBKDF2-HMAC-SHA256 özeti saklanıyor. 5 yanlış
+  denemeden sonra 30 saniyeden 1 saate kadar artan bekleme var ve yeniden
+  başlatma bunu sıfırlamıyor
+- Parmak iziyle açma bir Keystore anahtarına bağlı. Android başka bir parmak
+  eklendiğinde bu anahtarı geçersiz kılıyor: telefondaki her parmak kasayı açıyor,
+  sonradan eklenen parmak ise PIN girilene kadar reddediliyor. Zayıf yüz tanıma
+  kasayı hiç açmıyor
+- Kilit artık uygulamanın tamamını örtüyor. Önceden yeniden kilitlenme yalnızca
+  ana ekranı değiştiriyordu; görüntüleyicide açık kalan bir fotoğraf kilit
+  ekranının **üstünde** görünüyordu. Açınca aynı ekrana dönülüyor; kasa açıkken
+  Son Uygulamalar'daki kart boş görünüyor
+- "PIN'imi unuttum": telefonun ekran kilidi, sonra yeni PIN. Ekran kilidi yoksa
+  bunu söylüyor
+- Yol üstünde iki hata çıktı: `local_auth` 3 artık `PlatformException` değil
+  `LocalAuthException` atıyor (iptal ve "ekran kilidi yok" yakalanmıyordu), ve
+  "Parmak izi ekle" ikinci parmakta hiçbir şey yapmıyordu
+
+## E. İlk açılış ve doğru kod
+
+- Yeni kurulumda hiçbir uygulama izlenmiyordu, arşiv boş kalıyordu. İzin
+  verildikten sonra saklanacak uygulamalar bir kez soruluyor; sohbet uygulamaları
+  ve telefonun varsayılan SMS uygulaması işaretli geliyor
+- Kod şeridi, "555-1234" numarasından gelen "Your verification code is 482913"
+  mesajında **1234** gösteriyordu ve Türkçe kod mesajlarını hiç tanımıyordu.
+  `CodeExtractor` her adayı kod kelimesine uzaklığına göre puanlıyor; telefon
+  numaralarını, tutarları, saatleri, tarihleri ve yılları eliyor. Türkçe harfleri
+  kendisi katlıyor, böylece Android'in ICU regex motoru ile JVM aynı sonucu
+  veriyor
+
+## F. Gürültüyü patlat — eğlence modu
+
+Uygulamalar sekmesine bir kart ekledim. En gürültülü uygulamalar, büyüklüğü
+bildirim sayısına göre değişen baloncuklar olarak yüzüyor ve birbirinden
+sekiyor. Dokununca parçacıklarla patlıyor, "+sayı" yükseliyor, skor sayarak
+artıyor.
+
+- Sonunda en gürültülü uygulama ve Android'in o uygulamaya ait bildirim
+  ayarlarını tek dokunuşla açan bir düğme. Orada kapatılan bildirimler arşive de
+  gelmez; ekran bunu açıkça yazıyor
+- "Animasyonları kaldır" açıksa baloncuklar ızgarada duruyor ve dokununca
+  animasyonsuz kayboluyor
+- Oyun bitince kare istemeyi bırakıyor, pili boşuna yormuyor (test bunu da
+  kontrol ediyor)
+
+## G. Hareket ve erişilebilirlik
+
+- Alt menüde sekmeler arasında kayan tek bir gösterge ve sekme değişiminde hafif
+  titreşim; yeni sekme hafif bir yakınlaşmayla beliriyor
+- Sayaçlar eşit genişlikli rakamlarla sayıyor, sayarken yana titremiyor
+- Yükleme iskeleti düz bloklar yerine gelecek kartların şeklinde
+- Hepsi Android'in "Animasyonları kaldır" ayarına uyuyor
+- TalkBack ile kasanın PIN tuşlarına ve alt menü sekmelerine **basılamıyordu**:
+  `excludeSemantics` alt öğelerin dokunma eylemini de siliyordu. Eylemler artık
+  doğrudan bu düğümlerde ve seçili sekme "seçili" olarak okunuyor
+
+## H. Yeni arayüz — Sohbetler, Material 3, ölçülen erişilebilirlik
+
+Uygulama işini yapıyordu ama bir bildirim kaydı gibi görünüyordu: Pano'da
+yarışan degrade kartlar, neyle kıyaslanacağı belli olmayan sayılar, eklendiği
+sırayla dizilmiş ayarlar. Benzer uygulamalara baktım (Notisave, WAMR ve bildirim
+geçmişi tutan diğerleri); ortak noktaları mesajları kişiye göre sohbet olarak
+göstermek. Yapıyı buna göre yeniden kurdum.
+
+**Dört sekme, her biri tek bir soruya cevap veriyor**
+
+- **Sohbetler** — "Bana kim ne yazdı?" Mesajlar uygulamaya ve kişiye göre
+  gruplanıyor; satırda son mesaj, okunmamış ve gönderenin sildiği mesaj sayısı
+  var. Sohbetin içinde mesajlar gün başlıklarının altında baloncuklarda,
+  fotoğraflar yerinde. Gönderenin sildiği mesaj yerinde duruyor, çerçeveli ve
+  "Gönderen sildi" etiketiyle. Alt menüdeki sekme okunmamışları sayıyor
+- **Bildirimler** — Arşivin tamamı: arama geçmişi, tarih aralığı, okunmamış,
+  yıldızlı, fotoğraflı, gönderenin sildiği ve etiketli süzgeçleri, son kodlar
+- **Uygulamalar** — Pano kalktı. Yerine bugünün sayısını dünküyle kıyaslayan
+  bir etkinlik kartı (dokununca İstatistikler), "Gürültüyü patlat" ve en
+  gürültülüden başlayan uygulama listesi geldi
+- **Ayarlar** — Ne saklanır, kim görür, ne zaman uyarır: Gizlilik ve güvenlik,
+  Uyarılar, Fotoğraflar, Depolama ve yedek, Görünüm, Hakkında. Tema ve dil artık
+  bölümlü düğmelerle seçiliyor
+
+**Tek renk sistemi**
+
+Eski sabit palet açık ve koyu temada aynı anda doğru olamıyordu: koyu
+kartlardaki gri yazının kontrastı 2,2:1'di (WCAG en az 4,5:1 istiyor) ve bir
+kenarlık rengi ARGB sırasının tersiyle yazılmıştı. Artık bütün renk şeması tek bir marka
+indigosundan Material 3 ile üretiliyor; "silindi" ve "başarılı" tonları da aynı
+yoldan geliyor. Hiçbir ekran kendi rengini seçmiyor. Bileşenler de standart:
+Material 3 alt menü, kaydırınca küçülen büyük başlıklar, hap biçimli arama
+kutuları, süzgeç çipleri.
+
+**Tutarlılık**
+
+- Aynı şeye tek isim: "Geri çekildi" ile "silindi" karışıyordu, artık her yerde
+  "Gönderen sildi". Anlık uyarının başlığı da "Silinen mesaj saklandı"
+- Ayarlardaki her satırın simgesi aynı boyda bir kutuda; rengi ayarın açık mı,
+  kapalı mı, yıkıcı mı olduğunu söylüyor
+- İngilizcede "Vault lock" ile "Clear Old Notifications" aynı ekrandaydı; bütün
+  başlıklar Material'in önerdiği cümle düzeninde (Türkçede de)
+- Etkinlik kartında bugünün sayısının yanındaki en gürültülü uygulama sayısı tüm
+  zamanlara ait; kart artık bunu "Toplamda" diye söylüyor
+- Sessiz saatler satırı "bildirim yakalamayı duraklat" diyordu. Oysa Faz 10'dan
+  beri bildirimler sessiz saatlerde de saklanıyor, yalnızca anlık uyarı
+  bekletiliyor; metin artık bunu söylüyor
+- Uygulama ayrıntısındaki "Geri al" sahteydi, satır hemen siliniyordu. Artık
+  arşivdeki gibi 4 saniyelik gerçek bir pencere var
+- Türkçe arayüzde haftalık grafiğin gün adları İngilizceydi, bildirim
+  ayrıntısındaki tarih İngilizce sırayla yazılıyordu; ikisi de dile uyuyor.
+  Hakkında'daki İngilizce sabit metin kalktı
+
+**Erişilebilirlik bir testle ölçülüyor**
+
+`accessibility_test.dart` altı ana ekranı (Sohbetler, silinmiş mesajlı bir
+sohbet, Bildirimler, Uygulamalar, İstatistikler, Ayarlar) gerçekçi verilerle,
+Türkçe, açık ve koyu temada çiziyor. Pencereyi sayfanın tamamı görünene kadar
+büyütüp Flutter'ın kontrast (WCAG AA), 48 dp dokunma alanı ve etiket kurallarına
+göre denetliyor. Bulduğu ve düzelttiklerim:
+
+- 40 dp'lik süzgeç çipleri ve ekran okuyucunun 24 dp gördüğü arama kutusu
+- Etiketsiz anahtarlar (artık "WhatsApp saklansın" diye okunuyor)
+- Türkçede 94 piksel taşan "Son kodlar" başlığı
+- Ayarlarda açık mor zemin üstünde beyaz yazılı "Ekle" düğmesi (1,71:1). Testin
+  ilk hâli yalnızca ilk ekranı denetliyordu ve bunu kaçırmıştı; pencereyi
+  büyütmesi bu yüzden
+
+"Animasyonları kaldır" açıkken alt menünün göstergesi de artık kaymıyor.
+
+## I. Mühendislik
+
+- Sürüm **2.0.0+2** ve gerçek bir pubspec açıklaması
+- GitHub Actions (`.github/workflows/ci.yml`): her PR'da `flutter analyze`,
+  `flutter test`, depodaki çevirilerin `flutter gen-l10n` çıktısıyla aynı olduğu
+  kontrolü ve Kotlin birim testleri
+- Sürüm imzası `android/key.properties`'ten okunuyor; dosya yoksa derleme debug
+  anahtarıyla devam ediyor. Dosya da anahtar deposu da gitignore'da
+- `fallbackToDestructiveMigration()` kaldırıldı. Her yükseltme yolunun bir göçü
+  var; eksik bir göç artık arşivi sessizce silmek yerine testte patlıyor.
+  Veritabanı yalnızca sürüm düşürmede sıfırlanıyor
+- Kotlin katmanının ilk birim testleri: `CodeExtractorTest` (13 test)
+
+## J. Doğrulama
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** |
+| `flutter test` | **216/216 geçti** (önce 83) |
+| Erişilebilirlik denetimi | 6 ekran × 2 tema, hepsi geçti |
+| Kotlin birim testleri | **13/13 geçti** (önce hiç yoktu) |
+| `flutter build apk --release` | Başarılı, 58,8 MB |
+| Android 16 emülatörü, sürüm derlemesi | Her dilim uçtan uca denendi |
+
+## K. Hâlâ açık bırakılanlar
+
+- Android 15+ bazı telefonlarda doğrulama kodu içeren bildirimleri güvenilmeyen
+  dinleyicilerden gizliyor. Emülatörde bu ayar kabuktan değiştirilemediği için
+  gerçek bir telefonda denenmedi
+- WhatsApp fotoğrafı ancak indirildikten sonra bildirime ekliyor (otomatik
+  indirme açıksa); bazı uygulamalar hiç eklemiyor
+- Şifreli yedeklerde hâlâ kimlik doğrulama (HMAC/AEAD) yok
+- Kotlin katmanında yalnızca kod çıkarıcının testi var; dinleyici, işçiler ve
+  göçler cihazda elle deneniyor
+- Sohbetler, uygulamanın bildirim başlığına yazdığı ada göre gruplanıyor.
+  Rehberde adı değişen kişi yeni bir sohbet olarak başlıyor

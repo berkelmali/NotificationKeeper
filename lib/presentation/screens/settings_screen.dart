@@ -2,9 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:file_picker/file_picker.dart';
+import '../providers/notification_provider.dart';
 import '../providers/settings_provider.dart';
-import '../theme/app_colors.dart';
-import '../widgets/glass_card.dart';
+import '../providers/vault_provider.dart';
+import 'vault_setup_screen.dart';
+import '../widgets/pin_pad.dart';
+import '../../data/services/vault_service.dart';
+import '../theme/app_tokens.dart';
+import '../widgets/app_card.dart';
 import '../../data/repositories/notification_repository.dart';
 import '../../data/services/backup_service.dart';
 import '../../l10n/generated/app_localizations.dart';
@@ -14,636 +19,356 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final repo = NotificationRepository();
     final l10n = AppLocalizations.of(context)!;
 
     return Scaffold(
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(0, 16, 0, 100),
-          children: [
-            // ─── Header ───
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Text(
-                l10n.settingsTitle,
-                style: Theme.of(context).textTheme.headlineLarge,
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // ─── Theme Section ───
-            _SectionHeader(title: l10n.sectionAppearance),
-            Consumer<SettingsProvider>(
-              builder: (context, settings, _) {
-                return GlassCard(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Column(
-                    children: [
-                      _ThemeOption(
-                        title: l10n.themeDark,
-                        icon: Icons.dark_mode_rounded,
-                        isSelected: settings.themeMode == ThemeMode.dark,
-                        onTap: () => settings.setThemeMode(ThemeMode.dark),
-                      ),
-                      Divider(
-                        height: 1,
-                        color: isDark
-                            ? AppColors.cardBorder
-                            : AppColors.cardBorderLight,
-                        indent: 56,
-                      ),
-                      _ThemeOption(
-                        title: l10n.themeLight,
-                        icon: Icons.light_mode_rounded,
-                        isSelected: settings.themeMode == ThemeMode.light,
-                        onTap: () => settings.setThemeMode(ThemeMode.light),
-                      ),
-                      Divider(
-                        height: 1,
-                        color: isDark
-                            ? AppColors.cardBorder
-                            : AppColors.cardBorderLight,
-                        indent: 56,
-                      ),
-                      _ThemeOption(
-                        title: l10n.themeSystem,
-                        icon: Icons.settings_brightness_rounded,
-                        isSelected: settings.themeMode == ThemeMode.system,
-                        onTap: () => settings.setThemeMode(ThemeMode.system),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 24),
-
-            // ─── New feature: Language ───
-            _SectionHeader(title: l10n.sectionLanguage),
-            Consumer<SettingsProvider>(
-              builder: (context, settings, _) {
-                return GlassCard(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Column(
-                    children: [
-                      _ThemeOption(
-                        title: l10n.themeSystem,
-                        icon: Icons.translate_rounded,
-                        isSelected: settings.appLocale == null,
-                        onTap: () => settings.setAppLocale(null),
-                      ),
-                      Divider(
-                        height: 1,
-                        color: isDark ? AppColors.cardBorder : AppColors.cardBorderLight,
-                        indent: 56,
-                      ),
-                      _ThemeOption(
-                        title: 'English',
-                        icon: Icons.language_rounded,
-                        isSelected: settings.appLocale?.languageCode == 'en',
-                        onTap: () => settings.setAppLocale(const Locale('en')),
-                      ),
-                      Divider(
-                        height: 1,
-                        color: isDark ? AppColors.cardBorder : AppColors.cardBorderLight,
-                        indent: 56,
-                      ),
-                      _ThemeOption(
-                        title: 'Türkçe',
-                        icon: Icons.language_rounded,
-                        isSelected: settings.appLocale?.languageCode == 'tr',
-                        onTap: () => settings.setAppLocale(const Locale('tr')),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 24),
-
-            // ─── Security (merged from base.apk: Biometric Vault lock) ───
-            _SectionHeader(title: l10n.sectionSecurity),
-            Consumer<SettingsProvider>(
-              builder: (context, settings, _) {
-                return GlassCard(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: SwitchListTile(
-                    secondary: Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: settings.biometricLockEnabled
-                            ? AppColors.primaryStart.withValues(alpha: 0.15)
-                            : (isDark ? AppColors.surfaceLight : AppColors.cardLight),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Icon(
-                        Icons.fingerprint_rounded,
-                        color: settings.biometricLockEnabled
-                            ? AppColors.primaryStart
-                            : AppColors.textTertiary,
-                        size: 20,
-                      ),
-                    ),
-                    title: Text(l10n.biometricLockTitle),
-                    subtitle: Text(
-                      settings.biometricLockEnabled
-                          ? l10n.biometricLockSubtitleOn
-                          : l10n.biometricLockSubtitleOff,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    value: settings.biometricLockEnabled,
-                    onChanged: (value) => settings.setBiometricLockEnabled(value),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 12),
-
-            // ─── New feature B: Code Shredder (ephemeral verification codes) ───
-            Consumer<SettingsProvider>(
-              builder: (context, settings, _) {
-                final isOn = settings.otpShredMinutes > 0;
-                return GlassCard(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Column(
-                    children: [
-                      ListTile(
-                        leading: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: isOn
-                                ? AppColors.error.withValues(alpha: 0.15)
-                                : (isDark ? AppColors.surfaceLight : AppColors.cardLight),
-                            borderRadius: BorderRadius.circular(10),
+      body: CustomScrollView(
+        slivers: [
+          SliverAppBar.large(title: Text(l10n.settingsTitle)),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(Space.page, 0, Space.page, Space.xxl),
+            sliver: SliverList.list(
+              children: [
+                _SectionHeader(title: l10n.sectionPrivacy),
+                const _VaultCard(),
+                const SizedBox(height: Space.md),
+                Consumer<SettingsProvider>(
+                  builder: (context, settings, _) {
+                    final isOn = settings.otpShredMinutes > 0;
+                    return AppCard(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Column(
+                        children: [
+                          ListTile(
+                            leading: _TileIcon(
+                              Icons.local_fire_department_rounded,
+                              tone: isOn ? _Tone.danger : _Tone.neutral,
+                            ),
+                            title: Text(l10n.codeShredTitle),
+                            subtitle: Text(
+                              isOn ? _shredWindowLabel(l10n, settings.otpShredMinutes) : l10n.codeShredSubtitle,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            trailing: const Icon(Icons.chevron_right_rounded),
+                            onTap: () => _showShredWindowDialog(context, settings, repo),
                           ),
-                          child: Icon(
-                            Icons.local_fire_department_rounded,
-                            color: isOn ? AppColors.error : AppColors.textTertiary,
-                            size: 20,
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                            child: Text(
+                              l10n.codeShredExplainer,
+                              style: Theme.of(
+                                context,
+                              ).textTheme.bodySmall?.copyWith(color: context.colors.onSurfaceVariant, height: 1.5),
+                            ),
                           ),
-                        ),
-                        title: Text(l10n.codeShredTitle),
-                        subtitle: Text(
-                          isOn
-                              ? _shredWindowLabel(l10n, settings.otpShredMinutes)
-                              : l10n.codeShredSubtitle,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                        trailing: const Icon(Icons.chevron_right_rounded),
-                        onTap: () => _showShredWindowDialog(context, settings, repo),
+                        ],
                       ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                        child: Text(
-                          l10n.codeShredExplainer,
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                color: AppColors.textTertiary,
-                                height: 1.5,
-                              ),
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 24),
-
-            // ─── Feature 5 (Clone from Notisave): Quiet Hours ───
-            _SectionHeader(title: l10n.sectionQuietHours),
-            Consumer<SettingsProvider>(
-              builder: (context, settings, _) {
-                return GlassCard(
+                    );
+                  },
+                ),
+                const SizedBox(height: Space.md),
+                AppCard(
                   padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Column(
-                    children: [
-                      SwitchListTile(
-                        secondary: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: settings.quietHoursEnabled
-                                ? AppColors.warning.withValues(alpha: 0.15)
-                                : (isDark
-                                    ? AppColors.surfaceLight
-                                    : AppColors.cardLight),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Icon(
-                            Icons.do_not_disturb_on_rounded,
-                            color: settings.quietHoursEnabled
-                                ? AppColors.warning
-                                : AppColors.textTertiary,
-                            size: 20,
-                          ),
+                  child: _SettingsTile(
+                    icon: Icons.notifications_active_rounded,
+                    title: l10n.notificationAccessTitle,
+                    subtitle: l10n.notificationAccessSubtitle,
+                    onTap: () => repo.openNotificationSettings(),
+                  ),
+                ),
+                _SectionHeader(title: l10n.sectionAlerts),
+                _KeywordRadarCard(repo: repo),
+                const SizedBox(height: 12),
+
+                // New feature: instant local alerts for captured codes/priority matches
+                Consumer<SettingsProvider>(
+                  builder: (context, settings, _) {
+                    return AppCard(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: SwitchListTile(
+                        secondary: _TileIcon(
+                          Icons.notifications_active_rounded,
+                          tone: settings.instantAlertsEnabled ? _Tone.active : _Tone.neutral,
                         ),
-                        title: Text(l10n.enableQuietHours),
-                        subtitle: Text(
-                          settings.quietHoursEnabled
-                              ? l10n.quietHoursActiveRange(
-                                  _formatTime(settings.quietHoursStart),
-                                  _formatTime(settings.quietHoursEnd),
-                                )
-                              : l10n.quietHoursSubtitle,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                        value: settings.quietHoursEnabled,
-                        // BUG FIX: the toggle only ever wrote to Flutter's own
-                        // SharedPreferences - the native listener reads a
-                        // different store and was only ever updated by the two
-                        // time pickers below. Turning Quiet Hours on (or off)
-                        // without also touching a time therefore did nothing at
-                        // all natively. Push the whole window here too.
+                        title: Text(l10n.instantAlertsTitle),
+                        subtitle: Text(l10n.instantAlertsSubtitle, style: Theme.of(context).textTheme.bodySmall),
+                        value: settings.instantAlertsEnabled,
                         onChanged: (value) {
-                          settings.setQuietHoursEnabled(value);
-                          repo.setQuietHours(
-                            value,
-                            settings.quietHoursStart.hour,
-                            settings.quietHoursStart.minute,
-                            settings.quietHoursEnd.hour,
-                            settings.quietHoursEnd.minute,
-                          );
+                          settings.setInstantAlertsEnabled(value);
+                          repo.setInstantAlertsEnabled(value);
                         },
                       ),
-                      if (settings.quietHoursEnabled) ...[
-                        Divider(
-                          height: 1,
-                          color: isDark
-                              ? AppColors.cardBorder
-                              : AppColors.cardBorderLight,
-                          indent: 56,
-                        ),
-                        ListTile(
-                          leading: Icon(
-                            Icons.bedtime_rounded,
-                            color: AppColors.primaryStart,
-                          ),
-                          title: Text(l10n.startTime),
-                          trailing: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: AppColors.primaryStart.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(10),
+                    );
+                  },
+                ),
+                const SizedBox(height: Space.md),
+                Consumer<SettingsProvider>(
+                  builder: (context, settings, _) {
+                    return AppCard(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Column(
+                        children: [
+                          SwitchListTile(
+                            secondary: _TileIcon(
+                              Icons.do_not_disturb_on_rounded,
+                              tone: settings.quietHoursEnabled ? _Tone.warning : _Tone.neutral,
                             ),
-                            child: Text(
-                              _formatTime(settings.quietHoursStart),
-                              style: const TextStyle(
-                                color: AppColors.primaryStart,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 14,
-                              ),
+                            title: Text(l10n.enableQuietHours),
+                            subtitle: Text(
+                              settings.quietHoursEnabled
+                                  ? l10n.quietHoursActiveRange(
+                                      _formatTime(settings.quietHoursStart),
+                                      _formatTime(settings.quietHoursEnd),
+                                    )
+                                  : l10n.quietHoursSubtitle,
+                              style: Theme.of(context).textTheme.bodySmall,
                             ),
-                          ),
-                          onTap: () async {
-                            final time = await showTimePicker(
-                              context: context,
-                              initialTime: settings.quietHoursStart,
-                              builder: (context, child) {
-                                return Theme(
-                                  data: Theme.of(context).copyWith(
-                                    timePickerTheme: TimePickerThemeData(
-                                      backgroundColor: isDark ? AppColors.surfaceDark : Colors.white,
-                                    ),
-                                  ),
-                                  child: child!,
-                                );
-                              },
-                            );
-                            if (time != null) {
-                              settings.setQuietHoursStart(time);
+                            value: settings.quietHoursEnabled,
+                            // BUG FIX: the toggle only ever wrote to Flutter's own
+                            // SharedPreferences - the native listener reads a
+                            // different store and was only ever updated by the two
+                            // time pickers below. Turning Quiet Hours on (or off)
+                            // without also touching a time therefore did nothing at
+                            // all natively. Push the whole window here too.
+                            onChanged: (value) {
+                              settings.setQuietHoursEnabled(value);
                               repo.setQuietHours(
-                                settings.quietHoursEnabled,
-                                time.hour,
-                                time.minute,
+                                value,
+                                settings.quietHoursStart.hour,
+                                settings.quietHoursStart.minute,
                                 settings.quietHoursEnd.hour,
                                 settings.quietHoursEnd.minute,
                               );
-                            }
-                          },
-                        ),
-                        Divider(
-                          height: 1,
-                          color: isDark
-                              ? AppColors.cardBorder
-                              : AppColors.cardBorderLight,
-                          indent: 56,
-                        ),
-                        ListTile(
-                          leading: Icon(
-                            Icons.wb_sunny_rounded,
-                            color: AppColors.accent,
+                            },
                           ),
-                          title: Text(l10n.endTime),
-                          trailing: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: AppColors.accent.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(
-                              _formatTime(settings.quietHoursEnd),
-                              style: const TextStyle(
-                                color: AppColors.accent,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 14,
-                              ),
-                            ),
-                          ),
-                          onTap: () async {
-                            final time = await showTimePicker(
-                              context: context,
-                              initialTime: settings.quietHoursEnd,
-                              builder: (context, child) {
-                                return Theme(
-                                  data: Theme.of(context).copyWith(
-                                    timePickerTheme: TimePickerThemeData(
-                                      backgroundColor: isDark ? AppColors.surfaceDark : Colors.white,
-                                    ),
-                                  ),
-                                  child: child!,
-                                );
-                              },
-                            );
-                            if (time != null) {
-                              settings.setQuietHoursEnd(time);
-                              repo.setQuietHours(
-                                settings.quietHoursEnabled,
-                                settings.quietHoursStart.hour,
-                                settings.quietHoursStart.minute,
-                                time.hour,
-                                time.minute,
-                              );
-                            }
-                          },
-                        ),
-                        // Status indicator
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                          child: Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: settings.isQuietHoursActive
-                                  ? AppColors.warning.withValues(alpha: 0.1)
-                                  : AppColors.success.withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: settings.isQuietHoursActive
-                                    ? AppColors.warning.withValues(alpha: 0.3)
-                                    : AppColors.success.withValues(alpha: 0.3),
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  settings.isQuietHoursActive
-                                      ? Icons.do_not_disturb_on_rounded
-                                      : Icons.notifications_active_rounded,
-                                  size: 18,
-                                  color: settings.isQuietHoursActive
-                                      ? AppColors.warning
-                                      : AppColors.success,
+                          if (settings.quietHoursEnabled) ...[
+                            Divider(height: 1, color: context.colors.outlineVariant, indent: 72),
+                            ListTile(
+                              leading: const _TileIcon(Icons.bedtime_rounded),
+                              title: Text(l10n.startTime),
+                              trailing: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: context.colors.primary.withValues(alpha: 0.15),
+                                  borderRadius: BorderRadius.circular(10),
                                 ),
-                                const SizedBox(width: 10),
-                                Text(
-                                  settings.isQuietHoursActive
-                                      ? l10n.quietHoursActiveNote
-                                      : l10n.captureActiveNote,
+                                child: Text(
+                                  _formatTime(settings.quietHoursStart),
                                   style: TextStyle(
-                                    fontSize: 12,
-                                    color: settings.isQuietHoursActive
-                                        ? AppColors.warning
-                                        : AppColors.success,
+                                    color: context.colors.primary,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 14,
                                   ),
                                 ),
-                              ],
+                              ),
+                              onTap: () async {
+                                final time = await showTimePicker(
+                                  context: context,
+                                  initialTime: settings.quietHoursStart,
+                                  builder: (context, child) {
+                                    return Theme(
+                                      data: Theme.of(context).copyWith(
+                                        timePickerTheme: TimePickerThemeData(
+                                          backgroundColor: context.colors.surfaceContainerHigh,
+                                        ),
+                                      ),
+                                      child: child!,
+                                    );
+                                  },
+                                );
+                                if (time != null) {
+                                  settings.setQuietHoursStart(time);
+                                  repo.setQuietHours(
+                                    settings.quietHoursEnabled,
+                                    time.hour,
+                                    time.minute,
+                                    settings.quietHoursEnd.hour,
+                                    settings.quietHoursEnd.minute,
+                                  );
+                                }
+                              },
                             ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 24),
-
-            // ─── Keyword Radar (merged from base.apk) ───
-            _SectionHeader(title: l10n.sectionKeywordRadar),
-            _KeywordRadarCard(isDark: isDark, repo: repo),
-            const SizedBox(height: 12),
-
-            // New feature: instant local alerts for captured codes/priority matches
-            Consumer<SettingsProvider>(
-              builder: (context, settings, _) {
-                return GlassCard(
+                            Divider(height: 1, color: context.colors.outlineVariant, indent: 72),
+                            ListTile(
+                              leading: const _TileIcon(Icons.wb_sunny_rounded),
+                              title: Text(l10n.endTime),
+                              trailing: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: context.colors.tertiary.withValues(alpha: 0.15),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  _formatTime(settings.quietHoursEnd),
+                                  style: TextStyle(
+                                    color: context.colors.tertiary,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                              ),
+                              onTap: () async {
+                                final time = await showTimePicker(
+                                  context: context,
+                                  initialTime: settings.quietHoursEnd,
+                                  builder: (context, child) {
+                                    return Theme(
+                                      data: Theme.of(context).copyWith(
+                                        timePickerTheme: TimePickerThemeData(
+                                          backgroundColor: context.colors.surfaceContainerHigh,
+                                        ),
+                                      ),
+                                      child: child!,
+                                    );
+                                  },
+                                );
+                                if (time != null) {
+                                  settings.setQuietHoursEnd(time);
+                                  repo.setQuietHours(
+                                    settings.quietHoursEnabled,
+                                    settings.quietHoursStart.hour,
+                                    settings.quietHoursStart.minute,
+                                    time.hour,
+                                    time.minute,
+                                  );
+                                }
+                              },
+                            ),
+                            // Status indicator
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                              child: Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: settings.isQuietHoursActive
+                                      ? context.tokens.recalled.withValues(alpha: 0.1)
+                                      : context.tokens.success.withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: settings.isQuietHoursActive
+                                        ? context.tokens.recalled.withValues(alpha: 0.3)
+                                        : context.tokens.success.withValues(alpha: 0.3),
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      settings.isQuietHoursActive
+                                          ? Icons.do_not_disturb_on_rounded
+                                          : Icons.notifications_active_rounded,
+                                      size: 18,
+                                      color: settings.isQuietHoursActive
+                                          ? context.tokens.recalled
+                                          : context.tokens.success,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Text(
+                                      settings.isQuietHoursActive ? l10n.quietHoursActiveNote : l10n.captureActiveNote,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: settings.isQuietHoursActive
+                                            ? context.tokens.recalled
+                                            : context.tokens.success,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    );
+                  },
+                ),
+                _SectionHeader(title: l10n.sectionPhotos),
+                _PhotoVaultCard(repo: repo),
+                _SectionHeader(title: l10n.sectionStorage),
+                AppCard(
                   padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: SwitchListTile(
-                    secondary: Icon(Icons.notifications_active_outlined,
-                        color: settings.instantAlertsEnabled ? AppColors.primaryStart : AppColors.textTertiary),
-                    title: Text(l10n.instantAlertsTitle),
-                    subtitle: Text(
-                      l10n.instantAlertsSubtitle,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    value: settings.instantAlertsEnabled,
-                    onChanged: (value) {
-                      settings.setInstantAlertsEnabled(value);
-                      repo.setInstantAlertsEnabled(value);
-                    },
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 24),
-
-            // ─── Data Management ───
-            _SectionHeader(title: l10n.sectionDataManagement),
-            GlassCard(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Column(
-                children: [
-                  _SettingsTile(
-                    icon: Icons.cleaning_services_rounded,
-                    title: l10n.clearOldNotificationsTitle,
-                    subtitle: l10n.clearOldNotificationsSubtitle,
-                    onTap: () => _showCleanupDialog(context, repo),
-                  ),
-                  Divider(
-                    height: 1,
-                    color: isDark
-                        ? AppColors.cardBorder
-                        : AppColors.cardBorderLight,
-                    indent: 56,
-                  ),
-                  // Merged from base.apk (BurnerWorker): automatic recurring cleanup
-                  Consumer<SettingsProvider>(
-                    builder: (context, settings, _) {
-                      return _SettingsTile(
-                        icon: Icons.auto_delete_outlined,
-                        title: l10n.automaticCleanupTitle,
-                        subtitle: settings.retentionDays == 0
-                            ? l10n.automaticCleanupOff
-                            : l10n.automaticCleanupOn(settings.retentionDays),
-                        onTap: () => _showRetentionDialog(context, settings, repo),
-                      );
-                    },
-                  ),
-                  Divider(
-                    height: 1,
-                    color: isDark
-                        ? AppColors.cardBorder
-                        : AppColors.cardBorderLight,
-                    indent: 56,
-                  ),
-                  _SettingsTile(
-                    icon: Icons.file_download_outlined,
-                    title: l10n.exportNotificationsTitle,
-                    subtitle: l10n.exportNotificationsSubtitle,
-                    onTap: () => _showExportDialog(context, repo),
-                  ),
-                  Divider(
-                    height: 1,
-                    color: isDark
-                        ? AppColors.cardBorder
-                        : AppColors.cardBorderLight,
-                    indent: 56,
-                  ),
-                  // Feature 1 (Unique): Clear search history
-                  _SettingsTile(
-                    icon: Icons.manage_search_rounded,
-                    title: l10n.clearSearchHistoryTitle,
-                    subtitle: l10n.clearSearchHistorySubtitle,
-                    onTap: () {
-                      Provider.of<SettingsProvider>(context, listen: false)
-                          .clearSearchHistory();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(l10n.searchHistoryCleared)),
-                      );
-                    },
-                  ),
-                  Divider(
-                    height: 1,
-                    color: isDark
-                        ? AppColors.cardBorder
-                        : AppColors.cardBorderLight,
-                    indent: 56,
-                  ),
-                  _SettingsTile(
-                    icon: Icons.delete_forever_rounded,
-                    title: l10n.deleteAllNotificationsTitle,
-                    subtitle: l10n.deleteAllNotificationsSubtitle,
-                    iconColor: AppColors.error,
-                    onTap: () => _showDeleteAllDialog(context, repo),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // ─── New feature: Backup & Restore ───
-            _SectionHeader(title: l10n.sectionBackupRestore),
-            GlassCard(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Column(
-                children: [
-                  _SettingsTile(
-                    icon: Icons.backup_outlined,
-                    title: l10n.backupNowTitle,
-                    subtitle: l10n.backupNowSubtitle,
-                    onTap: () => _showBackupDialog(context, repo),
-                  ),
-                  Divider(
-                    height: 1,
-                    color: isDark ? AppColors.cardBorder : AppColors.cardBorderLight,
-                    indent: 56,
-                  ),
-                  _SettingsTile(
-                    icon: Icons.restore_outlined,
-                    title: l10n.restoreFromBackupTitle,
-                    subtitle: l10n.restoreFromBackupSubtitle,
-                    onTap: () => _showRestoreDialog(context, repo),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // ─── Service ───
-            _SectionHeader(title: l10n.sectionService),
-            GlassCard(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: _SettingsTile(
-                icon: Icons.notifications_active_rounded,
-                title: l10n.notificationAccessTitle,
-                subtitle: l10n.notificationAccessSubtitle,
-                onTap: () => repo.openNotificationSettings(),
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // ─── About ───
-            _SectionHeader(title: l10n.sectionAbout),
-            GlassCard(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                children: [
-                  Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      gradient: AppColors.primaryGradient,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: const Icon(
-                      Icons.notifications_rounded,
-                      color: Colors.white,
-                      size: 28,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    l10n.appTitle,
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleLarge
-                        ?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    l10n.versionLabel,
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Never miss a notification again. Keep track of all your notifications in one beautiful archive.',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                  const SizedBox(height: 12),
-                  // Feature badges
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    alignment: WrapAlignment.center,
+                  child: Column(
                     children: [
-                      _FeatureBadge(label: l10n.featureHeatmap, icon: Icons.grid_view_rounded),
-                      _FeatureBadge(label: l10n.featureTags, icon: Icons.label_rounded),
-                      _FeatureBadge(label: l10n.featureQuietHours, icon: Icons.do_not_disturb_on_rounded),
-                      _FeatureBadge(label: l10n.featureCopy, icon: Icons.copy_rounded),
-                      _FeatureBadge(label: l10n.featureSearchHistory, icon: Icons.history_rounded),
-                      _FeatureBadge(label: l10n.featureAppDetails, icon: Icons.app_registration_rounded),
-                      _FeatureBadge(label: l10n.featureBiometricLock, icon: Icons.fingerprint_rounded),
-                      _FeatureBadge(label: l10n.featureKeywordRadar, icon: Icons.radar_rounded),
-                      _FeatureBadge(label: l10n.featureAutoCleanup, icon: Icons.auto_delete_outlined),
-                      _FeatureBadge(label: l10n.featureCodeDetection, icon: Icons.vpn_key_rounded),
+                      _SettingsTile(
+                        icon: Icons.cleaning_services_rounded,
+                        title: l10n.clearOldNotificationsTitle,
+                        subtitle: l10n.clearOldNotificationsSubtitle,
+                        onTap: () => _showCleanupDialog(context, repo),
+                      ),
+                      Divider(height: 1, color: context.colors.outlineVariant, indent: 72),
+                      // Merged from base.apk (BurnerWorker): automatic recurring cleanup
+                      Consumer<SettingsProvider>(
+                        builder: (context, settings, _) {
+                          return _SettingsTile(
+                            icon: Icons.auto_delete_outlined,
+                            title: l10n.automaticCleanupTitle,
+                            subtitle: settings.retentionDays == 0
+                                ? l10n.automaticCleanupOff
+                                : l10n.automaticCleanupOn(settings.retentionDays),
+                            onTap: () => _showRetentionDialog(context, settings, repo),
+                          );
+                        },
+                      ),
+                      Divider(height: 1, color: context.colors.outlineVariant, indent: 72),
+                      _SettingsTile(
+                        icon: Icons.file_download_outlined,
+                        title: l10n.exportNotificationsTitle,
+                        subtitle: l10n.exportNotificationsSubtitle,
+                        onTap: () => _showExportDialog(context, repo),
+                      ),
+                      Divider(height: 1, color: context.colors.outlineVariant, indent: 72),
+                      // Feature 1 (Unique): Clear search history
+                      _SettingsTile(
+                        icon: Icons.manage_search_rounded,
+                        title: l10n.clearSearchHistoryTitle,
+                        subtitle: l10n.clearSearchHistorySubtitle,
+                        onTap: () {
+                          Provider.of<SettingsProvider>(context, listen: false).clearSearchHistory();
+                          ScaffoldMessenger.of(
+                            context,
+                          ).showSnackBar(SnackBar(content: Text(l10n.searchHistoryCleared)));
+                        },
+                      ),
+                      Divider(height: 1, color: context.colors.outlineVariant, indent: 72),
+                      _SettingsTile(
+                        icon: Icons.delete_forever_rounded,
+                        title: l10n.deleteAllNotificationsTitle,
+                        subtitle: l10n.deleteAllNotificationsSubtitle,
+                        destructive: true,
+                        onTap: () => _showDeleteAllDialog(context, repo),
+                      ),
                     ],
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(height: Space.md),
+                AppCard(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Column(
+                    children: [
+                      _SettingsTile(
+                        icon: Icons.backup_outlined,
+                        title: l10n.backupNowTitle,
+                        subtitle: l10n.backupNowSubtitle,
+                        onTap: () => _showBackupDialog(context, repo),
+                      ),
+                      Divider(height: 1, color: context.colors.outlineVariant, indent: 72),
+                      _SettingsTile(
+                        icon: Icons.restore_outlined,
+                        title: l10n.restoreFromBackupTitle,
+                        subtitle: l10n.restoreFromBackupSubtitle,
+                        onTap: () => _showRestoreDialog(context, repo),
+                      ),
+                    ],
+                  ),
+                ),
+                _SectionHeader(title: l10n.sectionAppearance),
+                const _AppearanceCard(),
+                _SectionHeader(title: l10n.sectionAbout),
+                const _AboutCard(),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -659,9 +384,7 @@ class SettingsScreen extends StatelessWidget {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Theme.of(context).brightness == Brightness.dark
-            ? AppColors.surfaceDark
-            : Colors.white,
+        backgroundColor: context.colors.surfaceContainerHigh,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(l10n.clearOldNotificationsTitle),
         content: Text(l10n.chooseCleanupPeriod),
@@ -687,69 +410,44 @@ class SettingsScreen extends StatelessWidget {
             },
             child: Text(l10n.keep90Days),
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(l10n.cancelAction),
-          ),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l10n.cancelAction)),
         ],
       ),
     );
   }
 
-  void _deleteOlderThan(
-      BuildContext context, NotificationRepository repo, int days) async {
+  void _deleteOlderThan(BuildContext context, NotificationRepository repo, int days) async {
     final l10n = AppLocalizations.of(context)!;
     final success = await repo.deleteOlderThan(days);
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            success
-                ? l10n.notificationsDeletedCount(days)
-                : l10n.failedToDeleteNotifications,
-          ),
-        ),
+        SnackBar(content: Text(success ? l10n.notificationsDeletedCount(days) : l10n.failedToDeleteNotifications)),
       );
     }
   }
 
-  void _showDeleteAllDialog(
-      BuildContext context, NotificationRepository repo) {
+  void _showDeleteAllDialog(BuildContext context, NotificationRepository repo) {
     final l10n = AppLocalizations.of(context)!;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Theme.of(context).brightness == Brightness.dark
-            ? AppColors.surfaceDark
-            : Colors.white,
+        backgroundColor: context.colors.surfaceContainerHigh,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(l10n.deleteAllQuestion),
         content: Text(l10n.deleteAllConfirmBody),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(l10n.cancelAction),
-          ),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l10n.cancelAction)),
           TextButton(
             onPressed: () async {
               Navigator.pop(ctx);
               final success = await repo.deleteAllNotifications();
               if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      success
-                          ? l10n.allNotificationsDeleted
-                          : l10n.failedToDelete,
-                    ),
-                  ),
-                );
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(SnackBar(content: Text(success ? l10n.allNotificationsDeleted : l10n.failedToDelete)));
               }
             },
-            child: Text(
-              l10n.deleteAllAction,
-              style: const TextStyle(color: AppColors.error),
-            ),
+            child: Text(l10n.deleteAllAction, style: TextStyle(color: context.colors.error)),
           ),
         ],
       ),
@@ -764,9 +462,7 @@ class SettingsScreen extends StatelessWidget {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Theme.of(context).brightness == Brightness.dark
-            ? AppColors.surfaceDark
-            : Colors.white,
+        backgroundColor: context.colors.surfaceContainerHigh,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(l10n.backupNowTitle),
         content: Column(
@@ -787,28 +483,20 @@ class SettingsScreen extends StatelessWidget {
           ],
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(l10n.cancelAction),
-          ),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l10n.cancelAction)),
           ElevatedButton(
             onPressed: () async {
               Navigator.pop(ctx);
               final passphrase = passphraseController.text.trim();
               final backupService = BackupService(repo);
               try {
-                final path = await backupService.createBackup(
-                  passphrase: passphrase.isEmpty ? null : passphrase,
-                );
+                final path = await backupService.createBackup(passphrase: passphrase.isEmpty ? null : passphrase);
                 if (context.mounted) {
-                  await Share.shareXFiles([XFile(path)],
-                      subject: l10n.appTitle);
+                  await Share.shareXFiles([XFile(path)], subject: l10n.appTitle);
                 }
               } catch (e) {
                 if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(l10n.backupFailed(e.toString()))),
-                  );
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.backupFailed(e.toString()))));
                 }
               }
             },
@@ -822,10 +510,7 @@ class SettingsScreen extends StatelessWidget {
   /// New feature: restore from a previously created backup file.
   void _showRestoreDialog(BuildContext context, NotificationRepository repo) async {
     final l10n = AppLocalizations.of(context)!;
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.any,
-      dialogTitle: l10n.selectBackupFileTitle,
-    );
+    final result = await FilePicker.platform.pickFiles(type: FileType.any, dialogTitle: l10n.selectBackupFileTitle);
     if (result == null || result.files.single.path == null) return;
     final filePath = result.files.single.path!;
 
@@ -835,9 +520,7 @@ class SettingsScreen extends StatelessWidget {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Theme.of(context).brightness == Brightness.dark
-            ? AppColors.surfaceDark
-            : Colors.white,
+        backgroundColor: context.colors.surfaceContainerHigh,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(l10n.restoreFromBackupTitle),
         content: Column(
@@ -858,10 +541,7 @@ class SettingsScreen extends StatelessWidget {
           ],
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(l10n.cancelAction),
-          ),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l10n.cancelAction)),
           ElevatedButton(
             onPressed: () async {
               Navigator.pop(ctx);
@@ -895,9 +575,7 @@ class SettingsScreen extends StatelessWidget {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Theme.of(context).brightness == Brightness.dark
-            ? AppColors.surfaceDark
-            : Colors.white,
+        backgroundColor: context.colors.surfaceContainerHigh,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(l10n.exportNotificationsTitle),
         content: Text(l10n.chooseExportFormat),
@@ -916,36 +594,26 @@ class SettingsScreen extends StatelessWidget {
             },
             child: Text(l10n.exportFormatCsv),
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(l10n.cancelAction),
-          ),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l10n.cancelAction)),
         ],
       ),
     );
   }
 
-  void _exportNotifications(
-      BuildContext context, NotificationRepository repo, String format) async {
+  void _exportNotifications(BuildContext context, NotificationRepository repo, String format) async {
     final l10n = AppLocalizations.of(context)!;
     final path = await repo.exportNotifications(format: format);
     if (path != null && context.mounted) {
-      await Share.shareXFiles(
-        [XFile(path)],
-        subject: l10n.appTitle,
-      );
+      await Share.shareXFiles([XFile(path)], subject: l10n.appTitle);
     } else if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.failedToExportNotifications)),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.failedToExportNotifications)));
     }
   }
 
   /// Merged from base.apk (com.example.fluter): "Data Hygiene" / BurnerWorker.
   /// Sets how many days of history the automatic background cleanup keeps;
   /// 0 disables it entirely (keep forever).
-  void _showRetentionDialog(
-      BuildContext context, SettingsProvider settings, NotificationRepository repo) {
+  void _showRetentionDialog(BuildContext context, SettingsProvider settings, NotificationRepository repo) {
     final l10n = AppLocalizations.of(context)!;
     Future<void> apply(int days) async {
       Navigator.pop(context);
@@ -953,13 +621,7 @@ class SettingsScreen extends StatelessWidget {
       await repo.setRetentionDays(days);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              days == 0
-                  ? l10n.automaticCleanupOffToast
-                  : l10n.automaticCleanupOnToast(days),
-            ),
-          ),
+          SnackBar(content: Text(days == 0 ? l10n.automaticCleanupOffToast : l10n.automaticCleanupOnToast(days))),
         );
       }
     }
@@ -967,9 +629,7 @@ class SettingsScreen extends StatelessWidget {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Theme.of(context).brightness == Brightness.dark
-            ? AppColors.surfaceDark
-            : Colors.white,
+        backgroundColor: context.colors.surfaceContainerHigh,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(l10n.automaticCleanupTitle),
         content: Text(l10n.automaticCleanupExplanation),
@@ -994,8 +654,7 @@ class SettingsScreen extends StatelessWidget {
 
   /// New feature B: how long a captured verification code may survive before
   /// its digits are destroyed. 0 keeps codes forever (the old behavior).
-  void _showShredWindowDialog(
-      BuildContext context, SettingsProvider settings, NotificationRepository repo) {
+  void _showShredWindowDialog(BuildContext context, SettingsProvider settings, NotificationRepository repo) {
     final l10n = AppLocalizations.of(context)!;
 
     Future<void> apply(int minutes) async {
@@ -1006,18 +665,14 @@ class SettingsScreen extends StatelessWidget {
       // immediate effect rather than waiting for the next worker tick.
       final shredded = await repo.setOtpShredMinutes(minutes);
       if (context.mounted && shredded > 0) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.codeShredDone(shredded))),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.codeShredDone(shredded))));
       }
     }
 
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Theme.of(context).brightness == Brightness.dark
-            ? AppColors.surfaceDark
-            : Colors.white,
+        backgroundColor: context.colors.surfaceContainerHigh,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(l10n.codeShredTitle),
         content: Text(l10n.codeShredExplainer),
@@ -1039,47 +694,119 @@ class _SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-      child: Text(
-        title.toUpperCase(),
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-          color: AppColors.primaryStart,
-          letterSpacing: 1.2,
+    return Semantics(
+      header: true,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(Space.xs, Space.xl, Space.xs, Space.sm),
+        child: Text(
+          title,
+          style: context.text.titleSmall?.copyWith(color: context.colors.primary, fontWeight: FontWeight.w700),
         ),
       ),
     );
   }
 }
 
-class _ThemeOption extends StatelessWidget {
-  final String title;
-  final IconData icon;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  const _ThemeOption({
-    required this.title,
-    required this.icon,
-    required this.isSelected,
-    required this.onTap,
-  });
+/// Theme and language, each as one segmented choice - every option visible,
+/// one tap to change, instead of two lists of radio rows.
+class _AppearanceCard extends StatelessWidget {
+  const _AppearanceCard();
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      leading: Icon(
-        icon,
-        color: isSelected ? AppColors.primaryStart : AppColors.textTertiary,
+    final l10n = AppLocalizations.of(context)!;
+    final settings = context.watch<SettingsProvider>();
+    final label = context.text.labelLarge?.copyWith(color: context.colors.onSurfaceVariant);
+    final language = settings.appLocale?.languageCode ?? 'system';
+
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l10n.themeLabel, style: label),
+          const SizedBox(height: Space.sm),
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<ThemeMode>(
+              showSelectedIcon: false,
+              segments: [
+                ButtonSegment(
+                  value: ThemeMode.system,
+                  icon: const Icon(Icons.brightness_auto_rounded),
+                  label: Text(l10n.themeSystem),
+                ),
+                ButtonSegment(
+                  value: ThemeMode.dark,
+                  icon: const Icon(Icons.dark_mode_rounded),
+                  label: Text(l10n.themeDark),
+                ),
+                ButtonSegment(
+                  value: ThemeMode.light,
+                  icon: const Icon(Icons.light_mode_rounded),
+                  label: Text(l10n.themeLight),
+                ),
+              ],
+              selected: {settings.themeMode},
+              onSelectionChanged: (selection) => settings.setThemeMode(selection.first),
+            ),
+          ),
+          const SizedBox(height: Space.lg),
+          Text(l10n.sectionLanguage, style: label),
+          const SizedBox(height: Space.sm),
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<String>(
+              showSelectedIcon: false,
+              segments: [
+                ButtonSegment(value: 'system', label: Text(l10n.themeSystem)),
+                const ButtonSegment(value: 'en', label: Text('English')),
+                const ButtonSegment(value: 'tr', label: Text('Türkçe')),
+              ],
+              selected: {language},
+              onSelectionChanged: (selection) {
+                final code = selection.first;
+                settings.setAppLocale(code == 'system' ? null : Locale(code));
+              },
+            ),
+          ),
+        ],
       ),
-      title: Text(title),
-      trailing: isSelected
-          ? const Icon(Icons.check_circle_rounded,
-              color: AppColors.primaryStart, size: 22)
-          : null,
-      onTap: onTap,
+    );
+  }
+}
+
+class _AboutCard extends StatelessWidget {
+  const _AboutCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final cs = context.colors;
+    return AppCard(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(Radii.md),
+            child: Image.asset('assets/logo.png', width: 56, height: 56, fit: BoxFit.cover),
+          ),
+          const SizedBox(width: Space.lg),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l10n.appTitle, style: context.text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                Text(l10n.versionLabel, style: context.text.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
+                const SizedBox(height: Space.sm),
+                Text(
+                  l10n.aboutTagline,
+                  style: context.text.bodyMedium?.copyWith(color: cs.onSurfaceVariant, height: 1.4),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1089,33 +816,57 @@ class _SettingsTile extends StatelessWidget {
   final String title;
   final String subtitle;
   final VoidCallback onTap;
-  final Color? iconColor;
+
+  /// Deletes something: the icon and the title turn to the error colour.
+  final bool destructive;
 
   const _SettingsTile({
     required this.icon,
     required this.title,
     required this.subtitle,
     required this.onTap,
-    this.iconColor,
+    this.destructive = false,
   });
 
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      leading: Icon(
-        icon,
-        color: iconColor ?? AppColors.primaryStart,
-      ),
-      title: Text(title),
-      subtitle: Text(
-        subtitle,
-        style: Theme.of(context).textTheme.bodySmall,
-      ),
-      trailing: Icon(
-        Icons.chevron_right_rounded,
-        color: AppColors.textTertiary,
-      ),
+      leading: _TileIcon(icon, tone: destructive ? _Tone.danger : _Tone.neutral),
+      title: Text(title, style: destructive ? TextStyle(color: context.colors.error) : null),
+      subtitle: Text(subtitle),
+      trailing: Icon(Icons.chevron_right_rounded, color: context.colors.onSurfaceVariant),
       onTap: onTap,
+    );
+  }
+}
+
+/// What a settings row's icon says about its setting.
+enum _Tone { neutral, active, warning, danger }
+
+/// The leading icon of every settings row: one size and shape everywhere, and
+/// a tone - off, on, on-with-a-catch (quiet hours) or destructive. The pairs
+/// are the theme's container colours, so the icon is legible in both themes.
+class _TileIcon extends StatelessWidget {
+  final IconData icon;
+  final _Tone tone;
+
+  const _TileIcon(this.icon, {this.tone = _Tone.neutral});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colors;
+    final tokens = context.tokens;
+    final (background, foreground) = switch (tone) {
+      _Tone.neutral => (cs.surfaceContainerHighest, cs.onSurfaceVariant),
+      _Tone.active => (cs.primaryContainer, cs.onPrimaryContainer),
+      _Tone.warning => (tokens.recalledContainer, tokens.onRecalledContainer),
+      _Tone.danger => (cs.errorContainer, cs.onErrorContainer),
+    };
+    return Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(Radii.md)),
+      child: Icon(icon, size: 22, color: foreground),
     );
   }
 }
@@ -1125,10 +876,9 @@ class _SettingsTile extends StatelessWidget {
 /// notification whose title/content matches one is flagged as priority
 /// (isPriorityFlagged) by the native listener.
 class _KeywordRadarCard extends StatefulWidget {
-  final bool isDark;
   final NotificationRepository repo;
 
-  const _KeywordRadarCard({required this.isDark, required this.repo});
+  const _KeywordRadarCard({required this.repo});
 
   @override
   State<_KeywordRadarCard> createState() => _KeywordRadarCardState();
@@ -1153,9 +903,7 @@ class _KeywordRadarCardState extends State<_KeywordRadarCard> {
 
   void _remove(SettingsProvider settings, String keyword) {
     settings.removePriorityKeyword(keyword);
-    widget.repo.updateKeywords(
-      settings.priorityKeywords.where((k) => k != keyword).toList(),
-    );
+    widget.repo.updateKeywords(settings.priorityKeywords.where((k) => k != keyword).toList());
   }
 
   @override
@@ -1163,57 +911,48 @@ class _KeywordRadarCardState extends State<_KeywordRadarCard> {
     final l10n = AppLocalizations.of(context)!;
     return Consumer<SettingsProvider>(
       builder: (context, settings, _) {
-        return GlassCard(
+        return AppCard(
+          padding: const EdgeInsets.only(top: 4, bottom: Space.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                l10n.keywordRadarExplanation,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _controller,
-                      decoration: InputDecoration(
-                        hintText: l10n.keywordHint,
-                        isDense: true,
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                      ),
-                      onSubmitted: (_) => _add(settings),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primaryStart,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    ),
-                    onPressed: () => _add(settings),
-                    child: Text(l10n.addAction),
-                  ),
-                ],
-              ),
-              if (settings.priorityKeywords.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: settings.priorityKeywords
-                      .map((kb) => Chip(
-                            label: Text(kb),
-                            onDeleted: () => _remove(settings, kb),
-                            backgroundColor: widget.isDark ? AppColors.cardDark : AppColors.cardLight,
-                            side: BorderSide(
-                              color: widget.isDark ? AppColors.cardBorder : AppColors.cardBorderLight,
-                            ),
-                          ))
-                      .toList(),
+              ListTile(
+                leading: _TileIcon(
+                  Icons.radar_rounded,
+                  tone: settings.priorityKeywords.isEmpty ? _Tone.neutral : _Tone.active,
                 ),
-              ],
+                title: Text(l10n.sectionKeywordRadar),
+                subtitle: Text(l10n.keywordRadarExplanation, style: Theme.of(context).textTheme.bodySmall),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _controller,
+                        textInputAction: TextInputAction.done,
+                        decoration: InputDecoration(hintText: l10n.keywordHint),
+                        onSubmitted: (_) => _add(settings),
+                      ),
+                    ),
+                    const SizedBox(width: Space.sm),
+                    FilledButton.tonal(onPressed: () => _add(settings), child: Text(l10n.addAction)),
+                  ],
+                ),
+              ),
+              if (settings.priorityKeywords.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, 0),
+                  child: Wrap(
+                    spacing: Space.sm,
+                    runSpacing: Space.xs,
+                    children: [
+                      for (final keyword in settings.priorityKeywords)
+                        InputChip(label: Text(keyword), onDeleted: () => _remove(settings, keyword)),
+                    ],
+                  ),
+                ),
             ],
           ),
         );
@@ -1222,38 +961,306 @@ class _KeywordRadarCardState extends State<_KeywordRadarCard> {
   }
 }
 
-class _FeatureBadge extends StatelessWidget {
-  final String label;
-  final IconData icon;
+/// Photo vault settings: the on/off switch, how much the kept photos weigh,
+/// and a way to delete them all without touching the notifications.
+class _PhotoVaultCard extends StatefulWidget {
+  final NotificationRepository repo;
 
-  const _FeatureBadge({required this.label, required this.icon});
+  const _PhotoVaultCard({required this.repo});
+
+  @override
+  State<_PhotoVaultCard> createState() => _PhotoVaultCardState();
+}
+
+class _PhotoVaultCardState extends State<_PhotoVaultCard> {
+  PhotoStorageStats? _stats;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadStats();
+  }
+
+  Future<void> _loadStats() async {
+    final stats = await widget.repo.getPhotoStorageStats();
+    if (mounted) setState(() => _stats = stats);
+  }
+
+  Future<void> _confirmDeleteAll(AppLocalizations l10n) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.deleteAllPhotosTitle),
+        content: Text(l10n.deleteAllPhotosBody),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.cancelAction)),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: context.colors.error),
+            child: Text(l10n.deleteAction),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    await widget.repo.deleteAllPhotos();
+    if (!mounted) return;
+    // The archive still holds the old image paths in memory; reload it.
+    await Provider.of<NotificationProvider>(context, listen: false).fetchNotifications();
+    await _loadStats();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.photosDeleted)));
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: AppColors.primaryStart.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: AppColors.primaryStart.withValues(alpha: 0.2),
-          width: 0.5,
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+    final l10n = AppLocalizations.of(context)!;
+    final stats = _stats;
+
+    return Consumer<SettingsProvider>(
+      builder: (context, settings, _) {
+        return AppCard(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            children: [
+              SwitchListTile(
+                secondary: _TileIcon(
+                  Icons.photo_library_rounded,
+                  tone: settings.capturePhotos ? _Tone.active : _Tone.neutral,
+                ),
+                title: Text(l10n.capturePhotosTitle),
+                subtitle: Text(l10n.capturePhotosSubtitle, style: Theme.of(context).textTheme.bodySmall),
+                value: settings.capturePhotos,
+                onChanged: (value) {
+                  settings.setCapturePhotos(value);
+                  widget.repo.setCapturePhotos(value);
+                },
+              ),
+              if (stats != null && stats.count > 0)
+                _SettingsTile(
+                  icon: Icons.delete_sweep_rounded,
+                  destructive: true,
+                  title: l10n.deleteAllPhotosTitle,
+                  subtitle: l10n.photoStorageUsage(stats.count, stats.formattedSize),
+                  onTap: () => _confirmDeleteAll(l10n),
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                child: Text(
+                  l10n.photoPrivacyNote,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: context.colors.onSurfaceVariant, height: 1.5),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Security settings for the vault: turning it on (PIN registration), changing
+/// the PIN, fingerprint unlock, and a way into Android's own fingerprint
+/// settings - the only place fingerprints can be added.
+class _VaultCard extends StatefulWidget {
+  const _VaultCard();
+
+  @override
+  State<_VaultCard> createState() => _VaultCardState();
+}
+
+class _VaultCardState extends State<_VaultCard> with WidgetsBindingObserver {
+  /// Null until known; the fingerprint rows stay hidden on phones without a
+  /// strong biometric sensor.
+  BiometricStatus? _status;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _refreshStatus();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Back from Android's fingerprint settings: the answer may have changed.
+    if (state == AppLifecycleState.resumed) _refreshStatus();
+  }
+
+  Future<void> _refreshStatus() async {
+    final status = await context.read<VaultProvider>().biometricStatus();
+    if (mounted) setState(() => _status = status);
+  }
+
+  /// Asks for the current PIN in a sheet; true when it was entered correctly.
+  Future<bool> _confirmPin() async {
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => const _ConfirmPinSheet(),
+    );
+    return ok == true;
+  }
+
+  void _snack(String message, {SnackBarAction? action}) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message), action: action));
+  }
+
+  Future<void> _toggleVault(bool turnOn) async {
+    final l10n = AppLocalizations.of(context)!;
+    final settings = context.read<SettingsProvider>();
+    final vault = context.read<VaultProvider>();
+
+    if (turnOn) {
+      await VaultSetupScreen.open(context);
+      if (!mounted || !vault.hasPin) return;
+      // The PIN supersedes the older biometric-only lock.
+      await settings.setBiometricLockEnabled(false);
+      _snack(l10n.vaultSetupDone);
+      return;
+    }
+    if (vault.hasPin && !await _confirmPin()) return;
+    await vault.disable();
+    await settings.setBiometricLockEnabled(false);
+    if (mounted) _snack(l10n.vaultTurnedOff);
+  }
+
+  Future<void> _changePin() async {
+    final l10n = AppLocalizations.of(context)!;
+    if (!await _confirmPin() || !mounted) return;
+    final changed = await VaultSetupScreen.open(context, mode: VaultSetupMode.change);
+    if (changed == true && mounted) _snack(l10n.vaultPinChanged);
+  }
+
+  Future<void> _toggleBiometric(bool on) async {
+    final l10n = AppLocalizations.of(context)!;
+    final vault = context.read<VaultProvider>();
+    if (!on) return vault.disableBiometric();
+    if (await vault.enableBiometric() || !mounted) return;
+    _snack(
+      l10n.vaultNoBiometricEnrolled,
+      action: SnackBarAction(label: l10n.vaultAddFingerprint, onPressed: vault.openEnrollment),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final vault = context.watch<VaultProvider>();
+    final settings = context.watch<SettingsProvider>();
+    final on = vault.hasPin || settings.biometricLockEnabled;
+    final fingerprints = vault.hasPin && _status != null && _status != BiometricStatus.unsupported;
+
+    Widget icon(IconData data, bool active) => _TileIcon(data, tone: active ? _Tone.active : _Tone.neutral);
+
+    return AppCard(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Column(
         children: [
-          Icon(icon, size: 12, color: AppColors.primaryStart),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w500,
-              color: AppColors.primaryStart,
+          SwitchListTile(
+            secondary: icon(Icons.lock_rounded, on),
+            title: Text(l10n.vaultLockTitle),
+            subtitle: Text(
+              on ? l10n.vaultLockOnSubtitle : l10n.vaultLockOffSubtitle,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            value: on,
+            onChanged: _toggleVault,
+          ),
+          if (vault.hasPin)
+            ListTile(
+              leading: icon(Icons.pin_rounded, true),
+              title: Text(l10n.vaultChangePin),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: _changePin,
+            ),
+          if (fingerprints) ...[
+            SwitchListTile(
+              secondary: icon(Icons.fingerprint_rounded, vault.biometricEnabled),
+              title: Text(l10n.vaultFingerprintUnlock),
+              value: vault.biometricEnabled,
+              onChanged: _toggleBiometric,
+            ),
+            ListTile(
+              leading: icon(Icons.add_circle_outline_rounded, false),
+              title: Text(l10n.vaultManageFingerprints),
+              subtitle: Text(l10n.vaultManageFingerprintsSubtitle, style: Theme.of(context).textTheme.bodySmall),
+              trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+              onTap: vault.openEnrollment,
+            ),
+          ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            child: Text(
+              l10n.vaultExplainer,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: context.colors.onSurfaceVariant, height: 1.5),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The current PIN, asked for before the vault is switched off or the PIN is
+/// changed. Pops with true once it was entered correctly.
+class _ConfirmPinSheet extends StatefulWidget {
+  const _ConfirmPinSheet();
+
+  @override
+  State<_ConfirmPinSheet> createState() => _ConfirmPinSheetState();
+}
+
+class _ConfirmPinSheetState extends State<_ConfirmPinSheet> {
+  String? _error;
+  int _signal = 0;
+  bool _busy = false;
+
+  Future<void> _submit(String pin) async {
+    final l10n = AppLocalizations.of(context)!;
+    setState(() => _busy = true);
+    final check = await context.read<VaultProvider>().verifyPin(pin);
+    if (!mounted) return;
+    if (check.isOk) {
+      Navigator.pop(context, true);
+      return;
+    }
+    setState(() {
+      _busy = false;
+      _signal++;
+      _error = check.result == PinCheckResult.lockedOut
+          ? l10n.vaultLockedOut(formatLockoutTime(check.retryIn ?? Duration.zero))
+          : l10n.vaultWrongPin(check.attemptsLeft);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+        child: PinPad(
+          title: l10n.vaultConfirmPinTitle,
+          submitLabel: l10n.vaultContinue,
+          deleteLabel: l10n.deleteDigit,
+          enabled: !_busy,
+          errorText: _error,
+          errorSignal: _signal,
+          onSubmit: _submit,
+        ),
       ),
     );
   }

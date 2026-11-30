@@ -23,7 +23,7 @@
     <string name="alert_fallback_body">Tap to view in Notification Keeper</string>
 
     <!-- New feature A: Recall Radar -->
-    <string name="recall_alert_title">A message was withdrawn</string>
+    <string name="recall_alert_title">Deleted message saved</string>
     <string name="recall_alert_body">%1$s deleted a message — it is still in your archive</string>
     <string name="recall_alert_body_generic">A message was deleted — it is still in your archive</string>
 </resources>

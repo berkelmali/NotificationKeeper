@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_tokens.dart';
 import '../../l10n/generated/app_localizations.dart';
 
 /// Feature 3 (Unique): Tag management widget for notifications
@@ -19,98 +19,27 @@ class TagChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final l10n = AppLocalizations.of(context)!;
 
     return Wrap(
-      spacing: 6,
-      runSpacing: 6,
+      spacing: 8,
+      runSpacing: 4,
       children: [
-        ...tags.asMap().entries.map((entry) {
-          final index = entry.key;
-          final tag = entry.value;
-          final color = AppColors.tagColors[index % AppColors.tagColors.length];
-
-          return AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: color.withValues(alpha: 0.4),
-                width: 0.5,
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.label_rounded,
-                  size: 12,
-                  color: color,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  tag,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
-                    color: color,
-                  ),
-                ),
-                if (editable && onRemoveTag != null) ...[
-                  const SizedBox(width: 4),
-                  GestureDetector(
-                    onTap: () => onRemoveTag!(tag),
-                    child: Icon(
-                      Icons.close_rounded,
-                      size: 12,
-                      color: color.withValues(alpha: 0.7),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          );
-        }),
+        for (final tag in tags)
+          InputChip(
+            avatar: Icon(Icons.label_outline_rounded, color: context.colors.onTertiaryContainer),
+            label: Text(tag),
+            labelStyle: context.text.labelLarge?.copyWith(color: context.colors.onTertiaryContainer),
+            backgroundColor: context.colors.tertiaryContainer,
+            side: BorderSide.none,
+            deleteIconColor: context.colors.onTertiaryContainer,
+            onDeleted: editable && onRemoveTag != null ? () => onRemoveTag!(tag) : null,
+          ),
         if (editable && onAddTag != null)
-          GestureDetector(
-            onTap: onAddTag,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? AppColors.surfaceLight
-                    : AppColors.cardLight,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: isDark
-                      ? AppColors.cardBorder
-                      : AppColors.cardBorderLight,
-                  width: 0.5,
-                  style: BorderStyle.solid,
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.add_rounded,
-                    size: 14,
-                    color: isDark ? AppColors.textTertiary : AppColors.textSecondaryLight,
-                  ),
-                  const SizedBox(width: 2),
-                  Text(
-                    l10n.addTagTitle,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: isDark ? AppColors.textTertiary : AppColors.textSecondaryLight,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          ActionChip(
+            avatar: const Icon(Icons.add_rounded),
+            label: Text(l10n.addTagTitle),
+            onPressed: onAddTag,
           ),
       ],
     );
@@ -143,24 +72,23 @@ class _AddTagDialogState extends State<AddTagDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final l10n = AppLocalizations.of(context)!;
     final availableSuggestions = widget.suggestedTags
         .where((t) => !widget.existingTags.contains(t))
         .toList();
 
     return AlertDialog(
-      backgroundColor: isDark ? AppColors.surfaceDark : Colors.white,
+      backgroundColor: context.colors.surfaceContainerHigh,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              gradient: AppColors.primaryGradient,
+              color: context.colors.primaryContainer,
               borderRadius: BorderRadius.circular(10),
             ),
-            child: const Icon(Icons.label_rounded, color: Colors.white, size: 20),
+            child: Icon(Icons.label_rounded, color: context.colors.onPrimaryContainer, size: 20),
           ),
           const SizedBox(width: 12),
           Text(l10n.addTagTitle),
@@ -190,7 +118,7 @@ class _AddTagDialogState extends State<AddTagDialog> {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: isDark ? AppColors.textSecondary : AppColors.textSecondaryLight,
+                color: context.colors.onSurfaceVariant,
               ),
             ),
             const SizedBox(height: 8),
@@ -203,18 +131,18 @@ class _AddTagDialogState extends State<AddTagDialog> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     decoration: BoxDecoration(
-                      color: AppColors.primaryStart.withValues(alpha: 0.1),
+                      color: context.colors.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
-                        color: AppColors.primaryStart.withValues(alpha: 0.3),
+                        color: context.colors.primary.withValues(alpha: 0.3),
                         width: 0.5,
                       ),
                     ),
                     child: Text(
                       tag,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: AppColors.primaryStart,
+                        color: context.colors.primary,
                       ),
                     ),
                   ),

@@ -48,7 +48,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tapToUnlock => 'TAP TO UNLOCK';
 
   @override
-  String get recentCodesTitle => 'RECENT CODES';
+  String get recentCodesTitle => 'Recent codes';
 
   @override
   String get tapToCopy => 'Tap to copy';
@@ -75,31 +75,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get statToday => 'Today';
 
   @override
-  String get statThisWeek => 'This Week';
+  String get statThisWeek => 'This week';
 
   @override
   String get statUnread => 'Unread';
 
   @override
-  String get statCodesToday => 'Codes Today';
+  String get statCodesToday => 'Codes today';
 
   @override
-  String get statPriorityToday => 'Priority Today';
+  String get weeklyTrend => 'Weekly trend';
 
   @override
-  String get weeklyTrend => 'Weekly Trend';
+  String get activityHeatmap => 'Activity by hour';
 
   @override
-  String get activityHeatmap => 'Activity Heatmap';
-
-  @override
-  String get topApps => 'Top Apps';
+  String get topApps => 'Top apps';
 
   @override
   String get recentSectionTitle => 'Recent';
-
-  @override
-  String get seeAll => 'See All';
 
   @override
   String get emptyStateTitle => 'No notifications yet';
@@ -115,7 +109,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchHint => 'Search notifications...';
 
   @override
-  String get recentSearches => 'Recent Searches';
+  String get recentSearches => 'Recent searches';
 
   @override
   String get clearAction => 'Clear';
@@ -127,10 +121,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dateGroupYesterday => 'Yesterday';
 
   @override
-  String get dateGroupThisWeek => 'This Week';
+  String get dateGroupThisWeek => 'This week';
 
   @override
-  String get dateGroupThisMonth => 'This Month';
+  String get dateGroupThisMonth => 'This month';
 
   @override
   String get dateGroupOlder => 'Older';
@@ -221,50 +215,44 @@ class AppLocalizationsEn extends AppLocalizations {
       'Require authentication before viewing your archive';
 
   @override
-  String get sectionQuietHours => 'Quiet Hours';
-
-  @override
-  String get enableQuietHours => 'Enable Quiet Hours';
+  String get enableQuietHours => 'Quiet hours';
 
   @override
   String get quietHoursSubtitle =>
-      'Pause notification capture during set hours';
+      'Keep everything, but hold back alerts during set hours';
 
   @override
-  String get startTime => 'Start Time';
+  String get startTime => 'Start time';
 
   @override
-  String get endTime => 'End Time';
+  String get endTime => 'End time';
 
   @override
   String get quietHoursActiveNote =>
-      'Quiet hours are currently active — notifications are paused';
+      'Quiet hours are on now — notifications are still kept, alerts wait';
 
   @override
   String get captureActiveNote => 'Notification capture is active';
 
   @override
-  String get sectionKeywordRadar => 'Keyword Radar';
+  String get sectionKeywordRadar => 'Keyword radar';
 
   @override
-  String get instantAlertsTitle => 'Instant Alerts';
+  String get instantAlertsTitle => 'Instant alerts';
 
   @override
   String get instantAlertsSubtitle =>
       'Notify me immediately when a code or priority keyword is captured';
 
   @override
-  String get sectionDataManagement => 'Data Management';
-
-  @override
-  String get clearOldNotificationsTitle => 'Clear Old Notifications';
+  String get clearOldNotificationsTitle => 'Clear old notifications';
 
   @override
   String get clearOldNotificationsSubtitle =>
       'Remove notifications older than a set period, right now';
 
   @override
-  String get automaticCleanupTitle => 'Automatic Cleanup';
+  String get automaticCleanupTitle => 'Automatic cleanup';
 
   @override
   String get automaticCleanupOff => 'Off — notifications are kept forever';
@@ -275,14 +263,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get exportNotificationsTitle => 'Export Notifications';
+  String get exportNotificationsTitle => 'Export notifications';
 
   @override
   String get exportNotificationsSubtitle =>
       'Export all notifications as JSON or CSV';
 
   @override
-  String get clearSearchHistoryTitle => 'Clear Search History';
+  String get clearSearchHistoryTitle => 'Clear search history';
 
   @override
   String get clearSearchHistorySubtitle => 'Remove all saved search queries';
@@ -291,24 +279,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchHistoryCleared => 'Search history cleared';
 
   @override
-  String get deleteAllNotificationsTitle => 'Delete All Notifications';
+  String get deleteAllNotificationsTitle => 'Delete all notifications';
 
   @override
   String get deleteAllNotificationsSubtitle =>
       'Permanently remove all stored notifications';
 
   @override
-  String get sectionBackupRestore => 'Backup & Restore';
-
-  @override
-  String get backupNowTitle => 'Backup Now';
+  String get backupNowTitle => 'Back up now';
 
   @override
   String get backupNowSubtitle =>
       'Save everything to a file you can store or share';
 
   @override
-  String get restoreFromBackupTitle => 'Restore from Backup';
+  String get restoreFromBackupTitle => 'Restore from backup';
 
   @override
   String get restoreFromBackupSubtitle =>
@@ -318,7 +303,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sectionService => 'Service';
 
   @override
-  String get notificationAccessTitle => 'Notification Access';
+  String get notificationAccessTitle => 'Notification access';
 
   @override
   String get notificationAccessSubtitle =>
@@ -337,28 +322,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get featureTags => 'Tags';
 
   @override
-  String get featureQuietHours => 'Quiet Hours';
-
-  @override
   String get featureCopy => 'Copy';
 
   @override
-  String get featureSearchHistory => 'Search History';
-
-  @override
-  String get featureAppDetails => 'App Details';
-
-  @override
-  String get featureBiometricLock => 'Biometric Lock';
-
-  @override
-  String get featureKeywordRadar => 'Keyword Radar';
-
-  @override
   String get featureAutoCleanup => 'Auto-Cleanup';
-
-  @override
-  String get featureCodeDetection => 'Code Detection';
 
   @override
   String get sectionLanguage => 'Language';
@@ -388,7 +355,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get failedToDeleteNotifications => 'Failed to delete notifications';
 
   @override
-  String get deleteAllQuestion => 'Delete All?';
+  String get deleteAllQuestion => 'Delete all?';
 
   @override
   String get deleteAllConfirmBody =>
@@ -401,7 +368,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get failedToDelete => 'Failed to delete';
 
   @override
-  String get deleteAllAction => 'Delete All';
+  String get deleteAllAction => 'Delete all';
 
   @override
   String get backupPassphraseHint =>
@@ -411,7 +378,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get passphraseOptionalLabel => 'Passphrase (optional)';
 
   @override
-  String get createBackupAction => 'Create Backup';
+  String get createBackupAction => 'Create backup';
 
   @override
   String backupFailed(String error) {
@@ -511,37 +478,37 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filterOff => 'Off';
 
   @override
-  String get selectAllAction => 'Select All';
+  String get selectAllAction => 'Select all';
 
   @override
-  String get deselectAllAction => 'Deselect All';
+  String get deselectAllAction => 'Deselect all';
 
   @override
   String get noAppsFound => 'No apps found';
 
   @override
-  String get onboardTitle1 => 'Never Miss a Notification';
+  String get onboardTitle1 => 'Never miss a notification';
 
   @override
   String get onboardDesc1 =>
       'Notification Keeper captures and archives every notification you receive, so you can review them anytime.';
 
   @override
-  String get onboardTitle2 => 'Complete History';
+  String get onboardTitle2 => 'Complete history';
 
   @override
   String get onboardDesc2 =>
       'Search, filter, and organize your notification history. Find that important message you accidentally dismissed.';
 
   @override
-  String get onboardTitle3 => 'One Permission Needed';
+  String get onboardTitle3 => 'One permission needed';
 
   @override
   String get onboardDesc3 =>
       'To capture notifications, we need \"Notification Access\" permission. Your data stays on-device and is never shared.';
 
   @override
-  String get openSettingsAction => 'Open Settings';
+  String get openSettingsAction => 'Open settings';
 
   @override
   String get iHaveEnabledIt => 'I have enabled it';
@@ -560,7 +527,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get checkingPermission => 'Checking...';
 
   @override
-  String get iosNotSupportedTitle => 'iOS Not Supported';
+  String get iosNotSupportedTitle => 'iOS not supported';
 
   @override
   String get iosNotSupportedBody =>
@@ -585,10 +552,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get noTitle => 'No Title';
+  String get noTitle => 'No title';
 
   @override
-  String get noContent => 'No Content';
+  String get noContent => 'No content';
 
   @override
   String get copiedLabel => 'Copied';
@@ -638,7 +605,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tagTravel => 'Travel';
 
   @override
-  String get addTagTitle => 'Add Tag';
+  String get addTagTitle => 'Add tag';
 
   @override
   String get enterTagNameHint => 'Enter tag name...';
@@ -677,17 +644,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String quietHoursCapturedToday(int count) {
-    return '$count notifications captured quietly during Quiet Hours today';
+    return '$count notifications captured quietly during quiet hours today';
   }
 
   @override
-  String get filterRecalled => 'Recalled';
+  String get filterRecalled => 'Deleted by sender';
 
   @override
-  String get statRecalled => 'Recalled';
+  String get statRecalled => 'Deleted by sender';
 
   @override
-  String get recalledBadge => 'Recalled';
+  String get recalledBadge => 'Deleted by sender';
 
   @override
   String get recalledExplanation =>
@@ -695,11 +662,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String recalledAtLabel(String time) {
-    return 'Withdrawn at $time';
+    return 'Deleted at $time';
   }
 
   @override
-  String get recalledEmptyState => 'Nothing has been withdrawn yet';
+  String get recalledEmptyState => 'No sender has deleted a message yet';
 
   @override
   String get codeShredTitle => 'Auto-shred codes';
@@ -733,4 +700,418 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get codeShreddedLabel => 'Code shredded';
+
+  @override
+  String get filterPhotos => 'Photos';
+
+  @override
+  String get sectionPhotos => 'Photos';
+
+  @override
+  String get capturePhotosTitle => 'Keep photos from messages';
+
+  @override
+  String get capturePhotosSubtitle =>
+      'A private copy stays here even if the sender deletes the message';
+
+  @override
+  String photoStorageUsage(int count, String size) {
+    return '$count photos · $size';
+  }
+
+  @override
+  String get photoPrivacyNote =>
+      'Saved copies are stored privately on this phone, resized, with location and other hidden data removed.';
+
+  @override
+  String get deleteAllPhotosTitle => 'Delete all photos';
+
+  @override
+  String get deleteAllPhotosBody =>
+      'Every stored photo will be removed. The notifications themselves stay in the archive.';
+
+  @override
+  String get photosDeleted => 'Photos deleted';
+
+  @override
+  String get photoKeptAfterRecall =>
+      'The sender deleted this message. The photo is still here.';
+
+  @override
+  String get sharePhoto => 'Share photo';
+
+  @override
+  String get closeAction => 'Close';
+
+  @override
+  String get showSystemApps => 'Show system apps';
+
+  @override
+  String get vaultLockedTitle => 'Vault locked';
+
+  @override
+  String get vaultEnterPin => 'Enter your vault PIN';
+
+  @override
+  String get vaultUnlock => 'Unlock';
+
+  @override
+  String vaultWrongPin(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Wrong PIN. $count attempts left',
+      one: 'Wrong PIN. 1 attempt left',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String vaultLockedOut(String time) {
+    return 'Too many attempts. Try again in $time';
+  }
+
+  @override
+  String get vaultForgotPin => 'Forgot PIN?';
+
+  @override
+  String get vaultForgotPinReason => 'Confirm it\'s you to set a new vault PIN';
+
+  @override
+  String get vaultBiometricChanged =>
+      'The fingerprints on this phone changed since you turned on fingerprint unlock. Enter your PIN to use them again.';
+
+  @override
+  String get vaultUseFingerprint => 'Use fingerprint';
+
+  @override
+  String get vaultBiometricReason => 'Unlock Notification Keeper';
+
+  @override
+  String get deleteDigit => 'Delete';
+
+  @override
+  String get vaultSetupTitle => 'Create your vault PIN';
+
+  @override
+  String get vaultSetupSubtitle =>
+      '4 to 8 digits. You will use it to open the archive.';
+
+  @override
+  String get vaultConfirmTitle => 'Enter it again';
+
+  @override
+  String get vaultPinMismatch => 'The PINs did not match. Try again.';
+
+  @override
+  String get vaultContinue => 'Continue';
+
+  @override
+  String get vaultBiometricOfferTitle => 'Unlock with fingerprint?';
+
+  @override
+  String get vaultBiometricOfferBody =>
+      'Every fingerprint saved on this phone will open the vault. If someone adds a new one, the vault notices and asks for your PIN first.';
+
+  @override
+  String get vaultBiometricYes => 'Use fingerprint';
+
+  @override
+  String get vaultBiometricNo => 'PIN only';
+
+  @override
+  String get vaultNoBiometricEnrolled =>
+      'No fingerprint is saved on this phone yet. Add one in Android settings, then come back.';
+
+  @override
+  String get vaultAddFingerprint => 'Add a fingerprint';
+
+  @override
+  String get vaultSetupDone => 'Vault is on';
+
+  @override
+  String get vaultLockTitle => 'Vault lock';
+
+  @override
+  String get vaultLockOnSubtitle => 'A PIN is needed to open the archive';
+
+  @override
+  String get vaultLockOffSubtitle =>
+      'Anyone holding your unlocked phone can open the archive';
+
+  @override
+  String get vaultChangePin => 'Change PIN';
+
+  @override
+  String get vaultFingerprintUnlock => 'Unlock with fingerprint';
+
+  @override
+  String get vaultManageFingerprints => 'Add or manage fingerprints';
+
+  @override
+  String get vaultManageFingerprintsSubtitle =>
+      'Opens Android\'s fingerprint settings. Every finger saved there unlocks the vault.';
+
+  @override
+  String get vaultExplainer =>
+      'Fingerprints never leave Android\'s secure hardware: this app cannot see or store them. A forgotten PIN can be reset with the phone\'s screen lock, so the vault is as strong as that screen lock. The archive is kept in the app\'s private storage and is not separately encrypted.';
+
+  @override
+  String get vaultConfirmPinTitle => 'Enter your current PIN';
+
+  @override
+  String get vaultPinChanged => 'PIN changed';
+
+  @override
+  String get vaultTurnedOff => 'Vault turned off';
+
+  @override
+  String get vaultUpgradeTitle => 'Add a vault PIN';
+
+  @override
+  String get vaultUpgradeBody =>
+      'Your lock currently relies on the phone\'s screen lock. A PIN of the vault\'s own is stronger.';
+
+  @override
+  String get laterAction => 'Later';
+
+  @override
+  String get vaultNewPinTitle => 'Choose a new PIN';
+
+  @override
+  String get vaultUsePin => 'Use PIN';
+
+  @override
+  String get vaultFingerprintLockedOut =>
+      'Too many fingerprint tries. Use your PIN.';
+
+  @override
+  String get vaultForgotNeedsScreenLock =>
+      'Resetting the PIN needs your phone\'s screen lock, and this phone has none. Set one in Android settings first.';
+
+  @override
+  String get appPickerTitle => 'Pick the apps to keep';
+
+  @override
+  String get appPickerSubtitle =>
+      'Chat apps and your SMS app are already ticked, so messages and codes are kept from the start. You can change this any time under Apps.';
+
+  @override
+  String get appPickerSuggested => 'Suggested';
+
+  @override
+  String get appPickerOthers => 'Other apps';
+
+  @override
+  String get appPickerSmsHint =>
+      'Your SMS app - verification codes arrive here';
+
+  @override
+  String appPickerKeep(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Keep $count apps',
+      one: 'Keep 1 app',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get appPickerNone => 'Tick at least one app';
+
+  @override
+  String get appPickerSkip => 'Skip for now';
+
+  @override
+  String get noisePopTitle => 'Pop the noise';
+
+  @override
+  String get noisePopCardSubtitle =>
+      'Your noisiest apps, as bubbles. Burst them.';
+
+  @override
+  String get noisePopHint => 'Tap the bubbles';
+
+  @override
+  String noisePopPopped(int count) {
+    return '$count popped';
+  }
+
+  @override
+  String noisePopBubbleLabel(String app, int count) {
+    return '$app: $count';
+  }
+
+  @override
+  String get noisePopDoneTitle => 'All quiet!';
+
+  @override
+  String noisePopDoneBody(int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: 'You popped $total notifications.',
+      one: 'You popped 1 notification.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String noisePopLoudest(String app, int count) {
+    return 'Loudest: $app ($count)';
+  }
+
+  @override
+  String noisePopTurnDown(String app) {
+    return 'Turn down $app';
+  }
+
+  @override
+  String noisePopTurnDownNote(String app) {
+    return 'Opens $app\'s notification settings in Android. Turned off there, they won\'t reach the archive either.';
+  }
+
+  @override
+  String get noisePopAgain => 'Play again';
+
+  @override
+  String get noisePopDone => 'Done';
+
+  @override
+  String get noisePopEmpty =>
+      'Nothing to pop yet. Once notifications come in, the noisiest apps float here.';
+
+  @override
+  String get navChats => 'Chats';
+
+  @override
+  String get navNotifications => 'Notifications';
+
+  @override
+  String get chatsSearchHint => 'Search chats';
+
+  @override
+  String get chatsEmptyTitle => 'No chats yet';
+
+  @override
+  String get chatsEmptyBody =>
+      'Messages from the chat apps you keep - WhatsApp, Telegram, SMS - gather here, one conversation per person.';
+
+  @override
+  String get chatsChooseApps => 'Choose apps';
+
+  @override
+  String chatsNoMatch(String query) {
+    return 'No chats match \"$query\"';
+  }
+
+  @override
+  String chatDeletedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count deleted',
+      one: '1 deleted',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatUnreadCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count unread',
+      one: '1 unread',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatMessageCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count messages',
+      one: '1 message',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chatPhoto => 'Photo';
+
+  @override
+  String get chatDeletedBySender => 'Deleted by sender';
+
+  @override
+  String chatCopyCode(String code) {
+    return 'Copy $code';
+  }
+
+  @override
+  String get statisticsTitle => 'Statistics';
+
+  @override
+  String get statisticsSubtitle => 'Busiest hours, days and apps';
+
+  @override
+  String statComparedYesterday(int count) {
+    return '$count yesterday';
+  }
+
+  @override
+  String appsTodaySummary(int today, int yesterday) {
+    return '$today today · $yesterday yesterday';
+  }
+
+  @override
+  String get sectionPrivacy => 'Privacy & security';
+
+  @override
+  String get sectionAlerts => 'Alerts';
+
+  @override
+  String get sectionStorage => 'Storage & backup';
+
+  @override
+  String get aboutTagline =>
+      'Every notification, the codes inside it and the messages senders delete - kept on this phone, never uploaded.';
+
+  @override
+  String appsNotificationCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count notifications kept',
+      one: '1 notification kept',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get appsNothingKeptYet => 'Nothing kept yet';
+
+  @override
+  String get statTrendUp => 'More than yesterday';
+
+  @override
+  String get statTrendDown => 'Fewer than yesterday';
+
+  @override
+  String get statTrendSame => 'Same as yesterday';
+
+  @override
+  String get themeLabel => 'Theme';
+
+  @override
+  String appsKeepToggle(String app) {
+    return 'Keep $app';
+  }
+
+  @override
+  String activityLoudestOverall(String app, int count) {
+    return 'Loudest overall: $app ($count)';
+  }
 }

@@ -1,17 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../domain/models/notification_model.dart';
-import '../theme/app_colors.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../providers/app_registry.dart';
+import '../theme/app_tokens.dart';
 
-/// Merged from base.apk (com.example.fluter)'s RecentCodesWidget.
-///
-/// Surfaces recently captured verification/OTP codes (detected natively via
-/// regex in NotificationListener.kt) in a horizontally scrolling row, so the
-/// user doesn't have to hunt through the archive to find a code they just
-/// received. Tapping a chip copies the code to the clipboard; the code then
-/// auto-masks itself after a few seconds so it isn't left glowing on screen
-/// (new feature - security refinement on top of base.apk's original widget).
+/// Recently captured verification codes, in a row above the archive, so a code
+/// that just arrived is one tap from the clipboard instead of a search away.
+/// A copied code masks itself a few seconds later, so it does not stay legible
+/// on screen once it has done its job; tapping a masked code shows it again.
 class RecentCodesWidget extends StatelessWidget {
   final List<NotificationModel> notifications;
 
@@ -19,54 +16,55 @@ class RecentCodesWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final otpNotifications = notifications
-        .where((n) => n.isOtp && (n.extractedCode?.isNotEmpty ?? false))
-        .toList();
+    final codes = notifications.where((n) => n.isOtp && (n.extractedCode?.isNotEmpty ?? false)).toList();
+    if (codes.isEmpty) return const SizedBox.shrink();
+    final l10n = AppLocalizations.of(context)!;
+    final cs = context.colors;
 
-    if (otpNotifications.isEmpty) {
-      return const SizedBox.shrink();
-    }
-
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Container(
-      margin: const EdgeInsets.only(left: 16, right: 16, top: 8, bottom: 8),
-      height: 90,
+    return Padding(
+      padding: const EdgeInsets.only(top: Space.sm, bottom: Space.xs),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Icon(Icons.vpn_key_rounded, color: AppColors.primaryStart, size: 16),
-              const SizedBox(width: 8),
-              Text(
-                AppLocalizations.of(context)!.recentCodesTitle,
-                style: TextStyle(
-                  color: AppColors.primaryStart,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 12,
-                  letterSpacing: 1.5,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Space.page),
+            child: Row(
+              children: [
+                Icon(Icons.key_rounded, size: 18, color: cs.primary),
+                const SizedBox(width: Space.sm),
+                Text(
+                  l10n.recentCodesTitle,
+                  style: context.text.titleSmall?.copyWith(color: cs.primary, fontWeight: FontWeight.w700),
                 ),
-              ),
-              const Spacer(),
-              Text(
-                AppLocalizations.of(context)!.tapToCopy,
-                style: TextStyle(color: AppColors.textTertiary, fontSize: 10),
-              ),
-            ],
+                const SizedBox(width: Space.md),
+                // Longer in Turkish ("Kopyalamak için dokunun"): it gives way
+                // rather than pushing the row off the screen.
+                Expanded(
+                  child: Text(
+                    l10n.tapToCopy,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: context.text.labelMedium?.copyWith(color: cs.onSurfaceVariant),
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 12),
-          Expanded(
-            child: ListView.builder(
+          const SizedBox(height: Space.sm),
+          SizedBox(
+            height: 64,
+            child: ListView.separated(
               scrollDirection: Axis.horizontal,
-              itemCount: otpNotifications.length,
+              padding: const EdgeInsets.symmetric(horizontal: Space.page),
+              itemCount: codes.length,
+              separatorBuilder: (_, _) => const SizedBox(width: Space.sm),
               itemBuilder: (context, index) {
-                final notif = otpNotifications[index];
+                final n = codes[index];
                 return _CodeChip(
-                  key: ValueKey('${notif.id}_${notif.extractedCode}'),
-                  code: notif.extractedCode!,
-                  appLabel: notif.packageName,
-                  isDark: isDark,
+                  key: ValueKey('${n.id}_${n.extractedCode}'),
+                  code: n.extractedCode!,
+                  appLabel: context.appLabel(n.packageName),
                 );
               },
             ),
@@ -80,9 +78,8 @@ class RecentCodesWidget extends StatelessWidget {
 class _CodeChip extends StatefulWidget {
   final String code;
   final String appLabel;
-  final bool isDark;
 
-  const _CodeChip({super.key, required this.code, required this.appLabel, required this.isDark});
+  const _CodeChip({super.key, required this.code, required this.appLabel});
 
   @override
   State<_CodeChip> createState() => _CodeChipState();
@@ -91,19 +88,15 @@ class _CodeChip extends StatefulWidget {
 class _CodeChipState extends State<_CodeChip> {
   bool _masked = false;
 
-  String get _displayCode {
-    if (!_masked) return widget.code;
-    return '•' * widget.code.length;
-  }
-
-  Future<void> _handleTap() async {
+  Future<void> _copy() async {
     await Clipboard.setData(ClipboardData(text: widget.code));
+    HapticFeedback.selectionClick();
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(AppLocalizations.of(context)!.codeCopied), duration: const Duration(seconds: 1)),
-    );
-    // New feature: mask the code a couple seconds after it's been copied,
-    // so it doesn't linger legibly on screen once it's served its purpose.
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context)!.codeCopied), duration: const Duration(seconds: 1)),
+      );
     Future.delayed(const Duration(seconds: 3), () {
       if (mounted) setState(() => _masked = true);
     });
@@ -111,52 +104,46 @@ class _CodeChipState extends State<_CodeChip> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = widget.isDark;
-    return GestureDetector(
-      onTap: _masked ? () => setState(() => _masked = false) : _handleTap,
-      child: Container(
-        margin: const EdgeInsets.only(right: 12),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        decoration: BoxDecoration(
-          color: isDark ? AppColors.cardDark : AppColors.cardLight,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: isDark ? AppColors.cardBorder : AppColors.cardBorderLight),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.primaryStart.withValues(alpha: 0.1),
-              blurRadius: 4,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              widget.appLabel,
-              style: TextStyle(
-                color: AppColors.textTertiary,
-                fontSize: 10,
-                fontWeight: FontWeight.w600,
+    final cs = context.colors;
+    final shown = _masked ? '•' * widget.code.length : widget.code;
+    return Material(
+      color: cs.secondaryContainer,
+      borderRadius: BorderRadius.circular(Radii.md),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(Radii.md),
+        onTap: _masked ? () => setState(() => _masked = false) : _copy,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.sm),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                widget.appLabel,
+                style: context.text.labelMedium?.copyWith(color: cs.onSecondaryContainer),
               ),
-            ),
-            const SizedBox(width: 12),
-            Text(
-              _displayCode,
-              style: TextStyle(
-                color: isDark ? AppColors.textPrimary : AppColors.textPrimaryLight,
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 2.0,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    shown,
+                    style: context.text.titleLarge?.copyWith(
+                      color: cs.onSecondaryContainer,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.5,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  const SizedBox(width: Space.sm),
+                  Icon(
+                    _masked ? Icons.visibility_outlined : Icons.content_copy_rounded,
+                    size: 18,
+                    color: cs.onSecondaryContainer,
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(width: 8),
-            Icon(
-              _masked ? Icons.visibility_off_rounded : Icons.copy_rounded,
-              size: 14,
-              color: AppColors.textTertiary,
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

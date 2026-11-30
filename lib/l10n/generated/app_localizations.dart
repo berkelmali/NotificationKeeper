@@ -167,7 +167,7 @@ abstract class AppLocalizations {
   /// No description provided for @recentCodesTitle.
   ///
   /// In en, this message translates to:
-  /// **'RECENT CODES'**
+  /// **'Recent codes'**
   String get recentCodesTitle;
 
   /// No description provided for @tapToCopy.
@@ -221,7 +221,7 @@ abstract class AppLocalizations {
   /// No description provided for @statThisWeek.
   ///
   /// In en, this message translates to:
-  /// **'This Week'**
+  /// **'This week'**
   String get statThisWeek;
 
   /// No description provided for @statUnread.
@@ -233,31 +233,25 @@ abstract class AppLocalizations {
   /// No description provided for @statCodesToday.
   ///
   /// In en, this message translates to:
-  /// **'Codes Today'**
+  /// **'Codes today'**
   String get statCodesToday;
-
-  /// No description provided for @statPriorityToday.
-  ///
-  /// In en, this message translates to:
-  /// **'Priority Today'**
-  String get statPriorityToday;
 
   /// No description provided for @weeklyTrend.
   ///
   /// In en, this message translates to:
-  /// **'Weekly Trend'**
+  /// **'Weekly trend'**
   String get weeklyTrend;
 
   /// No description provided for @activityHeatmap.
   ///
   /// In en, this message translates to:
-  /// **'Activity Heatmap'**
+  /// **'Activity by hour'**
   String get activityHeatmap;
 
   /// No description provided for @topApps.
   ///
   /// In en, this message translates to:
-  /// **'Top Apps'**
+  /// **'Top apps'**
   String get topApps;
 
   /// No description provided for @recentSectionTitle.
@@ -265,12 +259,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Recent'**
   String get recentSectionTitle;
-
-  /// No description provided for @seeAll.
-  ///
-  /// In en, this message translates to:
-  /// **'See All'**
-  String get seeAll;
 
   /// No description provided for @emptyStateTitle.
   ///
@@ -299,7 +287,7 @@ abstract class AppLocalizations {
   /// No description provided for @recentSearches.
   ///
   /// In en, this message translates to:
-  /// **'Recent Searches'**
+  /// **'Recent searches'**
   String get recentSearches;
 
   /// No description provided for @clearAction.
@@ -323,13 +311,13 @@ abstract class AppLocalizations {
   /// No description provided for @dateGroupThisWeek.
   ///
   /// In en, this message translates to:
-  /// **'This Week'**
+  /// **'This week'**
   String get dateGroupThisWeek;
 
   /// No description provided for @dateGroupThisMonth.
   ///
   /// In en, this message translates to:
-  /// **'This Month'**
+  /// **'This month'**
   String get dateGroupThisMonth;
 
   /// No description provided for @dateGroupOlder.
@@ -494,40 +482,34 @@ abstract class AppLocalizations {
   /// **'Require authentication before viewing your archive'**
   String get biometricLockSubtitleOff;
 
-  /// No description provided for @sectionQuietHours.
-  ///
-  /// In en, this message translates to:
-  /// **'Quiet Hours'**
-  String get sectionQuietHours;
-
   /// No description provided for @enableQuietHours.
   ///
   /// In en, this message translates to:
-  /// **'Enable Quiet Hours'**
+  /// **'Quiet hours'**
   String get enableQuietHours;
 
   /// No description provided for @quietHoursSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Pause notification capture during set hours'**
+  /// **'Keep everything, but hold back alerts during set hours'**
   String get quietHoursSubtitle;
 
   /// No description provided for @startTime.
   ///
   /// In en, this message translates to:
-  /// **'Start Time'**
+  /// **'Start time'**
   String get startTime;
 
   /// No description provided for @endTime.
   ///
   /// In en, this message translates to:
-  /// **'End Time'**
+  /// **'End time'**
   String get endTime;
 
   /// No description provided for @quietHoursActiveNote.
   ///
   /// In en, this message translates to:
-  /// **'Quiet hours are currently active — notifications are paused'**
+  /// **'Quiet hours are on now — notifications are still kept, alerts wait'**
   String get quietHoursActiveNote;
 
   /// No description provided for @captureActiveNote.
@@ -539,13 +521,13 @@ abstract class AppLocalizations {
   /// No description provided for @sectionKeywordRadar.
   ///
   /// In en, this message translates to:
-  /// **'Keyword Radar'**
+  /// **'Keyword radar'**
   String get sectionKeywordRadar;
 
   /// No description provided for @instantAlertsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Instant Alerts'**
+  /// **'Instant alerts'**
   String get instantAlertsTitle;
 
   /// No description provided for @instantAlertsSubtitle.
@@ -554,16 +536,10 @@ abstract class AppLocalizations {
   /// **'Notify me immediately when a code or priority keyword is captured'**
   String get instantAlertsSubtitle;
 
-  /// No description provided for @sectionDataManagement.
-  ///
-  /// In en, this message translates to:
-  /// **'Data Management'**
-  String get sectionDataManagement;
-
   /// No description provided for @clearOldNotificationsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Clear Old Notifications'**
+  /// **'Clear old notifications'**
   String get clearOldNotificationsTitle;
 
   /// No description provided for @clearOldNotificationsSubtitle.
@@ -575,7 +551,7 @@ abstract class AppLocalizations {
   /// No description provided for @automaticCleanupTitle.
   ///
   /// In en, this message translates to:
-  /// **'Automatic Cleanup'**
+  /// **'Automatic cleanup'**
   String get automaticCleanupTitle;
 
   /// No description provided for @automaticCleanupOff.
@@ -593,7 +569,7 @@ abstract class AppLocalizations {
   /// No description provided for @exportNotificationsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Export Notifications'**
+  /// **'Export notifications'**
   String get exportNotificationsTitle;
 
   /// No description provided for @exportNotificationsSubtitle.
@@ -605,7 +581,7 @@ abstract class AppLocalizations {
   /// No description provided for @clearSearchHistoryTitle.
   ///
   /// In en, this message translates to:
-  /// **'Clear Search History'**
+  /// **'Clear search history'**
   String get clearSearchHistoryTitle;
 
   /// No description provided for @clearSearchHistorySubtitle.
@@ -623,7 +599,7 @@ abstract class AppLocalizations {
   /// No description provided for @deleteAllNotificationsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Delete All Notifications'**
+  /// **'Delete all notifications'**
   String get deleteAllNotificationsTitle;
 
   /// No description provided for @deleteAllNotificationsSubtitle.
@@ -632,16 +608,10 @@ abstract class AppLocalizations {
   /// **'Permanently remove all stored notifications'**
   String get deleteAllNotificationsSubtitle;
 
-  /// No description provided for @sectionBackupRestore.
-  ///
-  /// In en, this message translates to:
-  /// **'Backup & Restore'**
-  String get sectionBackupRestore;
-
   /// No description provided for @backupNowTitle.
   ///
   /// In en, this message translates to:
-  /// **'Backup Now'**
+  /// **'Back up now'**
   String get backupNowTitle;
 
   /// No description provided for @backupNowSubtitle.
@@ -653,7 +623,7 @@ abstract class AppLocalizations {
   /// No description provided for @restoreFromBackupTitle.
   ///
   /// In en, this message translates to:
-  /// **'Restore from Backup'**
+  /// **'Restore from backup'**
   String get restoreFromBackupTitle;
 
   /// No description provided for @restoreFromBackupSubtitle.
@@ -671,7 +641,7 @@ abstract class AppLocalizations {
   /// No description provided for @notificationAccessTitle.
   ///
   /// In en, this message translates to:
-  /// **'Notification Access'**
+  /// **'Notification access'**
   String get notificationAccessTitle;
 
   /// No description provided for @notificationAccessSubtitle.
@@ -704,53 +674,17 @@ abstract class AppLocalizations {
   /// **'Tags'**
   String get featureTags;
 
-  /// No description provided for @featureQuietHours.
-  ///
-  /// In en, this message translates to:
-  /// **'Quiet Hours'**
-  String get featureQuietHours;
-
   /// No description provided for @featureCopy.
   ///
   /// In en, this message translates to:
   /// **'Copy'**
   String get featureCopy;
 
-  /// No description provided for @featureSearchHistory.
-  ///
-  /// In en, this message translates to:
-  /// **'Search History'**
-  String get featureSearchHistory;
-
-  /// No description provided for @featureAppDetails.
-  ///
-  /// In en, this message translates to:
-  /// **'App Details'**
-  String get featureAppDetails;
-
-  /// No description provided for @featureBiometricLock.
-  ///
-  /// In en, this message translates to:
-  /// **'Biometric Lock'**
-  String get featureBiometricLock;
-
-  /// No description provided for @featureKeywordRadar.
-  ///
-  /// In en, this message translates to:
-  /// **'Keyword Radar'**
-  String get featureKeywordRadar;
-
   /// No description provided for @featureAutoCleanup.
   ///
   /// In en, this message translates to:
   /// **'Auto-Cleanup'**
   String get featureAutoCleanup;
-
-  /// No description provided for @featureCodeDetection.
-  ///
-  /// In en, this message translates to:
-  /// **'Code Detection'**
-  String get featureCodeDetection;
 
   /// No description provided for @sectionLanguage.
   ///
@@ -803,7 +737,7 @@ abstract class AppLocalizations {
   /// No description provided for @deleteAllQuestion.
   ///
   /// In en, this message translates to:
-  /// **'Delete All?'**
+  /// **'Delete all?'**
   String get deleteAllQuestion;
 
   /// No description provided for @deleteAllConfirmBody.
@@ -827,7 +761,7 @@ abstract class AppLocalizations {
   /// No description provided for @deleteAllAction.
   ///
   /// In en, this message translates to:
-  /// **'Delete All'**
+  /// **'Delete all'**
   String get deleteAllAction;
 
   /// No description provided for @backupPassphraseHint.
@@ -845,7 +779,7 @@ abstract class AppLocalizations {
   /// No description provided for @createBackupAction.
   ///
   /// In en, this message translates to:
-  /// **'Create Backup'**
+  /// **'Create backup'**
   String get createBackupAction;
 
   /// No description provided for @backupFailed.
@@ -1013,13 +947,13 @@ abstract class AppLocalizations {
   /// No description provided for @selectAllAction.
   ///
   /// In en, this message translates to:
-  /// **'Select All'**
+  /// **'Select all'**
   String get selectAllAction;
 
   /// No description provided for @deselectAllAction.
   ///
   /// In en, this message translates to:
-  /// **'Deselect All'**
+  /// **'Deselect all'**
   String get deselectAllAction;
 
   /// No description provided for @noAppsFound.
@@ -1031,7 +965,7 @@ abstract class AppLocalizations {
   /// No description provided for @onboardTitle1.
   ///
   /// In en, this message translates to:
-  /// **'Never Miss a Notification'**
+  /// **'Never miss a notification'**
   String get onboardTitle1;
 
   /// No description provided for @onboardDesc1.
@@ -1043,7 +977,7 @@ abstract class AppLocalizations {
   /// No description provided for @onboardTitle2.
   ///
   /// In en, this message translates to:
-  /// **'Complete History'**
+  /// **'Complete history'**
   String get onboardTitle2;
 
   /// No description provided for @onboardDesc2.
@@ -1055,7 +989,7 @@ abstract class AppLocalizations {
   /// No description provided for @onboardTitle3.
   ///
   /// In en, this message translates to:
-  /// **'One Permission Needed'**
+  /// **'One permission needed'**
   String get onboardTitle3;
 
   /// No description provided for @onboardDesc3.
@@ -1067,7 +1001,7 @@ abstract class AppLocalizations {
   /// No description provided for @openSettingsAction.
   ///
   /// In en, this message translates to:
-  /// **'Open Settings'**
+  /// **'Open settings'**
   String get openSettingsAction;
 
   /// No description provided for @iHaveEnabledIt.
@@ -1103,7 +1037,7 @@ abstract class AppLocalizations {
   /// No description provided for @iosNotSupportedTitle.
   ///
   /// In en, this message translates to:
-  /// **'iOS Not Supported'**
+  /// **'iOS not supported'**
   String get iosNotSupportedTitle;
 
   /// No description provided for @iosNotSupportedBody.
@@ -1139,13 +1073,13 @@ abstract class AppLocalizations {
   /// No description provided for @noTitle.
   ///
   /// In en, this message translates to:
-  /// **'No Title'**
+  /// **'No title'**
   String get noTitle;
 
   /// No description provided for @noContent.
   ///
   /// In en, this message translates to:
-  /// **'No Content'**
+  /// **'No content'**
   String get noContent;
 
   /// No description provided for @copiedLabel.
@@ -1241,7 +1175,7 @@ abstract class AppLocalizations {
   /// No description provided for @addTagTitle.
   ///
   /// In en, this message translates to:
-  /// **'Add Tag'**
+  /// **'Add tag'**
   String get addTagTitle;
 
   /// No description provided for @enterTagNameHint.
@@ -1301,25 +1235,25 @@ abstract class AppLocalizations {
   /// No description provided for @quietHoursCapturedToday.
   ///
   /// In en, this message translates to:
-  /// **'{count} notifications captured quietly during Quiet Hours today'**
+  /// **'{count} notifications captured quietly during quiet hours today'**
   String quietHoursCapturedToday(int count);
 
   /// No description provided for @filterRecalled.
   ///
   /// In en, this message translates to:
-  /// **'Recalled'**
+  /// **'Deleted by sender'**
   String get filterRecalled;
 
   /// No description provided for @statRecalled.
   ///
   /// In en, this message translates to:
-  /// **'Recalled'**
+  /// **'Deleted by sender'**
   String get statRecalled;
 
   /// No description provided for @recalledBadge.
   ///
   /// In en, this message translates to:
-  /// **'Recalled'**
+  /// **'Deleted by sender'**
   String get recalledBadge;
 
   /// No description provided for @recalledExplanation.
@@ -1331,13 +1265,13 @@ abstract class AppLocalizations {
   /// No description provided for @recalledAtLabel.
   ///
   /// In en, this message translates to:
-  /// **'Withdrawn at {time}'**
+  /// **'Deleted at {time}'**
   String recalledAtLabel(String time);
 
   /// No description provided for @recalledEmptyState.
   ///
   /// In en, this message translates to:
-  /// **'Nothing has been withdrawn yet'**
+  /// **'No sender has deleted a message yet'**
   String get recalledEmptyState;
 
   /// No description provided for @codeShredTitle.
@@ -1393,6 +1327,630 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Code shredded'**
   String get codeShreddedLabel;
+
+  /// No description provided for @filterPhotos.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos'**
+  String get filterPhotos;
+
+  /// No description provided for @sectionPhotos.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos'**
+  String get sectionPhotos;
+
+  /// No description provided for @capturePhotosTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep photos from messages'**
+  String get capturePhotosTitle;
+
+  /// No description provided for @capturePhotosSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A private copy stays here even if the sender deletes the message'**
+  String get capturePhotosSubtitle;
+
+  /// No description provided for @photoStorageUsage.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} photos · {size}'**
+  String photoStorageUsage(int count, String size);
+
+  /// No description provided for @photoPrivacyNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved copies are stored privately on this phone, resized, with location and other hidden data removed.'**
+  String get photoPrivacyNote;
+
+  /// No description provided for @deleteAllPhotosTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete all photos'**
+  String get deleteAllPhotosTitle;
+
+  /// No description provided for @deleteAllPhotosBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Every stored photo will be removed. The notifications themselves stay in the archive.'**
+  String get deleteAllPhotosBody;
+
+  /// No description provided for @photosDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos deleted'**
+  String get photosDeleted;
+
+  /// No description provided for @photoKeptAfterRecall.
+  ///
+  /// In en, this message translates to:
+  /// **'The sender deleted this message. The photo is still here.'**
+  String get photoKeptAfterRecall;
+
+  /// No description provided for @sharePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Share photo'**
+  String get sharePhoto;
+
+  /// No description provided for @closeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get closeAction;
+
+  /// No description provided for @showSystemApps.
+  ///
+  /// In en, this message translates to:
+  /// **'Show system apps'**
+  String get showSystemApps;
+
+  /// No description provided for @vaultLockedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault locked'**
+  String get vaultLockedTitle;
+
+  /// No description provided for @vaultEnterPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your vault PIN'**
+  String get vaultEnterPin;
+
+  /// No description provided for @vaultUnlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock'**
+  String get vaultUnlock;
+
+  /// No description provided for @vaultWrongPin.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Wrong PIN. 1 attempt left} other{Wrong PIN. {count} attempts left}}'**
+  String vaultWrongPin(int count);
+
+  /// No description provided for @vaultLockedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many attempts. Try again in {time}'**
+  String vaultLockedOut(String time);
+
+  /// No description provided for @vaultForgotPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot PIN?'**
+  String get vaultForgotPin;
+
+  /// No description provided for @vaultForgotPinReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm it\'s you to set a new vault PIN'**
+  String get vaultForgotPinReason;
+
+  /// No description provided for @vaultBiometricChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The fingerprints on this phone changed since you turned on fingerprint unlock. Enter your PIN to use them again.'**
+  String get vaultBiometricChanged;
+
+  /// No description provided for @vaultUseFingerprint.
+  ///
+  /// In en, this message translates to:
+  /// **'Use fingerprint'**
+  String get vaultUseFingerprint;
+
+  /// No description provided for @vaultBiometricReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock Notification Keeper'**
+  String get vaultBiometricReason;
+
+  /// No description provided for @deleteDigit.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get deleteDigit;
+
+  /// No description provided for @vaultSetupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Create your vault PIN'**
+  String get vaultSetupTitle;
+
+  /// No description provided for @vaultSetupSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'4 to 8 digits. You will use it to open the archive.'**
+  String get vaultSetupSubtitle;
+
+  /// No description provided for @vaultConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter it again'**
+  String get vaultConfirmTitle;
+
+  /// No description provided for @vaultPinMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The PINs did not match. Try again.'**
+  String get vaultPinMismatch;
+
+  /// No description provided for @vaultContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get vaultContinue;
+
+  /// No description provided for @vaultBiometricOfferTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock with fingerprint?'**
+  String get vaultBiometricOfferTitle;
+
+  /// No description provided for @vaultBiometricOfferBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Every fingerprint saved on this phone will open the vault. If someone adds a new one, the vault notices and asks for your PIN first.'**
+  String get vaultBiometricOfferBody;
+
+  /// No description provided for @vaultBiometricYes.
+  ///
+  /// In en, this message translates to:
+  /// **'Use fingerprint'**
+  String get vaultBiometricYes;
+
+  /// No description provided for @vaultBiometricNo.
+  ///
+  /// In en, this message translates to:
+  /// **'PIN only'**
+  String get vaultBiometricNo;
+
+  /// No description provided for @vaultNoBiometricEnrolled.
+  ///
+  /// In en, this message translates to:
+  /// **'No fingerprint is saved on this phone yet. Add one in Android settings, then come back.'**
+  String get vaultNoBiometricEnrolled;
+
+  /// No description provided for @vaultAddFingerprint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a fingerprint'**
+  String get vaultAddFingerprint;
+
+  /// No description provided for @vaultSetupDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault is on'**
+  String get vaultSetupDone;
+
+  /// No description provided for @vaultLockTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault lock'**
+  String get vaultLockTitle;
+
+  /// No description provided for @vaultLockOnSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A PIN is needed to open the archive'**
+  String get vaultLockOnSubtitle;
+
+  /// No description provided for @vaultLockOffSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone holding your unlocked phone can open the archive'**
+  String get vaultLockOffSubtitle;
+
+  /// No description provided for @vaultChangePin.
+  ///
+  /// In en, this message translates to:
+  /// **'Change PIN'**
+  String get vaultChangePin;
+
+  /// No description provided for @vaultFingerprintUnlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock with fingerprint'**
+  String get vaultFingerprintUnlock;
+
+  /// No description provided for @vaultManageFingerprints.
+  ///
+  /// In en, this message translates to:
+  /// **'Add or manage fingerprints'**
+  String get vaultManageFingerprints;
+
+  /// No description provided for @vaultManageFingerprintsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens Android\'s fingerprint settings. Every finger saved there unlocks the vault.'**
+  String get vaultManageFingerprintsSubtitle;
+
+  /// No description provided for @vaultExplainer.
+  ///
+  /// In en, this message translates to:
+  /// **'Fingerprints never leave Android\'s secure hardware: this app cannot see or store them. A forgotten PIN can be reset with the phone\'s screen lock, so the vault is as strong as that screen lock. The archive is kept in the app\'s private storage and is not separately encrypted.'**
+  String get vaultExplainer;
+
+  /// No description provided for @vaultConfirmPinTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your current PIN'**
+  String get vaultConfirmPinTitle;
+
+  /// No description provided for @vaultPinChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'PIN changed'**
+  String get vaultPinChanged;
+
+  /// No description provided for @vaultTurnedOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault turned off'**
+  String get vaultTurnedOff;
+
+  /// No description provided for @vaultUpgradeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a vault PIN'**
+  String get vaultUpgradeTitle;
+
+  /// No description provided for @vaultUpgradeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your lock currently relies on the phone\'s screen lock. A PIN of the vault\'s own is stronger.'**
+  String get vaultUpgradeBody;
+
+  /// No description provided for @laterAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get laterAction;
+
+  /// No description provided for @vaultNewPinTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a new PIN'**
+  String get vaultNewPinTitle;
+
+  /// No description provided for @vaultUsePin.
+  ///
+  /// In en, this message translates to:
+  /// **'Use PIN'**
+  String get vaultUsePin;
+
+  /// No description provided for @vaultFingerprintLockedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many fingerprint tries. Use your PIN.'**
+  String get vaultFingerprintLockedOut;
+
+  /// No description provided for @vaultForgotNeedsScreenLock.
+  ///
+  /// In en, this message translates to:
+  /// **'Resetting the PIN needs your phone\'s screen lock, and this phone has none. Set one in Android settings first.'**
+  String get vaultForgotNeedsScreenLock;
+
+  /// No description provided for @appPickerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick the apps to keep'**
+  String get appPickerTitle;
+
+  /// No description provided for @appPickerSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat apps and your SMS app are already ticked, so messages and codes are kept from the start. You can change this any time under Apps.'**
+  String get appPickerSubtitle;
+
+  /// No description provided for @appPickerSuggested.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested'**
+  String get appPickerSuggested;
+
+  /// No description provided for @appPickerOthers.
+  ///
+  /// In en, this message translates to:
+  /// **'Other apps'**
+  String get appPickerOthers;
+
+  /// No description provided for @appPickerSmsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Your SMS app - verification codes arrive here'**
+  String get appPickerSmsHint;
+
+  /// No description provided for @appPickerKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Keep 1 app} other{Keep {count} apps}}'**
+  String appPickerKeep(int count);
+
+  /// No description provided for @appPickerNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Tick at least one app'**
+  String get appPickerNone;
+
+  /// No description provided for @appPickerSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip for now'**
+  String get appPickerSkip;
+
+  /// No description provided for @noisePopTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pop the noise'**
+  String get noisePopTitle;
+
+  /// No description provided for @noisePopCardSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your noisiest apps, as bubbles. Burst them.'**
+  String get noisePopCardSubtitle;
+
+  /// No description provided for @noisePopHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the bubbles'**
+  String get noisePopHint;
+
+  /// No description provided for @noisePopPopped.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} popped'**
+  String noisePopPopped(int count);
+
+  /// No description provided for @noisePopBubbleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{app}: {count}'**
+  String noisePopBubbleLabel(String app, int count);
+
+  /// No description provided for @noisePopDoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'All quiet!'**
+  String get noisePopDoneTitle;
+
+  /// No description provided for @noisePopDoneBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{total, plural, =1{You popped 1 notification.} other{You popped {total} notifications.}}'**
+  String noisePopDoneBody(int total);
+
+  /// No description provided for @noisePopLoudest.
+  ///
+  /// In en, this message translates to:
+  /// **'Loudest: {app} ({count})'**
+  String noisePopLoudest(String app, int count);
+
+  /// No description provided for @noisePopTurnDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn down {app}'**
+  String noisePopTurnDown(String app);
+
+  /// No description provided for @noisePopTurnDownNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens {app}\'s notification settings in Android. Turned off there, they won\'t reach the archive either.'**
+  String noisePopTurnDownNote(String app);
+
+  /// No description provided for @noisePopAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Play again'**
+  String get noisePopAgain;
+
+  /// No description provided for @noisePopDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get noisePopDone;
+
+  /// No description provided for @noisePopEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to pop yet. Once notifications come in, the noisiest apps float here.'**
+  String get noisePopEmpty;
+
+  /// No description provided for @navChats.
+  ///
+  /// In en, this message translates to:
+  /// **'Chats'**
+  String get navChats;
+
+  /// No description provided for @navNotifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get navNotifications;
+
+  /// No description provided for @chatsSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search chats'**
+  String get chatsSearchHint;
+
+  /// No description provided for @chatsEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No chats yet'**
+  String get chatsEmptyTitle;
+
+  /// No description provided for @chatsEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages from the chat apps you keep - WhatsApp, Telegram, SMS - gather here, one conversation per person.'**
+  String get chatsEmptyBody;
+
+  /// No description provided for @chatsChooseApps.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose apps'**
+  String get chatsChooseApps;
+
+  /// No description provided for @chatsNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No chats match \"{query}\"'**
+  String chatsNoMatch(String query);
+
+  /// No description provided for @chatDeletedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 deleted} other{{count} deleted}}'**
+  String chatDeletedCount(int count);
+
+  /// No description provided for @chatUnreadCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 unread} other{{count} unread}}'**
+  String chatUnreadCount(int count);
+
+  /// No description provided for @chatMessageCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 message} other{{count} messages}}'**
+  String chatMessageCount(int count);
+
+  /// No description provided for @chatPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo'**
+  String get chatPhoto;
+
+  /// No description provided for @chatDeletedBySender.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted by sender'**
+  String get chatDeletedBySender;
+
+  /// No description provided for @chatCopyCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy {code}'**
+  String chatCopyCode(String code);
+
+  /// No description provided for @statisticsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Statistics'**
+  String get statisticsTitle;
+
+  /// No description provided for @statisticsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Busiest hours, days and apps'**
+  String get statisticsSubtitle;
+
+  /// No description provided for @statComparedYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} yesterday'**
+  String statComparedYesterday(int count);
+
+  /// No description provided for @appsTodaySummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{today} today · {yesterday} yesterday'**
+  String appsTodaySummary(int today, int yesterday);
+
+  /// No description provided for @sectionPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy & security'**
+  String get sectionPrivacy;
+
+  /// No description provided for @sectionAlerts.
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts'**
+  String get sectionAlerts;
+
+  /// No description provided for @sectionStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage & backup'**
+  String get sectionStorage;
+
+  /// No description provided for @aboutTagline.
+  ///
+  /// In en, this message translates to:
+  /// **'Every notification, the codes inside it and the messages senders delete - kept on this phone, never uploaded.'**
+  String get aboutTagline;
+
+  /// No description provided for @appsNotificationCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 notification kept} other{{count} notifications kept}}'**
+  String appsNotificationCount(int count);
+
+  /// No description provided for @appsNothingKeptYet.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing kept yet'**
+  String get appsNothingKeptYet;
+
+  /// No description provided for @statTrendUp.
+  ///
+  /// In en, this message translates to:
+  /// **'More than yesterday'**
+  String get statTrendUp;
+
+  /// No description provided for @statTrendDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Fewer than yesterday'**
+  String get statTrendDown;
+
+  /// No description provided for @statTrendSame.
+  ///
+  /// In en, this message translates to:
+  /// **'Same as yesterday'**
+  String get statTrendSame;
+
+  /// No description provided for @themeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme'**
+  String get themeLabel;
+
+  /// No description provided for @appsKeepToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep {app}'**
+  String appsKeepToggle(String app);
+
+  /// No description provided for @activityLoudestOverall.
+  ///
+  /// In en, this message translates to:
+  /// **'Loudest overall: {app} ({count})'**
+  String activityLoudestOverall(String app, int count);
 }
 
 class _AppLocalizationsDelegate
