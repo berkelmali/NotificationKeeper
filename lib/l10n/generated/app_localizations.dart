@@ -1999,6 +1999,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This backup is damaged and cannot be read.'**
   String get restoreFailUnreadable;
+
+  /// No description provided for @listenerDownTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications aren\'t reaching the app'**
+  String get listenerDownTitle;
+
+  /// No description provided for @listenerDownBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Android stopped delivering notifications to Notification Keeper, so nothing new is being kept. Try again; if it keeps happening, switch notification access off and on.'**
+  String get listenerDownBody;
+
+  /// No description provided for @listenerDownBodyXiaomi.
+  ///
+  /// In en, this message translates to:
+  /// **'Xiaomi stopped Notification Keeper in the background, so nothing new is being kept. In app settings, turn on Autostart and set Battery saver to No restrictions, then try again.'**
+  String get listenerDownBodyXiaomi;
+
+  /// No description provided for @listenerRetryAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get listenerRetryAction;
+
+  /// No description provided for @appSettingsAction.
+  ///
+  /// In en, this message translates to:
+  /// **'App settings'**
+  String get appSettingsAction;
+
+  /// No description provided for @keepRunningTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep running on Xiaomi'**
+  String get keepRunningTitle;
+
+  /// No description provided for @keepRunningBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on Autostart and set Battery saver to No restrictions in app settings. Otherwise Xiaomi stops the app in the background and notifications stop being kept.'**
+  String get keepRunningBody;
 }
 
 class _AppLocalizationsDelegate

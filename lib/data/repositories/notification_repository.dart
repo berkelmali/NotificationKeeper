@@ -123,6 +123,35 @@ class NotificationRepository {
   }
 
   /// The phone's default SMS app, if it has one.
+  /// Whether notification access is on, and whether Android is actually
+  /// delivering to the listener right now - the two can differ.
+  Future<ListenerState> getListenerState() async {
+    try {
+      final state = await platform.invokeMapMethod<String, Object?>('getListenerState');
+      return ListenerState(
+        enabled: state?['enabled'] as bool? ?? false,
+        connected: state?['connected'] as bool? ?? false,
+      );
+    } on PlatformException catch (e) {
+      debugPrint("Failed to read the listener state: '${e.message}'.");
+      return const ListenerState(enabled: true, connected: true);
+    } on MissingPluginException {
+      return const ListenerState(enabled: true, connected: true);
+    }
+  }
+
+  /// Asks Android to bind the notification listener again.
+  Future<bool> requestListenerRebind() async {
+    try {
+      return await platform.invokeMethod<bool>('requestListenerRebind') ?? false;
+    } on PlatformException catch (e) {
+      debugPrint("Rebind request failed: '${e.message}'.");
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
   /// The installed version (from pubspec, through Android), e.g. "2.0.1".
   Future<String?> getAppVersion() async {
     try {
@@ -513,6 +542,14 @@ class NotificationRepository {
       return false;
     }
   }
+}
+
+/// Notification access, and whether Android is delivering to the listener.
+class ListenerState {
+  final bool enabled;
+  final bool connected;
+
+  const ListenerState({required this.enabled, required this.connected});
 }
 
 /// What a restore did: rows added, and rows skipped because the archive

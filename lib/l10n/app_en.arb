@@ -434,5 +434,12 @@
   "restoreFailPassphraseNeeded": "This backup is encrypted. Enter its passphrase to restore it.",
   "restoreFailWrongPassphrase": "Wrong passphrase, or the file was changed or damaged.",
   "restoreFailNotABackup": "This is not a Notification Keeper backup.",
-  "restoreFailUnreadable": "This backup is damaged and cannot be read."
+  "restoreFailUnreadable": "This backup is damaged and cannot be read.",
+  "listenerDownTitle": "Notifications aren't reaching the app",
+  "listenerDownBody": "Android stopped delivering notifications to Notification Keeper, so nothing new is being kept. Try again; if it keeps happening, switch notification access off and on.",
+  "listenerDownBodyXiaomi": "Xiaomi stopped Notification Keeper in the background, so nothing new is being kept. In app settings, turn on Autostart and set Battery saver to No restrictions, then try again.",
+  "listenerRetryAction": "Try again",
+  "appSettingsAction": "App settings",
+  "keepRunningTitle": "Keep running on Xiaomi",
+  "keepRunningBody": "Turn on Autostart and set Battery saver to No restrictions in app settings. Otherwise Xiaomi stops the app in the background and notifications stop being kept."
 }

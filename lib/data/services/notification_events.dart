@@ -10,6 +10,9 @@ class NotificationEvents {
 
   static const _channel = EventChannel('com.example.notification_keeper/events');
 
+  /// The listener was bound or dropped by Android.
+  static const listener = 'listener';
+
   static Stream<String> get stream =>
       _channel.receiveBroadcastStream().map((event) => event.toString());
 }

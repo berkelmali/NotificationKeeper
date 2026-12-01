@@ -8,6 +8,8 @@ import 'settings_screen.dart';
 import 'permission_screen.dart';
 import 'app_picker_screen.dart';
 import '../widgets/app_navigation_bar.dart';
+import '../widgets/listener_down_banner.dart';
+import '../providers/listener_status_provider.dart';
 import '../../domain/models/conversation.dart';
 import '../../data/repositories/notification_repository.dart';
 import '../../data/services/notification_events.dart';
@@ -97,7 +99,13 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver, Si
   /// so there is nothing to listen to before that.
   void _startLiveUpdates() {
     _liveUpdates ??= NotificationEvents.stream.listen(
-      (_) => _refreshData(),
+      (event) {
+        if (event == NotificationEvents.listener) {
+          if (mounted) context.read<ListenerStatusProvider>().refresh();
+        } else {
+          _refreshData();
+        }
+      },
       onError: (Object e) => debugPrint('Live updates unavailable: $e'),
     );
   }
@@ -105,6 +113,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver, Si
   Future<bool> _checkPermission() async {
     final enabled = await _repo.isServiceEnabled();
     if (enabled) _startLiveUpdates();
+    // Access on is not the same as notifications arriving: make sure Android
+    // is actually delivering (and ask it to, if it stopped).
+    if (enabled && mounted) context.read<ListenerStatusProvider>().check();
     if (mounted) {
       setState(() {
         _hasPermission = enabled;
@@ -173,17 +184,28 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver, Si
       (p) => p.allNotifications.where((n) => !n.isRead && Conversation.isMessage(n)).length,
     );
 
-    return Scaffold(
-      body: FadeTransition(
-        opacity: _tabCurve,
-        child: ScaleTransition(
-          scale: _tabScale,
-          child: IndexedStack(
-            index: _selectedIndex,
-            children: _screens,
-          ),
+    final listenerDown = context.select<ListenerStatusProvider, bool>((s) => s.needsAttention);
+    final tabs = FadeTransition(
+      opacity: _tabCurve,
+      child: ScaleTransition(
+        scale: _tabScale,
+        child: IndexedStack(
+          index: _selectedIndex,
+          children: _screens,
         ),
       ),
+    );
+
+    return Scaffold(
+      body: listenerDown
+          ? Column(
+              children: [
+                const ListenerDownBanner(),
+                // The banner already sits below the status bar.
+                Expanded(child: MediaQuery.removePadding(context: context, removeTop: true, child: tabs)),
+              ],
+            )
+          : tabs,
       bottomNavigationBar: AppNavigationBar(
         currentIndex: _selectedIndex,
         onTap: _onItemTapped,

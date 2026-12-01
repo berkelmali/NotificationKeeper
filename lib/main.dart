@@ -14,6 +14,7 @@ import 'presentation/providers/app_registry.dart';
 import 'presentation/providers/vault_provider.dart';
 import 'presentation/theme/app_theme.dart';
 import 'l10n/generated/app_localizations.dart';
+import 'presentation/providers/listener_status_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -47,6 +48,7 @@ void main() async {
         ChangeNotifierProvider.value(value: vaultProvider),
         // App detection: real names and icons for every package the UI shows.
         ChangeNotifierProvider(create: (_) => AppRegistry()),
+        ChangeNotifierProvider(create: (_) => ListenerStatusProvider()),
       ],
       child: const NotificationKeeperApp(),
     ),

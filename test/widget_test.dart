@@ -7,6 +7,7 @@ import 'package:app/presentation/providers/stats_provider.dart';
 import 'package:app/presentation/providers/settings_provider.dart';
 import 'package:app/presentation/providers/vault_provider.dart';
 import 'package:app/presentation/providers/app_registry.dart';
+import 'package:app/presentation/providers/listener_status_provider.dart';
 
 void main() {
   testWidgets('App smoke test', (WidgetTester tester) async {
@@ -21,6 +22,7 @@ void main() {
           // Same tree as main.dart: the app reads both of these while building.
           ChangeNotifierProvider(create: (_) => VaultProvider()),
           ChangeNotifierProvider(create: (_) => AppRegistry()),
+          ChangeNotifierProvider(create: (_) => ListenerStatusProvider()),
         ],
         child: const NotificationKeeperApp(),
       ),

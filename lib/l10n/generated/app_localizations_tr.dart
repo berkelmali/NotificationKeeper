@@ -1109,4 +1109,28 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get restoreFailUnreadable => 'Bu yedek bozuk, okunamıyor.';
+
+  @override
+  String get listenerDownTitle => 'Bildirimler uygulamaya ulaşmıyor';
+
+  @override
+  String get listenerDownBody =>
+      'Android, Notification Keeper\'a bildirim iletmeyi bıraktı; yeni gelenler saklanmıyor. Yeniden deneyin; sürerse bildirim erişimini kapatıp açın.';
+
+  @override
+  String get listenerDownBodyXiaomi =>
+      'Xiaomi, Notification Keeper\'ı arka planda durdurdu; yeni gelenler saklanmıyor. Uygulama ayarlarında Otomatik başlatmayı açın, Pil tasarrufunu Kısıtlama yok yapın, sonra yeniden deneyin.';
+
+  @override
+  String get listenerRetryAction => 'Yeniden dene';
+
+  @override
+  String get appSettingsAction => 'Uygulama ayarları';
+
+  @override
+  String get keepRunningTitle => 'Xiaomi\'de arka planda çalışsın';
+
+  @override
+  String get keepRunningBody =>
+      'Uygulama ayarlarında Otomatik başlatmayı açın ve Pil tasarrufunu Kısıtlama yok yapın. Yoksa Xiaomi uygulamayı arka planda durdurur ve bildirimler saklanmayı bırakır.';
 }

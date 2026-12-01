@@ -345,5 +345,12 @@
   "restoreFailPassphraseNeeded": "Bu yedek şifreli. Geri yüklemek için parolasını girin.",
   "restoreFailWrongPassphrase": "Parola yanlış ya da dosya değiştirilmiş veya bozulmuş.",
   "restoreFailNotABackup": "Bu bir Notification Keeper yedeği değil.",
-  "restoreFailUnreadable": "Bu yedek bozuk, okunamıyor."
+  "restoreFailUnreadable": "Bu yedek bozuk, okunamıyor.",
+  "listenerDownTitle": "Bildirimler uygulamaya ulaşmıyor",
+  "listenerDownBody": "Android, Notification Keeper'a bildirim iletmeyi bıraktı; yeni gelenler saklanmıyor. Yeniden deneyin; sürerse bildirim erişimini kapatıp açın.",
+  "listenerDownBodyXiaomi": "Xiaomi, Notification Keeper'ı arka planda durdurdu; yeni gelenler saklanmıyor. Uygulama ayarlarında Otomatik başlatmayı açın, Pil tasarrufunu Kısıtlama yok yapın, sonra yeniden deneyin.",
+  "listenerRetryAction": "Yeniden dene",
+  "appSettingsAction": "Uygulama ayarları",
+  "keepRunningTitle": "Xiaomi'de arka planda çalışsın",
+  "keepRunningBody": "Uygulama ayarlarında Otomatik başlatmayı açın ve Pil tasarrufunu Kısıtlama yok yapın. Yoksa Xiaomi uygulamayı arka planda durdurur ve bildirimler saklanmayı bırakır."
 }
