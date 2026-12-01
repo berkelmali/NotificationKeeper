@@ -48,7 +48,7 @@ class NotificationImageStore(private val context: Context) {
 
     /** Returns the absolute path of the stored copy, or null if there was no picture. */
     fun capture(notification: Notification, lastMessage: Bundle?): String? {
-        fromMessageData(lastMessage)?.let { return it }
+        captureMessagePhoto(lastMessage)?.let { return it }
 
         val extras = notification.extras
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -63,7 +63,12 @@ class NotificationImageStore(private val context: Context) {
         return null
     }
 
-    private fun fromMessageData(message: Bundle?): String? {
+    /**
+     * Only the photo attached to this one chat message, if any: for the earlier
+     * messages of a chat notification, which must not each get the newest one's
+     * picture.
+     */
+    fun captureMessagePhoto(message: Bundle?): String? {
         if (message == null) return null
         val type = message.getString(KEY_DATA_TYPE) ?: return null
         if (!type.startsWith("image/")) return null

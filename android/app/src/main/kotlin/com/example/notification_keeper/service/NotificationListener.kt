@@ -6,7 +6,9 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Person
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.service.notification.NotificationListenerService
@@ -19,6 +21,8 @@ import com.example.notification_keeper.data.entity.NotificationEntity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import android.util.Log
 import java.util.Calendar
 import java.util.regex.Pattern
@@ -27,6 +31,14 @@ class NotificationListener : NotificationListenerService() {
     private val serviceScope = CoroutineScope(Dispatchers.IO)
     private lateinit var database: AppDatabase
     private val imageStore by lazy { NotificationImageStore(applicationContext) }
+
+    // One capture at a time: a chat re-posted twice in quick succession, or
+    // re-posted while the shade is being caught up on, must be stored once.
+    private val captureLock = Mutex()
+
+    // What was already taken from each notification (see CaptureMemory).
+    // Only touched while holding captureLock.
+    private val memory by lazy { CaptureMemory.decode(prefs().getString(PREF_CAPTURE_MEMORY, null)) }
 
     override fun onCreate() {
         super.onCreate()
@@ -41,33 +53,56 @@ class NotificationListener : NotificationListenerService() {
     override fun onListenerConnected() {
         super.onListenerConnected()
         connected = true
+        instance = this
         NotificationEvents.emit(NotificationEvents.LISTENER)
+        // What arrived while Android was not delivering is still in the shade,
+        // unless it was read or withdrawn meanwhile: take it now.
+        catchUpOnShade()
     }
 
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
         connected = false
+        if (instance === this) instance = null
         NotificationEvents.emit(NotificationEvents.LISTENER)
-        // Android's own advice for a dropped listener: ask to be bound again.
-        requestRebind(this)
+        // Android's own advice for a dropped listener. It only undoes a
+        // listener's own requestUnbind(), though: one that Android dropped is
+        // brought back by the app the next time it opens (see rebind).
+        try {
+            NotificationListenerService.requestRebind(ComponentName(this, NotificationListener::class.java))
+        } catch (e: Exception) {
+            Log.w(TAG, "Rebind refused: ${e.message}")
+        }
     }
 
     override fun onDestroy() {
         connected = false
+        if (instance === this) instance = null
         super.onDestroy()
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
-        val packageName = sbn.packageName
-        val notification = sbn.notification
+        if (!isWorthKeeping(sbn)) return
+        serviceScope.launch {
+            try {
+                capture(sbn, live = true)
+            } catch (e: Exception) {
+                Log.e(TAG, "Error processing notification", e)
+            }
+        }
+    }
+
+    /** The cheap checks, made before any work is scheduled. */
+    private fun isWorthKeeping(sbn: StatusBarNotification): Boolean {
+        val flags = sbn.notification.flags
 
         // New feature safeguard: never process our own app's notifications
         // (including the instant alerts below) - avoids a feedback loop.
-        if (packageName == applicationContext.packageName) return
+        if (sbn.packageName == applicationContext.packageName) return false
 
         // Merged from base.apk: ignore ongoing/foreground-service notifications
         // (media playback controls, download progress, etc.) - these are noise, not "kept" content.
-        if ((notification.flags and Notification.FLAG_ONGOING_EVENT) != 0) return
+        if ((flags and Notification.FLAG_ONGOING_EVENT) != 0) return false
 
         // BUG FIX: the README promises that noisy group-summary updates are
         // filtered out, but nothing was actually filtering them - the flag was
@@ -75,80 +110,101 @@ class NotificationListener : NotificationListenerService() {
         // individual notifications that arrive alongside it, so it is dropped
         // here. isGroupSummary stays on the entity for rows captured before
         // this fix.
-        if ((notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
+        return (flags and Notification.FLAG_GROUP_SUMMARY) == 0
+    }
 
-        serviceScope.launch {
-            try {
-                // Feature 5 (Clone from Notisave): Quiet Hours.
-                // BUG FIX: this used to `return` before storing anything, so an
-                // archiver silently lost every notification of the night - the
-                // opposite of what Quiet Hours means everywhere else in the app
-                // ("tracked quietly, without an alert popup", per the README).
-                // The capture now always happens; only the instant alert is
-                // suppressed. See the counter below for the "captured quietly"
-                // stat surfaced on the dashboard.
-                val quietNow = isQuietHoursActive()
+    /**
+     * Stores what [sbn] holds that the archive does not have yet, and returns
+     * how many rows that added. [live] is false when catching up on the shade:
+     * then nothing alerts (the news is old) and nothing the user deleted from
+     * the archive comes back.
+     *
+     * A chat notification (MessagingStyle: WhatsApp, Telegram, SMS ...) carries
+     * the chat's recent messages, not only the newest. Every one of them not
+     * taken from this notification before is stored, so nothing still showing
+     * is lost to a burst - Android passes on only some of the re-posts when an
+     * app updates a notification several times a second - or to a stretch when
+     * Android was not delivering at all.
+     */
+    private suspend fun capture(sbn: StatusBarNotification, live: Boolean): Int {
+        val packageName = sbn.packageName
+        val notification = sbn.notification
 
-                // 1. Check if app is monitored
-                val isMonitored = database.appPreferenceDao().isMonitored(packageName) ?: false
-                if (!isMonitored) return@launch
+        // Feature 5 (Clone from Notisave): Quiet Hours.
+        // BUG FIX: this used to `return` before storing anything, so an
+        // archiver silently lost every notification of the night - the
+        // opposite of what Quiet Hours means everywhere else in the app
+        // ("tracked quietly, without an alert popup", per the README).
+        // The capture now always happens; only the instant alert is
+        // suppressed. See the counter below for the "captured quietly"
+        // stat surfaced on the dashboard.
+        val quietNow = isQuietHoursActive()
 
-                // New feature: per-app temporary snooze (separate from Quiet Hours, which is global)
-                val snoozedUntil = database.appPreferenceDao().getSnoozedUntil(packageName)
-                if (snoozedUntil != null && snoozedUntil > System.currentTimeMillis()) {
-                    Log.d("NotificationListener", "$packageName is snoozed until $snoozedUntil, skipping")
-                    return@launch
-                }
+        // 1. Check if app is monitored
+        val isMonitored = database.appPreferenceDao().isMonitored(packageName) ?: false
+        if (!isMonitored) return 0
 
-                // 2. Extract Data
-                val extras = notification.extras
-                val (title, text) = extractTitleAndText(notification)
+        // New feature: per-app temporary snooze (separate from Quiet Hours, which is global)
+        val snoozedUntil = database.appPreferenceDao().getSnoozedUntil(packageName)
+        if (snoozedUntil != null && snoozedUntil > System.currentTimeMillis()) {
+            Log.d(TAG, "$packageName is snoozed until $snoozedUntil, skipping")
+            return 0
+        }
 
-                val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()
-                val lastMessage = lastMessageBundle(notification)
+        // 2. Extract Data
+        val extras = notification.extras
+        val (title, text) = extractTitleAndText(notification)
+        val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()
+        val messages = chatMessages(notification, text, sbn.postTime)
 
-                // A conversation notification is re-posted every time anything in the
-                // chat changes, carrying the same newest message each time. Stamping the
-                // row with the message's own time (rather than the re-post time) makes
-                // those re-posts exact duplicates that the check below can recognise.
-                val timestamp = lastMessage?.getLong(MESSAGE_KEY_TIME)?.takeIf { it > 0 }
-                    ?: sbn.postTime
-
+        val saved = mutableListOf<Saved>()
+        captureLock.withLock {
+            val items = if (messages.isNotEmpty()) {
+                val fresh = memory.unseen(sbn.key, messages.map { it.id }).toSet()
+                messages.filter { it.id in fresh && worthStoring(it, title) }
+            } else {
                 // Validate essential data
-                if (title.isNullOrBlank() && text.isNullOrBlank()) return@launch
-
-                // 3. Deduplicate
-                val duplicate = database.notificationDao().findDuplicate(
-                    packageName, title, text, timestamp - 2000
+                if (title.isNullOrBlank() && text.isNullOrBlank()) return 0
+                val whole = Item(
+                    id = CaptureMemory.plainId(sbn.postTime, title, text),
+                    text = text,
+                    time = sbn.postTime,
+                    ownTime = false,
+                    sender = null,
+                    bundle = null,
+                    newest = true,
                 )
-                if (duplicate != null) return@launch
+                // Catching up must not bring back what the user deleted since.
+                if (!live && memory.has(sbn.key, whole.id)) return 0
+                listOf(whole)
+            }
 
+            for (item in items) {
+                // 3. Deduplicate
+                if (isAlreadyKept(packageName, title, item)) continue
 
                 // 4. One-time code + Keyword Radar
-                val combinedContent = "${title.orEmpty()} ${text.orEmpty()}"
-                val extractedCode = CodeExtractor.extract(title, text)
-                val isOtp = extractedCode != null
-
+                val combinedContent = "${title.orEmpty()} ${item.text.orEmpty()}"
+                val extractedCode = CodeExtractor.extract(title, item.text)
                 val isPriorityFlagged = getKeywordPattern()?.matcher(combinedContent)?.find() ?: false
 
                 // 5. Create Entity
                 val entity = NotificationEntity(
                     packageName = packageName,
                     title = title,
-                    content = text,
+                    content = item.text,
                     subText = subText,
-                    timestamp = timestamp,
+                    timestamp = item.time,
                     category = notification.category,
                     groupKey = sbn.groupKey,
-                    isGroupSummary = (notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0,
+                    isGroupSummary = false,
                     // BUG FIX: EXTRA_SELF_DISPLAY_NAME is the *device owner's* name
                     // (who the messaging app thinks "you" are), so every chat row was
                     // labelled with the reader instead of the sender. The real sender
-                    // lives on the last MessagingStyle message; fall back to the old
-                    // value only when there is no message bundle to read.
-                    messagingUser = extractSender(notification)
-                        ?: extras.getString(Notification.EXTRA_SELF_DISPLAY_NAME),
-                    isOtp = isOtp,
+                    // lives on the MessagingStyle message; fall back to the old
+                    // value only when there is no sender to read.
+                    messagingUser = item.sender ?: extras.getString(Notification.EXTRA_SELF_DISPLAY_NAME),
+                    isOtp = extractedCode != null,
                     extractedCode = extractedCode,
                     isPriorityFlagged = isPriorityFlagged
                 )
@@ -156,43 +212,99 @@ class NotificationListener : NotificationListenerService() {
                 // 6. Store. The text goes in first, on its own: a picture must never
                 // be able to cost us the message. Reading a photo means a binder call
                 // into the sender app's provider, and that can be slow or stall.
-                val rowId = database.notificationDao().insert(entity)
-                NotificationEvents.emit(NotificationEvents.POSTED)
-                Log.d("NotificationListener", "Saved notification from $packageName (otp=$isOtp, priority=$isPriorityFlagged)")
+                saved += Saved(database.notificationDao().insert(entity), entity, item)
+            }
 
-                // Photo vault: keep a private copy of any picture the notification
-                // carries, including WhatsApp/Telegram photo messages, so it survives
-                // the sender deleting it. Runs right after the insert - not later -
-                // because Android revokes our read access to a message photo the
-                // moment the notification is withdrawn. After the duplicate check, so
-                // re-posts no longer leave an orphaned file behind each time.
-                if (photoCaptureEnabled()) {
-                    imageStore.capture(notification, lastMessage)?.let { path ->
-                        database.notificationDao().updateImagePath(rowId, path)
-                        NotificationEvents.emit(NotificationEvents.UPDATED)
-                    }
+            val taken = if (messages.isNotEmpty()) messages.map { it.id } else items.map { it.id }
+            if (memory.remember(sbn.key, taken)) saveMemory()
+        }
+        if (saved.isEmpty()) return 0
+
+        NotificationEvents.emit(NotificationEvents.POSTED)
+        Log.d(TAG, "Saved ${saved.size} from $packageName (${if (live) "live" else "catch-up"})")
+
+        // Photo vault: keep a private copy of any picture the notification
+        // carries, including WhatsApp/Telegram photo messages, so it survives
+        // the sender deleting it. Runs right after the insert - not later -
+        // because Android revokes our read access to a message photo the
+        // moment the notification is withdrawn. After the duplicate check, so
+        // re-posts no longer leave an orphaned file behind each time. An earlier
+        // message of a chat gets only its own photo, never the newest one's.
+        if (photoCaptureEnabled()) {
+            for (row in saved) {
+                val path = if (row.item.newest) imageStore.capture(notification, row.item.bundle)
+                else imageStore.captureMessagePhoto(row.item.bundle)
+                path?.let {
+                    database.notificationDao().updateImagePath(row.id, it)
+                    NotificationEvents.emit(NotificationEvents.UPDATED)
                 }
-
-                // Counted here rather than at the top of the coroutine so the
-                // dashboard's "captured quietly" number reflects what was
-                // actually archived, not every notification the phone received
-                // from apps the user isn't even monitoring.
-                if (quietNow) {
-                    incrementQuietHoursCapturedToday()
-                }
-
-                // New feature: refresh the home screen widget with the latest capture
-                com.example.notification_keeper.widget.NotificationWidgetProvider.requestUpdate(applicationContext)
-
-                // New feature: instant alert for captured codes / priority matches.
-                // Suppressed during Quiet Hours - the capture above still happened.
-                if ((isOtp || isPriorityFlagged) && !quietNow) {
-                    postInstantAlert(isOtp, isPriorityFlagged, title, extractedCode, packageName)
-                }
-            } catch (e: Exception) {
-                Log.e("NotificationListener", "Error processing notification", e)
             }
         }
+
+        // Counted here rather than at the top so the dashboard's "captured
+        // quietly" number reflects what was actually archived while an alert
+        // was held back, not every notification the phone received.
+        if (quietNow && live) repeat(saved.size) { incrementQuietHoursCapturedToday() }
+
+        // New feature: refresh the home screen widget with the latest capture
+        com.example.notification_keeper.widget.NotificationWidgetProvider.requestUpdate(applicationContext)
+
+        // New feature: instant alert for captured codes / priority matches.
+        // Suppressed during Quiet Hours - the capture above still happened -
+        // and when catching up, when the news is old.
+        if (live && !quietNow) {
+            saved.lastOrNull { it.entity.isOtp || it.entity.isPriorityFlagged }?.entity?.let { row ->
+                postInstantAlert(row.isOtp, row.isPriorityFlagged, title, row.extractedCode, packageName)
+            }
+        }
+        return saved.size
+    }
+
+    /**
+     * Whether the archive already has [item]: the same moment and text (or a
+     * code shredded since) - for a chat message its own time, whatever the
+     * chat's title says by now - or, as before, the same title and text posted
+     * within the last two seconds.
+     */
+    private suspend fun isAlreadyKept(packageName: String, title: String?, item: Item): Boolean {
+        val dao = database.notificationDao()
+        if (dao.findSameMoment(packageName, item.time, item.text) != null) return true
+        if (item.ownTime) return false
+        return dao.findDuplicate(packageName, title, item.text, item.time - 2000) != null
+    }
+
+    /**
+     * Takes what is showing in the shade and not in the archive yet: whatever
+     * arrived while Android was not delivering to the listener - the app
+     * stopped or frozen in the background, its binding dropped - and is still
+     * there.
+     */
+    private fun catchUpOnShade() {
+        val shade = try {
+            activeNotifications
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not read the shade: ${e.message}")
+            null
+        } ?: return
+        serviceScope.launch {
+            var saved = 0
+            for (sbn in shade) {
+                if (!isWorthKeeping(sbn)) continue
+                saved += try {
+                    capture(sbn, live = false)
+                } catch (e: Exception) {
+                    Log.e(TAG, "Error catching up on ${sbn.packageName}", e)
+                    0
+                }
+            }
+            Log.d(TAG, "Caught up on the shade: ${shade.size} showing, $saved new")
+        }
+    }
+
+    private fun prefs() = applicationContext.getSharedPreferences(PREFS, MODE_PRIVATE)
+
+    private fun saveMemory() {
+        prefs().edit().putString(PREF_CAPTURE_MEMORY, memory.encode()).apply()
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
@@ -303,20 +415,68 @@ class NotificationListener : NotificationListenerService() {
     }
 
     /**
-     * The name of whoever actually sent the last message. Newer apps put a
-     * [Person] under "sender_person"; older ones put a plain CharSequence under
-     * "sender". A null sender means the message came from the device owner.
+     * Every message of a chat notification (MessagingStyle), oldest first;
+     * empty for any other notification. The newest keeps the text the listener
+     * has always used for it ([newestText], with its fallbacks).
      */
-    private fun extractSender(notification: Notification): String? {
-        val bundle = lastMessageBundle(notification) ?: return null
+    private fun chatMessages(notification: Notification, newestText: String?, postTime: Long): List<Item> {
+        val extras = notification.extras
+        if (!extras.containsKey(Notification.EXTRA_MESSAGES)) return emptyList()
+        val bundles = extras.getParcelableArray(Notification.EXTRA_MESSAGES)
+            ?.mapNotNull { it as? Bundle }
+            .orEmpty()
+        return bundles.mapIndexed { index, bundle ->
+            val newest = index == bundles.lastIndex
+            val ownText = bundle.getCharSequence(MESSAGE_KEY_TEXT)?.toString()
+            val time = bundle.getLong(MESSAGE_KEY_TIME)
+            Item(
+                id = CaptureMemory.messageId(time, ownText),
+                text = if (newest) newestText else ownText,
+                time = if (time > 0) time else postTime,
+                ownTime = time > 0,
+                sender = senderOf(bundle),
+                bundle = bundle,
+                newest = newest,
+            )
+        }
+    }
 
+    /**
+     * The newest message is kept as it always was; an earlier one only when it
+     * has text and someone else wrote it (the device owner's own replies were
+     * never the point of an archive).
+     */
+    private fun worthStoring(message: Item, title: String?): Boolean =
+        if (message.newest) !(title.isNullOrBlank() && message.text.isNullOrBlank())
+        else !message.text.isNullOrBlank() && message.sender != null
+
+    /**
+     * The name of whoever wrote [message]. Newer apps put a [Person] under
+     * "sender_person"; older ones put a plain CharSequence under "sender". A
+     * null sender means the message came from the device owner.
+     */
+    private fun senderOf(message: Bundle): String? {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            val person = bundle.getParcelable<Person>("sender_person")
+            val person = message.getParcelable<Person>("sender_person")
             val name = person?.name?.toString()
             if (!name.isNullOrBlank()) return name
         }
-        return bundle.getCharSequence("sender")?.toString()?.takeIf { it.isNotBlank() }
+        return message.getCharSequence("sender")?.toString()?.takeIf { it.isNotBlank() }
     }
+
+    /** What one archive row is made of: a chat message, or a whole notification. */
+    private class Item(
+        val id: String,
+        val text: String?,
+        val time: Long,
+        /** [time] is the message's own, not when the notification was posted. */
+        val ownTime: Boolean,
+        val sender: String?,
+        val bundle: Bundle?,
+        val newest: Boolean,
+    )
+
+    private class Saved(val id: Long, val entity: NotificationEntity, val item: Item)
 
     /**
      * Feature 5: Check if quiet hours are currently active
@@ -501,22 +661,89 @@ class NotificationListener : NotificationListenerService() {
         var connected = false
             private set
 
+        /** The listener Android is delivering to right now, if any. */
+        @Volatile
+        private var instance: NotificationListener? = null
+
         /**
-         * Asks Android to bind the listener again. Harmless when it is bound;
-         * fails (and says so) when notification access is off.
+         * Takes what is in the shade and not archived yet, if Android is
+         * delivering right now: for when the app comes back to the front, after a
+         * stretch in the background where it may have been frozen or stopped.
          */
-        fun requestRebind(context: android.content.Context): Boolean = try {
-            NotificationListenerService.requestRebind(ComponentName(context, NotificationListener::class.java))
-            true
-        } catch (e: Exception) {
-            Log.w("NotificationListener", "Rebind refused: ${e.message}")
-            false
+        fun catchUp() {
+            instance?.catchUpOnShade()
         }
+
+        /**
+         * Makes Android bind the listener again. requestRebind() on its own only
+         * undoes a listener's own requestUnbind(): a listener Android dropped -
+         * a Xiaomi phone stopping the app in the background, a binding that died
+         * twice - stays dropped, however long notification access is on, until
+         * the listener's component changes. Switching it off and on is that
+         * change. Called only while the listener is not bound, so there is
+         * nothing to interrupt.
+         *
+         * Both steps must come back to back, with DONT_KILL_APP: Android then
+         * reports them a second later as one change, by which time the listener
+         * is on again. Seen switched off, it would be taken out of notification
+         * access altogether ([ensureEnabled] is the safety net).
+         */
+        fun rebind(context: Context): Boolean {
+            val component = ComponentName(context, NotificationListener::class.java)
+            try {
+                NotificationListenerService.requestRebind(component)
+            } catch (e: Exception) {
+                Log.w(TAG, "Rebind refused: ${e.message}")
+            }
+            return try {
+                val pm = context.packageManager
+                pm.setComponentEnabledSetting(
+                    component, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP
+                )
+                pm.setComponentEnabledSetting(
+                    component, PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, PackageManager.DONT_KILL_APP
+                )
+                Log.d(TAG, "Switched the listener off and on to have it bound again")
+                true
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not switch the listener off and on: ${e.message}")
+                false
+            }
+        }
+
+        /**
+         * Switches the listener back on if a [rebind] was cut short between its
+         * two steps. Android sees both steps as one change only because they
+         * come together; a listener left switched off can never be bound, and
+         * Android would also drop it from notification access. Costs nothing
+         * when it is on, which is always, so it runs at every app start.
+         */
+        fun ensureEnabled(context: Context) {
+            val component = ComponentName(context, NotificationListener::class.java)
+            try {
+                val pm = context.packageManager
+                if (pm.getComponentEnabledSetting(component) == PackageManager.COMPONENT_ENABLED_STATE_DISABLED) {
+                    pm.setComponentEnabledSetting(
+                        component, PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, PackageManager.DONT_KILL_APP
+                    )
+                    Log.w(TAG, "The listener was left switched off; switched it back on")
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not check the listener: ${e.message}")
+            }
+        }
+
+        private const val TAG = "NotificationListener"
+        private const val PREFS = "notification_keeper_prefs"
+
+        /** What was already taken from each notification (CaptureMemory.encode). */
+        private const val PREF_CAPTURE_MEMORY = "capture_memory"
 
         /** SharedPreferences key for the photo vault switch (read by MainActivity too). */
         const val PREF_CAPTURE_PHOTOS = "capture_photos_enabled"
 
-        // Notification.MessagingStyle.Message bundle key for the message timestamp.
+        // Notification.MessagingStyle.Message bundle keys for the text and timestamp.
+        private const val MESSAGE_KEY_TEXT = "text"
         private const val MESSAGE_KEY_TIME = "time"
 
         // NotificationListenerService.REASON_APP_CANCEL / _ALL. Spelled out as
