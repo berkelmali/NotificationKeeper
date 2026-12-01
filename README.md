@@ -8,7 +8,7 @@
 *Built with Flutter, Kotlin, Room DB and Material 3.*
 
 [![CI](https://github.com/berkelmali/NotificationKeeper/actions/workflows/ci.yml/badge.svg)](https://github.com/berkelmali/NotificationKeeper/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-2.0.1-6366F1)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.0.2-6366F1)](CHANGELOG.md)
 [![GitHub License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Dart SDK](https://img.shields.io/badge/Dart%20SDK-%5E3.10.7-02569B?logo=dart)](https://dart.dev)
 [![Kotlin](https://img.shields.io/badge/Kotlin-Android-7F52FF?logo=kotlin)](https://kotlinlang.org)
@@ -52,6 +52,7 @@ Four tabs, each answering one question:
 - **Native Android Listener**: Hooks directly into Android's `NotificationListenerService` for lightweight, zero-latency background logging without draining battery.
 - **Ready From Day One**: Right after access is granted, a one-time picker asks which apps to keep, with chat apps and the phone's default SMS app (whatever its brand) already ticked — so the archive is not empty until someone finds the Apps tab.
 - **Smart Chat Parser**: Accurately extracts real senders and content from messaging apps (e.g., WhatsApp, Telegram, Signal), filtering out noisy group-summary updates and ongoing system tasks.
+- **Stays Connected**: Notification access can be on while Android has stopped delivering — Xiaomi phones do this when they stop an app in the background. The app checks every time it opens, asks Android to bind its listener again, and if that does not help says so at the top of every tab, with the fix for the phone it runs on. On Xiaomi, Redmi and POCO, Settings also shows how to keep it running (Autostart, Battery saver).
 - **Image Attachment Caching**: Automatically saves `BigPictureStyle` notification media (e.g. photos received in messages) to protected app-internal storage with an in-app zoomable viewer.
 
 ### 🔢 2. Smart OTP & Verification Code Radar
@@ -202,6 +203,7 @@ flowchart TD
 
 ### Known limits, stated plainly
 - **Recall Radar is a heuristic** (see feature 12) — a strong signal that a message was withdrawn, not a guarantee.
+- **On Xiaomi, Redmi and POCO, Autostart has to be on.** Without it MIUI / HyperOS stop the app in the background and Android stops delivering to it; the app can only reconnect itself while it is open, and says so when it could not.
 - **Chats are grouped by app and by the name the app puts in the notification's title.** A contact renamed in the phone book starts a new chat, and an app that puts something other than the chat's name there groups less neatly.
 - The vault is an **access lock**: the archive sits in the app's private storage and is not separately encrypted, and *Forgot PIN* trusts the phone's screen lock.
 - Backups made **without a passphrase** carry no integrity check — anyone can read and change them. Set a passphrase for a file that will leave the phone.
@@ -292,6 +294,7 @@ NotificationKeeper/
 │   │   └── services/
 │   │       ├── backup_service.dart                 # AES-256 backup & restore logic
 │   │       ├── alert_permission.dart               # May the app post its alerts? (Android 13+)
+│   │       ├── device_quirks.dart                  # Phone makers with background rules (Xiaomi)
 │   │       └── vault_service.dart                  # Vault PIN: PBKDF2 hash & attempt limit
 │   ├── domain/
 │   │   ├── apps/known_apps.dart                    # Verified names for apps not installed
@@ -340,7 +343,8 @@ Test suite includes:
 - **`recent_codes_widget_test.dart`**: OTP filtering, copy-to-clipboard actions, and auto-masking timer.
 - **`noise_pop_screen_test.dart`**: Pop the noise — which apps become bubbles and how big, scoring, the summary and its "turn down" button, playing again, and that the game stops asking for frames once it is over.
 - **`animated_counter_test.dart`** / **`app_navigation_bar_test.dart`**: Counting up, reduced motion, same-width digits; the four tabs, the unread badge (capped at 99+), the selected tab announced to screen readers, and an indicator that stops sliding when animations are removed.
-- **`accessibility_test.dart`**: The design audit — Chats, a chat with a deleted message, Notifications, Apps, Statistics and Settings, each rendered in the dark and the light theme in Turkish with realistic data, against Flutter's text-contrast (WCAG AA), 48 dp touch-target and tap-label guidelines.
+- **`listener_status_provider_test.dart`**: Nothing happens while Android delivers; a dropped listener is bound again; the warning shows only when that did not help, clears as soon as Android binds, and stays away while notification access is off.
+- **`accessibility_test.dart`**: The design audit — Chats, a chat with a deleted message, Notifications, Apps, Statistics, Settings and the notifications-not-arriving banner, each rendered in the dark and the light theme in Turkish with realistic data, against Flutter's text-contrast (WCAG AA), 48 dp touch-target and tap-label guidelines.
 - **`app_picker_screen_test.dart`**: The first-run picker — which apps start ticked, keeping and skipping, search, and that anyone already keeping an app is never asked.
 
 The Kotlin code extractor and the restore de-duplication have JVM unit tests of their own (run from `android/`):

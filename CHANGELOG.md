@@ -1013,3 +1013,58 @@ açmıyor.
 - Kotlin katmanında yalnızca kod çıkarıcının ve geri yükleme tekrar
   denetiminin testi var; dinleyici, işçiler, widget ve göçler cihazda elle
   deneniyor
+
+# Faz 14 — Sürüm 2.0.2: Xiaomi'de gelen mesajlar
+
+2.0.1'i Xiaomi bir telefona kurdum; uygulama açıkken gelen bir WhatsApp mesajı
+10-15 dakika sonra bile arşivde yoktu. WhatsApp izleniyordu, bildirim erişimi
+açıktı.
+
+Emülatörde (stok Android 16) tekrarlayamadım: aynı APK'yla gelen mesaj birkaç
+saniyede düşüyor, uygulama zorla durdurulup açılınca da. Kodda gerçek bir
+WhatsApp sohbet bildirimini atacak bir filtre de yok. Geriye Xiaomi'nin bilinen
+davranışı kalıyor: MIUI / HyperOS, Otomatik başlatması kapalı uygulamaları arka
+planda durdurur ve onlarla birlikte bildirim dinleyicisini de koparır. Bildirim
+erişimi ayarlarda açık görünmeye devam eder, Android ise uygulamaya hiçbir şey
+iletmez. Uygulama yalnızca "erişim açık mı" diye bakıyordu, dinleyicinin
+gerçekten bağlı olup olmadığına değil; ne fark ediyor ne de onarmaya
+çalışıyordu.
+
+## A. Dinleyici bağlı mı, artık biliniyor
+
+- Dinleyici, Android'in bağlayıp kopardığı anları kaydediyor
+  (`onListenerConnected` / `onListenerDisconnected`). Koptuğunda Android'in
+  kendi önerdiği gibi yeniden bağlanmayı istiyor (`requestRebind`)
+- Uygulama her açıldığında ve öne geldiğinde bakıyor: erişim açık ama dinleyici
+  bağlı değilse Android'den yeniden bağlamasını istiyor ve beş saniye bekliyor
+- Yine de bağlanmazsa her sekmenin üstünde bir şerit çıkıyor: "Bildirimler
+  uygulamaya ulaşmıyor". Xiaomi'de Otomatik başlatma ve Pil tasarrufu
+  ayarlarını, ötekilerde bildirim erişimini kapatıp açmayı söylüyor; "Uygulama
+  ayarları" / "Bildirim erişimi" ve "Yeniden dene" düğmeleriyle. Android
+  dinleyiciyi bağladığı an şerit kendiliğinden kayboluyor
+
+## B. Xiaomi'ye özel ayar kartı
+
+Xiaomi, Redmi ve POCO telefonlarda Ayarlar'ın Gizlilik bölümünde "Xiaomi'de
+arka planda çalışsın" kartı çıkıyor. Dokununca uygulamanın kendi ayar sayfası
+açılıyor; Otomatik başlatma ve Pil tasarrufu ikisi de orada. Öteki telefonlarda
+kart görünmüyor.
+
+## C. Doğrulama
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** |
+| `flutter test` | **238/238 geçti** (önce 230) |
+| Kotlin birim testleri | **19/19 geçti** |
+| `flutter build apk --release` | Başarılı, 59,0 MB |
+| Android 16 emülatörü | Bildirimler akarken şerit yok. Erişim ayarda açık ama dinleyici bağlı değilken uygulama açılınca şerit çıktı; Android dinleyiciyi bağlayınca dokunmadan kayboldu, ardından gelen SMS anında arşive düştü |
+
+## D. Hâlâ açık bırakılanlar
+
+- Xiaomi davranışını emülatörde taklit edemedim; "erişim açık ama dinleyici
+  bağlı değil" durumu stok Android'de oluşmuyor, `adb` ile de
+  oluşturulamıyor. Karar mantığı birim testleriyle, şerit erişilebilirlik
+  denetimiyle sınandı; asıl sınav Xiaomi telefonda
+- Uygulama kendini ancak açıkken yeniden bağlatabiliyor. Otomatik başlatma
+  kapalıysa arka planda koptuğu sürede gelenler kaçar; kalıcı çözüm o ayar
