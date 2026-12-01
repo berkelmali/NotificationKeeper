@@ -33,7 +33,7 @@ class _FakeVault extends VaultProvider {
   }
 
   @override
-  Future<void> setRecentsPreviewHidden(bool hidden) async {}
+  Future<void> syncVaultState(bool on) async {}
 
   void turnOn(String newPin) {
     pin = newPin;

@@ -249,7 +249,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get clearOldNotificationsSubtitle =>
-      'Remove notifications older than a set period, right now';
+      'Remove notifications older than a set period, right now. Starred ones stay.';
 
   @override
   String get automaticCleanupTitle => 'Automatic cleanup';
@@ -313,7 +313,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sectionAbout => 'About';
 
   @override
-  String get versionLabel => 'Version 2.0.0';
+  String versionLabel(String version) {
+    return 'Version $version';
+  }
 
   @override
   String get featureHeatmap => 'Heatmap';
@@ -391,7 +393,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restoreExplanation =>
-      'This adds the backup\'s notifications to your current archive (nothing is removed first). Leave the passphrase blank if this backup wasn\'t encrypted.';
+      'This adds the backup\'s notifications to your current archive (nothing is removed first); the ones already here are skipped. Leave the passphrase blank if this backup wasn\'t encrypted.';
 
   @override
   String get passphraseIfEncryptedLabel => 'Passphrase (if encrypted)';
@@ -435,7 +437,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get automaticCleanupExplanation =>
-      'A background task checks daily and permanently deletes notifications older than this.';
+      'A background task checks daily and permanently deletes notifications older than this. Starred notifications are always kept.';
 
   @override
   String get cleanupOff => 'Off';
@@ -1114,4 +1116,41 @@ class AppLocalizationsEn extends AppLocalizations {
   String activityLoudestOverall(String app, int count) {
     return 'Loudest overall: $app ($count)';
   }
+
+  @override
+  String get alertsBlockedBody =>
+      'Android is blocking this app\'s notifications, so codes and deleted messages arrive without an alert.';
+
+  @override
+  String get alertsAllowAction => 'Allow';
+
+  @override
+  String restoreSkippedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count were already here',
+      one: '1 was already here',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get restoreFailFileNotFound => 'That file could not be found.';
+
+  @override
+  String get restoreFailPassphraseNeeded =>
+      'This backup is encrypted. Enter its passphrase to restore it.';
+
+  @override
+  String get restoreFailWrongPassphrase =>
+      'Wrong passphrase, or the file was changed or damaged.';
+
+  @override
+  String get restoreFailNotABackup =>
+      'This is not a Notification Keeper backup.';
+
+  @override
+  String get restoreFailUnreadable =>
+      'This backup is damaged and cannot be read.';
 }

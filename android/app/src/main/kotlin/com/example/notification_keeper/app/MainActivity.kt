@@ -20,10 +20,13 @@ import com.example.notification_keeper.apps.AppCatalog
 import com.example.notification_keeper.data.database.AppDatabase
 import com.example.notification_keeper.data.entity.AppPreferenceEntity
 import com.example.notification_keeper.data.entity.NotificationEntity
+import com.example.notification_keeper.data.restore.NotificationKey
+import com.example.notification_keeper.data.restore.RestoreDedup
 import com.example.notification_keeper.service.NotificationImageStore
 import com.example.notification_keeper.service.NotificationEvents
 import com.example.notification_keeper.service.NotificationListener
 import com.example.notification_keeper.vault.BiometricGuard
+import com.example.notification_keeper.widget.NotificationWidgetProvider
 import com.example.notification_keeper.worker.CodeShredWorker
 import com.example.notification_keeper.worker.CodeShredder
 import com.example.notification_keeper.worker.RetentionWorker
@@ -487,28 +490,35 @@ class MainActivity: FlutterFragmentActivity() {
                 // Android's own notification settings for one app - the place
                 // where its noise is actually turned down.
                 "openAppNotificationSettings" -> {
-                    val pkg = call.argument<String>("packageName")
-                    if (pkg == null) {
-                        result.error("INVALID_ARGUMENT", "packageName is null", null)
+                    // No package name: this app's own notification settings.
+                    val pkg = call.argument<String>("packageName") ?: packageName
+                    val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, pkg)
                     } else {
-                        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                                .putExtra(Settings.EXTRA_APP_PACKAGE, pkg)
-                        } else {
-                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg"))
-                        }
-                        result.success(
-                            try {
-                                startActivity(intent)
-                                true
-                            } catch (e: Exception) {
-                                false
-                            }
-                        )
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg"))
                     }
+                    result.success(
+                        try {
+                            startActivity(intent)
+                            true
+                        } catch (e: Exception) {
+                            false
+                        }
+                    )
                 }
                 // The phone's own SMS app, whatever its brand - suggested at
                 // first run, since that is where verification codes arrive.
+                // The installed version, for Settings > About.
+                "getAppVersion" -> {
+                    result.success(
+                        try {
+                            packageManager.getPackageInfo(packageName, 0).versionName
+                        } catch (e: Exception) {
+                            null
+                        }
+                    )
+                }
                 "getDefaultSmsPackage" -> {
                     result.success(Telephony.Sms.getDefaultSmsPackage(this))
                 }
@@ -642,14 +652,21 @@ class MainActivity: FlutterFragmentActivity() {
                         cancel = call.argument<String>("cancel") ?: "",
                     ) { outcome -> result.success(outcome) }
                 }
-                // Keeps the archive out of the app switcher's thumbnail while
-                // the vault is on. Android 13+ only; screenshots stay allowed.
-                "setRecentsPreviewHidden" -> {
-                    val hidden = call.argument<Boolean>("hidden") ?: false
+                // The vault was switched on or off (or the app started). While
+                // it is on, the app switcher's thumbnail (Android 13+) and the
+                // home screen widget show nothing of the archive. Screenshots
+                // stay allowed.
+                "syncVaultState" -> {
+                    val on = call.argument<Boolean>("on") ?: false
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        setRecentsScreenshotEnabled(!hidden)
+                        setRecentsScreenshotEnabled(!on)
                     }
-                    result.success(Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+                    val prefs = getSharedPreferences("notification_keeper_prefs", MODE_PRIVATE)
+                    if (prefs.getBoolean(NotificationWidgetProvider.PREF_VAULT_ON, false) != on) {
+                        prefs.edit().putBoolean(NotificationWidgetProvider.PREF_VAULT_ON, on).apply()
+                        NotificationWidgetProvider.requestUpdate(applicationContext)
+                    }
+                    result.success(true)
                 }
                 "biometricGuardDelete" -> {
                     BiometricGuard.delete()
@@ -779,9 +796,20 @@ class MainActivity: FlutterFragmentActivity() {
                                         codeShredded = m["codeShredded"] as? Boolean ?: false
                                     )
                                 }
-                                db.notificationDao().insertAll(entities)
+                                // Rows already in the archive (the same backup restored
+                                // twice, or onto the phone it came from) are skipped.
+                                val fresh = if (entities.isEmpty()) entities else {
+                                    val existing = db.notificationDao().getKeysBetween(
+                                        entities.minOf { it.timestamp },
+                                        entities.maxOf { it.timestamp },
+                                    )
+                                    RestoreDedup.newOnly(entities, existing) {
+                                        NotificationKey(it.packageName, it.timestamp, it.title, it.content)
+                                    }
+                                }
+                                db.notificationDao().insertAll(fresh)
                                 withContext(Dispatchers.Main) {
-                                    result.success(entities.size)
+                                    result.success(mapOf("restored" to fresh.size, "skipped" to entities.size - fresh.size))
                                 }
                             } catch (e: Exception) {
                                 withContext(Dispatchers.Main) {

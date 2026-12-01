@@ -49,15 +49,26 @@ class NotificationWidgetProvider : AppWidgetProvider() {
 
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val db = AppDatabase.getDatabase(context.applicationContext)
-                val recent = db.notificationDao().getRecent(4)
-
                 val freshViews = RemoteViews(context.packageName, R.layout.widget_notification_keeper)
                 freshViews.setOnClickPendingIntent(R.id.widget_title, pendingIntent)
 
                 val rowIds = intArrayOf(R.id.widget_row_1, R.id.widget_row_2, R.id.widget_row_3, R.id.widget_row_4)
 
-                if (recent.isEmpty()) {
+                // While the vault is on, the home screen shows that the archive
+                // is locked - not what is in it.
+                val vaultOn = context.getSharedPreferences("notification_keeper_prefs", Context.MODE_PRIVATE)
+                    .getBoolean(PREF_VAULT_ON, false)
+                val recent = if (vaultOn) emptyList() else
+                    AppDatabase.getDatabase(context.applicationContext).notificationDao().getRecent(4)
+
+                if (vaultOn) {
+                    freshViews.setViewVisibility(R.id.widget_empty_state, android.view.View.VISIBLE)
+                    freshViews.setTextViewText(R.id.widget_empty_state, context.getString(R.string.widget_locked))
+                    freshViews.setOnClickPendingIntent(R.id.widget_empty_state, pendingIntent)
+                    for (id in rowIds) {
+                        freshViews.setViewVisibility(id, android.view.View.GONE)
+                    }
+                } else if (recent.isEmpty()) {
                     freshViews.setViewVisibility(R.id.widget_empty_state, android.view.View.VISIBLE)
                     for (id in rowIds) {
                         freshViews.setViewVisibility(id, android.view.View.GONE)
@@ -86,6 +97,9 @@ class NotificationWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
+        /** Set by MainActivity while the vault is on; the widget then hides its rows. */
+        const val PREF_VAULT_ON = "vault_on"
+
         /**
          * Called from NotificationListener.kt right after a new notification is
          * stored, so the widget refreshes promptly instead of waiting for the next

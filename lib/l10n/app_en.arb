@@ -90,7 +90,7 @@
   "instantAlertsTitle": "Instant alerts",
   "instantAlertsSubtitle": "Notify me immediately when a code or priority keyword is captured",
   "clearOldNotificationsTitle": "Clear old notifications",
-  "clearOldNotificationsSubtitle": "Remove notifications older than a set period, right now",
+  "clearOldNotificationsSubtitle": "Remove notifications older than a set period, right now. Starred ones stay.",
   "automaticCleanupTitle": "Automatic cleanup",
   "automaticCleanupOff": "Off — notifications are kept forever",
   "automaticCleanupOn": "Auto-deletes notifications older than {days} days, checked daily",
@@ -112,7 +112,8 @@
   "notificationAccessTitle": "Notification access",
   "notificationAccessSubtitle": "Manage notification listener permission",
   "sectionAbout": "About",
-  "versionLabel": "Version 2.0.0",
+  "versionLabel": "Version {version}",
+  "@versionLabel": {"placeholders":{"version":{"type":"String"}}},
   "featureHeatmap": "Heatmap",
   "featureTags": "Tags",
   "featureCopy": "Copy",
@@ -143,7 +144,7 @@
     "placeholders": { "error": { "type": "String" } }
   },
   "selectBackupFileTitle": "Select a Notification Keeper backup file",
-  "restoreExplanation": "This adds the backup's notifications to your current archive (nothing is removed first). Leave the passphrase blank if this backup wasn't encrypted.",
+  "restoreExplanation": "This adds the backup's notifications to your current archive (nothing is removed first); the ones already here are skipped. Leave the passphrase blank if this backup wasn't encrypted.",
   "passphraseIfEncryptedLabel": "Passphrase (if encrypted)",
   "restoredCount": "Restored {count} {count, plural, =1{notification} other{notifications}}",
   "@restoredCount": {
@@ -162,7 +163,7 @@
   "@automaticCleanupOnToast": {
     "placeholders": { "days": { "type": "int" } }
   },
-  "automaticCleanupExplanation": "A background task checks daily and permanently deletes notifications older than this.",
+  "automaticCleanupExplanation": "A background task checks daily and permanently deletes notifications older than this. Starred notifications are always kept.",
   "cleanupOff": "Off",
 
   "keywordRadarExplanation": "Notifications containing these words are flagged as priority so you can spot them at a glance.",
@@ -424,5 +425,14 @@
   "appsKeepToggle": "Keep {app}",
   "@appsKeepToggle": {"placeholders":{"app":{"type":"String"}}},
   "activityLoudestOverall": "Loudest overall: {app} ({count})",
-  "@activityLoudestOverall": {"placeholders":{"app":{"type":"String"},"count":{"type":"int"}}}
+  "@activityLoudestOverall": {"placeholders":{"app":{"type":"String"},"count":{"type":"int"}}},
+  "alertsBlockedBody": "Android is blocking this app's notifications, so codes and deleted messages arrive without an alert.",
+  "alertsAllowAction": "Allow",
+  "restoreSkippedCount": "{count, plural, =1{1 was already here} other{{count} were already here}}",
+  "@restoreSkippedCount": {"placeholders":{"count":{"type":"int"}}},
+  "restoreFailFileNotFound": "That file could not be found.",
+  "restoreFailPassphraseNeeded": "This backup is encrypted. Enter its passphrase to restore it.",
+  "restoreFailWrongPassphrase": "Wrong passphrase, or the file was changed or damaged.",
+  "restoreFailNotABackup": "This is not a Notification Keeper backup.",
+  "restoreFailUnreadable": "This backup is damaged and cannot be read."
 }

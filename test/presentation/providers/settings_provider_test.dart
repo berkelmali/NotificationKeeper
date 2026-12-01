@@ -1,7 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:app/data/services/alert_permission.dart';
 import 'package:app/presentation/providers/settings_provider.dart';
+
+/// Android's answers, scripted: [answers] is what each dialog returns.
+class FakeAlertPermission implements AlertPermissionService {
+  FakeAlertPermission(this.current, [List<AlertPermission>? answers]) : answers = answers ?? [];
+
+  AlertPermission current;
+  final List<AlertPermission> answers;
+  int dialogs = 0;
+
+  @override
+  Future<AlertPermission> status() async => current;
+
+  @override
+  Future<AlertPermission> request() async {
+    dialogs++;
+    if (answers.isNotEmpty) current = answers.removeAt(0);
+    return current;
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -217,6 +237,78 @@ void main() {
       final reloaded = SettingsProvider();
       await reloaded.loadSettings();
       expect(reloaded.capturePhotos, false);
+    });
+  });
+
+  group('Alert permission (Android 13+)', () {
+    test('asks once on first start: the alerts are on by default and need it', () async {
+      final android = FakeAlertPermission(AlertPermission.denied, [AlertPermission.granted]);
+      final settings = SettingsProvider(alertPermissionService: android);
+      await settings.loadSettings();
+
+      expect(await settings.askForAlertPermission(onlyIfNeverAsked: true), AlertPermission.granted);
+      expect(android.dialogs, 1);
+      expect(settings.alertsBlocked, false);
+    });
+
+    test('a "no" is remembered: the next start does not ask again, but says alerts are blocked', () async {
+      final android = FakeAlertPermission(AlertPermission.denied, [AlertPermission.denied]);
+      final settings = SettingsProvider(alertPermissionService: android);
+      await settings.loadSettings();
+      await settings.askForAlertPermission(onlyIfNeverAsked: true);
+
+      final nextStart = SettingsProvider(alertPermissionService: android);
+      await nextStart.loadSettings();
+      await nextStart.askForAlertPermission(onlyIfNeverAsked: true);
+
+      expect(android.dialogs, 1);
+      expect(nextStart.alertsBlocked, true);
+    });
+
+    test('switching alerts on asks again, even after an earlier "no"', () async {
+      final android = FakeAlertPermission(AlertPermission.denied, [AlertPermission.denied, AlertPermission.granted]);
+      final settings = SettingsProvider(alertPermissionService: android);
+      await settings.loadSettings();
+      await settings.askForAlertPermission(onlyIfNeverAsked: true);
+
+      await settings.setInstantAlertsEnabled(true);
+      expect(await settings.askForAlertPermission(), AlertPermission.granted);
+      expect(android.dialogs, 2);
+    });
+
+    test('nothing is asked, and nothing warns, while alerts are switched off', () async {
+      final android = FakeAlertPermission(AlertPermission.blocked);
+      final settings = SettingsProvider(alertPermissionService: android);
+      await settings.loadSettings();
+      await settings.setInstantAlertsEnabled(false);
+
+      await settings.askForAlertPermission(onlyIfNeverAsked: true);
+
+      expect(android.dialogs, 0);
+      expect(settings.alertsBlocked, false);
+    });
+
+    test('nothing is asked when Android already allows it', () async {
+      final android = FakeAlertPermission(AlertPermission.granted);
+      final settings = SettingsProvider(alertPermissionService: android);
+      await settings.loadSettings();
+
+      await settings.askForAlertPermission(onlyIfNeverAsked: true);
+
+      expect(android.dialogs, 0);
+    });
+
+    test('allowing it in Android\'s settings clears the warning on return', () async {
+      final android = FakeAlertPermission(AlertPermission.blocked);
+      final settings = SettingsProvider(alertPermissionService: android);
+      await settings.loadSettings();
+      await settings.refreshAlertPermission();
+      expect(settings.alertsBlocked, true);
+
+      android.current = AlertPermission.granted;
+      await settings.refreshAlertPermission();
+
+      expect(settings.alertsBlocked, false);
     });
   });
 }

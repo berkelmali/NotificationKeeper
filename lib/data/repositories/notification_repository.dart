@@ -123,6 +123,18 @@ class NotificationRepository {
   }
 
   /// The phone's default SMS app, if it has one.
+  /// The installed version (from pubspec, through Android), e.g. "2.0.1".
+  Future<String?> getAppVersion() async {
+    try {
+      return await platform.invokeMethod<String>('getAppVersion');
+    } on PlatformException catch (e) {
+      debugPrint("Failed to read the app version: '${e.message}'.");
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
   Future<String?> getDefaultSmsPackage() async {
     try {
       return await platform.invokeMethod<String>('getDefaultSmsPackage');
@@ -477,12 +489,39 @@ class NotificationRepository {
 
   // ─── New feature: restore notifications from a backup file ───
   /// Returns the number of notifications successfully restored.
-  Future<int> restoreNotifications(List<Map<String, dynamic>> notifications) async {
-    final int? count = await platform.invokeMethod('restoreNotifications', {
+  /// Restores [notifications]; rows already in the archive are skipped.
+  Future<RestoreCounts> restoreNotifications(List<Map<String, dynamic>> notifications) async {
+    final Object? answer = await platform.invokeMethod('restoreNotifications', {
       'notifications': notifications,
     });
-    return count ?? 0;
+    if (answer is Map) {
+      return RestoreCounts(
+        restored: (answer['restored'] as num?)?.toInt() ?? 0,
+        skipped: (answer['skipped'] as num?)?.toInt() ?? 0,
+      );
+    }
+    return RestoreCounts(restored: (answer as num?)?.toInt() ?? 0, skipped: 0);
   }
+
+  /// Opens Android's notification settings for this app - the only way back
+  /// once its notifications are blocked.
+  Future<bool> openOwnNotificationSettings() async {
+    try {
+      return await platform.invokeMethod<bool>('openAppNotificationSettings') ?? false;
+    } on PlatformException catch (e) {
+      debugPrint('Could not open notification settings: ${e.message}');
+      return false;
+    }
+  }
+}
+
+/// What a restore did: rows added, and rows skipped because the archive
+/// already had them.
+class RestoreCounts {
+  final int restored;
+  final int skipped;
+
+  const RestoreCounts({required this.restored, required this.skipped});
 }
 
 /// How much space the photo vault uses, for the storage line in Settings.

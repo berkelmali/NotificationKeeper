@@ -2,6 +2,7 @@
 <resources>
     <string name="widget_app_name">Notification Keeper</string>
     <string name="widget_empty_state">Henüz bildirim yok</string>
+    <string name="widget_locked">Kilitli. Bildirimlerinizi görmek için uygulamayı açın.</string>
 
     <!-- NotificationListener tarafından gönderilen anlık uyarılar -->
     <string name="alert_channel_name">Anlık Uyarılar</string>

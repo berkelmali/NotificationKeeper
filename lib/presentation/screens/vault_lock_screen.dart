@@ -93,7 +93,7 @@ class _VaultLockScreenState extends State<VaultLockScreen> with WidgetsBindingOb
   /// fingerprints are refused until the PIN is entered.
   bool _biometricSuspended = false;
   bool _offeredUpgrade = false;
-  bool? _recentsHidden;
+  bool? _vaultStateSent;
 
   bool get _vaultOn {
     return context.read<VaultProvider>().hasPin || context.read<SettingsProvider>().biometricLockEnabled;
@@ -371,11 +371,12 @@ class _VaultLockScreenState extends State<VaultLockScreen> with WidgetsBindingOb
     }
   }
 
-  /// Hides the archive from the app switcher's thumbnail while the vault is on.
-  void _syncRecentsPreview(bool vaultOn) {
-    if (_recentsHidden == vaultOn) return;
-    _recentsHidden = vaultOn;
-    context.read<VaultProvider>().setRecentsPreviewHidden(vaultOn);
+  /// Hides the archive from the app switcher's thumbnail and the home screen
+  /// widget while the vault is on.
+  void _syncVaultState(bool vaultOn) {
+    if (_vaultStateSent == vaultOn) return;
+    _vaultStateSent = vaultOn;
+    context.read<VaultProvider>().syncVaultState(vaultOn);
   }
 
   @override
@@ -383,7 +384,7 @@ class _VaultLockScreenState extends State<VaultLockScreen> with WidgetsBindingOb
     final vault = context.watch<VaultProvider>();
     final legacyLock = context.select<SettingsProvider, bool>((s) => s.biometricLockEnabled);
     final vaultOn = vault.hasPin || legacyLock;
-    _syncRecentsPreview(vaultOn);
+    _syncVaultState(vaultOn);
     // Switched off from Settings while open: nothing left to lock.
     if (!vaultOn) _locked = false;
     final locked = _locked;

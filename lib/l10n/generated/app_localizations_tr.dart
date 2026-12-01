@@ -248,7 +248,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get clearOldNotificationsSubtitle =>
-      'Belirli bir süreden eski bildirimleri şimdi kaldır';
+      'Belirli bir süreden eski bildirimleri şimdi kaldır. Yıldızlılar kalır.';
 
   @override
   String get automaticCleanupTitle => 'Otomatik temizlik';
@@ -312,7 +312,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get sectionAbout => 'Hakkında';
 
   @override
-  String get versionLabel => 'Sürüm 2.0.0';
+  String versionLabel(String version) {
+    return 'Sürüm $version';
+  }
 
   @override
   String get featureHeatmap => 'Isı Haritası';
@@ -390,7 +392,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get restoreExplanation =>
-      'Bu, yedekteki bildirimleri mevcut arşivinize ekler (önce hiçbir şey silinmez). Bu yedek şifrelenmemişse parolayı boş bırakın.';
+      'Bu, yedekteki bildirimleri mevcut arşivinize ekler (önce hiçbir şey silinmez); zaten olanlar atlanır. Bu yedek şifrelenmemişse parolayı boş bırakın.';
 
   @override
   String get passphraseIfEncryptedLabel => 'Parola (şifreliyse)';
@@ -434,7 +436,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get automaticCleanupExplanation =>
-      'Arka planda çalışan bir görev her gün kontrol eder ve bundan daha eski bildirimleri kalıcı olarak siler.';
+      'Arka planda çalışan bir görev her gün kontrol eder ve bundan daha eski bildirimleri kalıcı olarak siler. Yıldızlı bildirimler her zaman kalır.';
 
   @override
   String get cleanupOff => 'Kapalı';
@@ -1072,4 +1074,39 @@ class AppLocalizationsTr extends AppLocalizations {
   String activityLoudestOverall(String app, int count) {
     return 'Toplamda en gürültülü: $app ($count)';
   }
+
+  @override
+  String get alertsBlockedBody =>
+      'Android bu uygulamanın bildirimlerini engelliyor; kodlar ve silinen mesajlar uyarısız geliyor.';
+
+  @override
+  String get alertsAllowAction => 'İzin ver';
+
+  @override
+  String restoreSkippedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tanesi zaten vardı',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get restoreFailFileNotFound => 'Dosya bulunamadı.';
+
+  @override
+  String get restoreFailPassphraseNeeded =>
+      'Bu yedek şifreli. Geri yüklemek için parolasını girin.';
+
+  @override
+  String get restoreFailWrongPassphrase =>
+      'Parola yanlış ya da dosya değiştirilmiş veya bozulmuş.';
+
+  @override
+  String get restoreFailNotABackup =>
+      'Bu bir Notification Keeper yedeği değil.';
+
+  @override
+  String get restoreFailUnreadable => 'Bu yedek bozuk, okunamıyor.';
 }
