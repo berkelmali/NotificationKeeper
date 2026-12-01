@@ -925,3 +925,91 @@ göre denetliyor. Bulduğu ve düzelttiklerim:
   göçler cihazda elle deneniyor
 - Sohbetler, uygulamanın bildirim başlığına yazdığı ada göre gruplanıyor.
   Rehberde adı değişen kişi yeni bir sohbet olarak başlıyor
+
+# Faz 13 — Sürüm 2.0.1: uyarı izni, yıldızlılar, widget, yedekler
+
+2.0'ı v1 tabanında duran eski bir deneme dalıyla karşılaştırdım. Oradaki
+bulguların çoğu 2.0'da zaten (başka bir yoldan) çözülmüştü; dördü ise 2.0'da da
+gerçekten eksikti. Her birini önce 2.0'ın kodunda doğruladım, sonra düzelttim ve
+emülatörde 2.0'dan 2.0.1'e yükselterek denedim.
+
+## A. Android 13+ bildirim izni hiç istenmiyordu
+
+Anlık uyarılar (kod, anahtar kelime) ve "silinen mesaj" uyarısı birer bildirim.
+Android 13'ten beri uygulamanın bunun için izin istemesi gerekiyor; manifestte
+izin vardı ama hiç sorulmuyordu. Yeni bir kurulumda uyarılar açık görünüyor,
+hiçbiri gelmiyordu, hata da vermeden. Emülatördeki 2.0 kurulumunda izin
+gerçekten `granted=false` duruyordu.
+
+- Kurulumdan (ve 2.0'dan yükseltmeden) sonraki ilk açılışta, uygulama seçimi
+  bittiğinde bir kez soruluyor. "Hayır" hatırlanıyor, her açılışta sorulmuyor
+- Anlık uyarılar açıldığında yeniden soruluyor
+- İzin yoksa Ayarlar'da anlık uyarılar satırının altında bunu söyleyen bir not
+  ve "İzin ver" düğmesi çıkıyor. Android artık soramıyorsa düğme uygulamanın
+  bildirim ayarlarını açıyor; geri dönünce not kendiliğinden kayboluyor
+- Android 13 öncesinde sorulacak bir pencere yok: bildirimler kapatılmışsa tek
+  yol ayarlar, uygulama da bunu öyle ele alıyor
+
+## B. Temizlik yıldızlıları da siliyordu
+
+"Eski bildirimleri temizle" de otomatik temizlik de yalnızca tarihe bakıyordu.
+Artık ikisi de yıldızlıları atlıyor. Dikkat edilecek bir yer vardı: temizlik
+önce silinecek satırların fotoğraflarını siliyor. Yalnızca satır sorgusu
+değişseydi yıldızlı bildirim metniyle kalır, fotoğrafını kaybederdi; iki sorgu
+birlikte değişti.
+
+Ayrıca temizlik, "tümünü sil" ve geri yükleme sonrasında liste yenilenmiyordu;
+silinen satırlar elle yenileyene kadar ekranda kalıyordu. Artık üçünden sonra da
+arşiv ve istatistikler yeniden yükleniyor.
+
+## C. Widget kasayı yok sayıyordu
+
+Ana ekran widget'ı, kasa kilidi açıkken de son dört bildirimi gösteriyordu.
+Artık kasa açıksa yalnızca "Kilitli. Bildirimlerinizi görmek için uygulamayı
+açın." yazıyor; dokununca uygulama (ve kilit ekranı) açılıyor. Kasa açılıp
+kapandığında widget hemen yenileniyor; kilitliyken gelen bildirim de onu
+açmıyor.
+
+## D. Yedekler: tekrar yok, değişiklik fark ediliyor
+
+- Aynı yedeği iki kez geri yüklemek her bildirimi ikiye katlıyordu. Artık
+  arşivde zaten olanlar (uygulama, an, başlık ve metin aynıysa) atlanıyor;
+  mesaj kaçının zaten olduğunu söylüyor: "0 bildirim geri yüklendi · 3 tanesi
+  zaten vardı"
+- Şifreli yedeklerde bütünlük denetimi yoktu (2.0'ın bilinen sınırlarındaydı).
+  Yeni biçim `NKENC3`: dosyanın tamamı üzerinde HMAC-SHA256 (encrypt-then-MAC),
+  şifre çözülmeden önce sabit zamanda denetleniyor. Tek bir karakteri değişmiş
+  dosya hiçbir şey geri yüklenmeden reddediliyor. 2.0'ın `NKENC2` dosyaları ve
+  daha eski `NKENC1` dosyaları açılmaya devam ediyor
+- Dosyadaki tekrar sayısı doğrulanmadan önce okunduğu için hazırlanmış bir
+  dosya uygulamayı dakikalarca hash hesaplamaya zorlayabilirdi; üst sınır kondu
+- Geri yükleme hataları İngilizce cümle olarak gösteriliyordu; artık seçili
+  dilde
+
+## E. Yol üstünde
+
+- Hakkında'daki sürüm iki dil dosyasına elle yazılmıştı; 2.0.1 "2.0.0" diye
+  çıkacaktı. Artık kurulu sürüm Android'den okunuyor
+- Gradle önbelleğinde yarım kalmış 68 klasör derlemeyi durduruyordu ("Could
+  not read workspace metadata"). Yalnızca o klasörleri sildim, Gradle
+  yeniden üretti
+
+## F. Doğrulama
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** |
+| `flutter test` | **230/230 geçti** (önce 216) |
+| Kotlin birim testleri | **19/19 geçti** (`RestoreDedupTest` yeni, 6 test) |
+| `flutter build apk --release` | Başarılı, 59,0 MB |
+| Android 16 emülatörü, 2.0 → 2.0.1 | İzin penceresi ilk açılışta çıktı; reddedince not, "İzin ver" ile izin; SMS'teki kod için uyarı bildirimi geldi. Yıldızlı fotoğraflı bildirim temizlikten fotoğrafıyla çıktı. Aynı yedek iki kez: 3 eklendi, sonra 0 eklendi · 3 atlandı. Widget kasa açılınca kilitli, kapanınca yeniden bildirimler |
+
+## G. Hâlâ açık bırakılanlar
+
+- Parolasız yedeklerde bütünlük denetimi yok; telefondan çıkacak bir yedek için
+  parola konmalı
+- "Bu ay" başlığı takvim ayı değil, son 30 gün demek: 15 Kasım, 1 Aralık'ta
+  "Bu ay" altında görünüyor. Başlığın "Son 30 gün" olması gerekiyor
+- Kotlin katmanında yalnızca kod çıkarıcının ve geri yükleme tekrar
+  denetiminin testi var; dinleyici, işçiler, widget ve göçler cihazda elle
+  deneniyor
