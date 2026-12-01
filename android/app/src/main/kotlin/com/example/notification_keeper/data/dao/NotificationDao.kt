@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import com.example.notification_keeper.data.entity.NotificationEntity
+import com.example.notification_keeper.data.restore.NotificationKey
 
 @Dao
 interface NotificationDao {
@@ -55,13 +56,21 @@ interface NotificationDao {
     @Query("DELETE FROM notifications WHERE id = :id")
     suspend fun deleteById(id: Long)
 
-    @Query("DELETE FROM notifications WHERE timestamp < :timestamp")
+    // Starred means "keep this": cleanup, automatic or by hand, leaves those
+    // rows alone. The image query below must match, or a starred notification
+    // would keep its text and lose its photo.
+    @Query("DELETE FROM notifications WHERE timestamp < :timestamp AND isStarred = 0")
     suspend fun deleteOlderThan(timestamp: Long)
 
     // New feature: needed so RetentionWorker can delete orphaned image files
     // for notifications it's about to remove (see imagePath on NotificationEntity)
-    @Query("SELECT * FROM notifications WHERE timestamp < :timestamp AND imagePath IS NOT NULL")
+    @Query("SELECT * FROM notifications WHERE timestamp < :timestamp AND isStarred = 0 AND imagePath IS NOT NULL")
     suspend fun getOlderThanWithImages(timestamp: Long): List<NotificationEntity>
+
+    // What a restore needs to recognise rows that are already here - only the
+    // columns of the key, only in the backup's time span.
+    @Query("SELECT packageName, timestamp, title, content FROM notifications WHERE timestamp BETWEEN :start AND :end")
+    suspend fun getKeysBetween(start: Long, end: Long): List<NotificationKey>
 
     @Query("DELETE FROM notifications")
     suspend fun deleteAll()

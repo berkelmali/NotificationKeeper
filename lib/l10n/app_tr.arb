@@ -83,7 +83,7 @@
   "instantAlertsTitle": "Anlık uyarılar",
   "instantAlertsSubtitle": "Bir kod veya öncelikli kelime yakalandığında beni hemen bilgilendir",
   "clearOldNotificationsTitle": "Eski bildirimleri temizle",
-  "clearOldNotificationsSubtitle": "Belirli bir süreden eski bildirimleri şimdi kaldır",
+  "clearOldNotificationsSubtitle": "Belirli bir süreden eski bildirimleri şimdi kaldır. Yıldızlılar kalır.",
   "automaticCleanupTitle": "Otomatik temizlik",
   "automaticCleanupOff": "Kapalı — bildirimler süresiz saklanır",
   "automaticCleanupOn": "{days} günden eski bildirimleri her gün kontrol edip otomatik siler",
@@ -102,7 +102,7 @@
   "notificationAccessTitle": "Bildirim erişimi",
   "notificationAccessSubtitle": "Bildirim dinleyici iznini yönetin",
   "sectionAbout": "Hakkında",
-  "versionLabel": "Sürüm 2.0.0",
+  "versionLabel": "Sürüm {version}",
   "featureHeatmap": "Isı Haritası",
   "featureTags": "Etiketler",
   "featureCopy": "Kopyala",
@@ -127,7 +127,7 @@
   "createBackupAction": "Yedek oluştur",
   "backupFailed": "Yedekleme başarısız oldu: {error}",
   "selectBackupFileTitle": "Bir Notification Keeper yedek dosyası seçin",
-  "restoreExplanation": "Bu, yedekteki bildirimleri mevcut arşivinize ekler (önce hiçbir şey silinmez). Bu yedek şifrelenmemişse parolayı boş bırakın.",
+  "restoreExplanation": "Bu, yedekteki bildirimleri mevcut arşivinize ekler (önce hiçbir şey silinmez); zaten olanlar atlanır. Bu yedek şifrelenmemişse parolayı boş bırakın.",
   "passphraseIfEncryptedLabel": "Parola (şifreliyse)",
   "restoredCount": "{count, plural, other{{count} bildirim geri yüklendi}}",
   "restoreFailedGeneric": "Geri yükleme başarısız oldu",
@@ -140,7 +140,7 @@
 
   "automaticCleanupOffToast": "Otomatik temizlik kapatıldı",
   "automaticCleanupOnToast": "{days} günden eski bildirimler her gün otomatik silinecek",
-  "automaticCleanupExplanation": "Arka planda çalışan bir görev her gün kontrol eder ve bundan daha eski bildirimleri kalıcı olarak siler.",
+  "automaticCleanupExplanation": "Arka planda çalışan bir görev her gün kontrol eder ve bundan daha eski bildirimleri kalıcı olarak siler. Yıldızlı bildirimler her zaman kalır.",
   "cleanupOff": "Kapalı",
 
   "keywordRadarExplanation": "Bu kelimeleri içeren bildirimler öncelikli olarak işaretlenir, böylece bir bakışta fark edebilirsiniz.",
@@ -337,5 +337,13 @@
   "statTrendSame": "Dünle aynı",
   "themeLabel": "Tema",
   "appsKeepToggle": "{app} saklansın",
-  "activityLoudestOverall": "Toplamda en gürültülü: {app} ({count})"
+  "activityLoudestOverall": "Toplamda en gürültülü: {app} ({count})",
+  "alertsBlockedBody": "Android bu uygulamanın bildirimlerini engelliyor; kodlar ve silinen mesajlar uyarısız geliyor.",
+  "alertsAllowAction": "İzin ver",
+  "restoreSkippedCount": "{count, plural, other{{count} tanesi zaten vardı}}",
+  "restoreFailFileNotFound": "Dosya bulunamadı.",
+  "restoreFailPassphraseNeeded": "Bu yedek şifreli. Geri yüklemek için parolasını girin.",
+  "restoreFailWrongPassphrase": "Parola yanlış ya da dosya değiştirilmiş veya bozulmuş.",
+  "restoreFailNotABackup": "Bu bir Notification Keeper yedeği değil.",
+  "restoreFailUnreadable": "Bu yedek bozuk, okunamıyor."
 }

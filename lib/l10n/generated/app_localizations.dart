@@ -545,7 +545,7 @@ abstract class AppLocalizations {
   /// No description provided for @clearOldNotificationsSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Remove notifications older than a set period, right now'**
+  /// **'Remove notifications older than a set period, right now. Starred ones stay.'**
   String get clearOldNotificationsSubtitle;
 
   /// No description provided for @automaticCleanupTitle.
@@ -659,8 +659,8 @@ abstract class AppLocalizations {
   /// No description provided for @versionLabel.
   ///
   /// In en, this message translates to:
-  /// **'Version 2.0.0'**
-  String get versionLabel;
+  /// **'Version {version}'**
+  String versionLabel(String version);
 
   /// No description provided for @featureHeatmap.
   ///
@@ -797,7 +797,7 @@ abstract class AppLocalizations {
   /// No description provided for @restoreExplanation.
   ///
   /// In en, this message translates to:
-  /// **'This adds the backup\'s notifications to your current archive (nothing is removed first). Leave the passphrase blank if this backup wasn\'t encrypted.'**
+  /// **'This adds the backup\'s notifications to your current archive (nothing is removed first); the ones already here are skipped. Leave the passphrase blank if this backup wasn\'t encrypted.'**
   String get restoreExplanation;
 
   /// No description provided for @passphraseIfEncryptedLabel.
@@ -863,7 +863,7 @@ abstract class AppLocalizations {
   /// No description provided for @automaticCleanupExplanation.
   ///
   /// In en, this message translates to:
-  /// **'A background task checks daily and permanently deletes notifications older than this.'**
+  /// **'A background task checks daily and permanently deletes notifications older than this. Starred notifications are always kept.'**
   String get automaticCleanupExplanation;
 
   /// No description provided for @cleanupOff.
@@ -1951,6 +1951,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Loudest overall: {app} ({count})'**
   String activityLoudestOverall(String app, int count);
+
+  /// No description provided for @alertsBlockedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Android is blocking this app\'s notifications, so codes and deleted messages arrive without an alert.'**
+  String get alertsBlockedBody;
+
+  /// No description provided for @alertsAllowAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get alertsAllowAction;
+
+  /// No description provided for @restoreSkippedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 was already here} other{{count} were already here}}'**
+  String restoreSkippedCount(int count);
+
+  /// No description provided for @restoreFailFileNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'That file could not be found.'**
+  String get restoreFailFileNotFound;
+
+  /// No description provided for @restoreFailPassphraseNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'This backup is encrypted. Enter its passphrase to restore it.'**
+  String get restoreFailPassphraseNeeded;
+
+  /// No description provided for @restoreFailWrongPassphrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong passphrase, or the file was changed or damaged.'**
+  String get restoreFailWrongPassphrase;
+
+  /// No description provided for @restoreFailNotABackup.
+  ///
+  /// In en, this message translates to:
+  /// **'This is not a Notification Keeper backup.'**
+  String get restoreFailNotABackup;
+
+  /// No description provided for @restoreFailUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'This backup is damaged and cannot be read.'**
+  String get restoreFailUnreadable;
 }
 
 class _AppLocalizationsDelegate

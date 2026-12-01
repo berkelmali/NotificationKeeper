@@ -13,6 +13,7 @@
 <resources>
     <string name="widget_app_name">Notification Keeper</string>
     <string name="widget_empty_state">No notifications yet</string>
+    <string name="widget_locked">Locked. Open the app to see your notifications.</string>
 
     <!-- Instant alerts posted by NotificationListener -->
     <string name="alert_channel_name">Instant Alerts</string>

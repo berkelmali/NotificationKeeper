@@ -1,34 +1,46 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
-import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 import 'package:encrypt/encrypt.dart' as enc;
 import 'package:path_provider/path_provider.dart';
 import 'package:pointycastle/export.dart' as pc;
 import '../repositories/notification_repository.dart';
 
 /// New feature: real round-trip backup/restore, with optional passphrase-based
-/// encryption. Backups are plain JSON (optionally AES-256-CBC encrypted) so
-/// they're portable and future-proof, rather than raw DB files.
+/// encryption. Backups are plain JSON (optionally AES-256-CBC encrypted and
+/// authenticated) so they're portable and future-proof, rather than raw DB
+/// files.
 ///
 /// File format: a short plaintext header, then either the raw JSON or an
 /// encrypted payload.
 ///
 /// ```text
 /// NKPLAIN1:<json>
-/// NKENC2:<iterations>:<b64 salt>:<b64 iv>:<b64 ciphertext>   (current)
-/// NKENC1:<b64 iv>:<b64 ciphertext>                           (legacy, read-only)
+/// NKENC3:<iterations>:<b64 salt>:<b64 iv>:<b64 ciphertext>:<b64 mac>   (current)
+/// NKENC2:<iterations>:<b64 salt>:<b64 iv>:<b64 ciphertext>             (read-only)
+/// NKENC1:<b64 iv>:<b64 ciphertext>                                     (legacy, read-only)
 /// ```
+///
+/// ## Integrity
+///
+/// `NKENC3` ends with an HMAC-SHA256 over everything before it - header,
+/// iteration count, salt, IV and ciphertext (encrypt-then-MAC). It is checked,
+/// in constant time, before anything is decrypted, so a file that was changed
+/// in any way is refused as a whole. `NKENC2` had no MAC: a changed file was
+/// only noticed if it happened to break the padding or the JSON.
 ///
 /// ## Key derivation
 ///
-/// `NKENC2` derives the AES-256 key with PBKDF2-HMAC-SHA256 over a random
-/// 16-byte salt. The old `NKENC1` format used a bare SHA-256 of the passphrase:
-/// one hash invocation, no salt, so an attacker holding a backup file could try
-/// candidate passphrases at the speed of raw hashing, and a precomputed table
-/// worked against every user at once. PBKDF2 makes each guess cost
-/// [_pbkdf2Iterations] hash rounds and the salt makes the work per-file.
+/// `NKENC3` and `NKENC2` derive their keys with PBKDF2-HMAC-SHA256 over a
+/// random 16-byte salt; `NKENC3` takes 64 bytes, the first half for AES-256 and
+/// the second for the MAC. The old `NKENC1` format used a bare SHA-256 of the
+/// passphrase: one hash invocation, no salt, so an attacker holding a backup
+/// file could try candidate passphrases at the speed of raw hashing, and a
+/// precomputed table worked against every user at once. PBKDF2 makes each
+/// guess cost [_pbkdf2Iterations] hash rounds and the salt makes the work
+/// per-file.
 ///
 /// The iteration count and salt are stored in the file rather than hardcoded in
 /// the reader, so the count can be raised later without stranding backups that
@@ -44,8 +56,11 @@ class BackupService {
   /// Legacy header: unsalted SHA-256 key derivation. Read, never written.
   static const String _legacyEncHeader = 'NKENC1:';
 
-  /// Current header: salted PBKDF2 key derivation.
-  static const String _encHeader = 'NKENC2:';
+  /// Salted PBKDF2 key derivation, no MAC (2.0.0). Read, never written.
+  static const String _unauthenticatedEncHeader = 'NKENC2:';
+
+  /// Current header: salted PBKDF2 key derivation plus an HMAC.
+  static const String _encHeader = 'NKENC3:';
 
   static const int _backupFormatVersion = 1;
 
@@ -55,16 +70,43 @@ class BackupService {
   static const int _pbkdf2Iterations = 120000;
   static const int _saltLength = 16;
 
+  /// The iteration count is read from the file before anything in it can be
+  /// verified, so a crafted file could otherwise ask for days of hashing.
+  static const int _maxPbkdf2Iterations = 1000000;
+
   /// Legacy `NKENC1` derivation. Kept only so older backups keep restoring.
   enc.Key _deriveLegacyKey(String passphrase) {
     final hash = sha256.convert(utf8.encode(passphrase));
     return enc.Key(Uint8List.fromList(hash.bytes));
   }
 
-  enc.Key _deriveKey(String passphrase, Uint8List salt, int iterations) {
+  Uint8List _pbkdf2(String passphrase, Uint8List salt, int iterations, int length) {
     final derivator = pc.PBKDF2KeyDerivator(pc.HMac(pc.SHA256Digest(), 64))
-      ..init(pc.Pbkdf2Parameters(salt, iterations, 32));
-    return enc.Key(derivator.process(Uint8List.fromList(utf8.encode(passphrase))));
+      ..init(pc.Pbkdf2Parameters(salt, iterations, length));
+    return derivator.process(Uint8List.fromList(utf8.encode(passphrase)));
+  }
+
+  /// `NKENC2`'s single AES key.
+  enc.Key _deriveKey(String passphrase, Uint8List salt, int iterations) =>
+      enc.Key(_pbkdf2(passphrase, salt, iterations, 32));
+
+  /// `NKENC3`'s AES key and MAC key, from one 64-byte derivation.
+  ({enc.Key aes, Uint8List mac}) _deriveKeys(String passphrase, Uint8List salt, int iterations) {
+    final bytes = _pbkdf2(passphrase, salt, iterations, 64);
+    return (aes: enc.Key(Uint8List.sublistView(bytes, 0, 32)), mac: Uint8List.sublistView(bytes, 32));
+  }
+
+  static List<int> _mac(Uint8List key, String signed) => Hmac(sha256, key).convert(utf8.encode(signed)).bytes;
+
+  /// Compares without stopping at the first difference, so the time taken
+  /// says nothing about how much of a forged MAC was right.
+  static bool _sameBytes(List<int> a, List<int> b) {
+    if (a.length != b.length) return false;
+    var difference = 0;
+    for (var i = 0; i < a.length; i++) {
+      difference |= a[i] ^ b[i];
+    }
+    return difference == 0;
   }
 
   Uint8List _randomBytes(int length) {
@@ -127,7 +169,7 @@ class BackupService {
     String fileContent;
     if (passphrase != null && passphrase.isNotEmpty) {
       final salt = _randomBytes(_saltLength);
-      final key = _deriveKey(passphrase, salt, _pbkdf2Iterations);
+      final keys = _deriveKeys(passphrase, salt, _pbkdf2Iterations);
       // The IV used to be IV.fromLength(16) - a block of zero bytes, not a
       // random IV. With a deterministic key that made AES-CBC deterministic:
       // the same archive encrypted twice produced byte-identical files, and two
@@ -135,10 +177,11 @@ class BackupService {
       // from the front. Both the IV and the salt are public by design and ride
       // along in the file, so generating them fresh costs nothing.
       final iv = enc.IV.fromSecureRandom(16);
-      final encrypter = enc.Encrypter(enc.AES(key, mode: enc.AESMode.cbc));
+      final encrypter = enc.Encrypter(enc.AES(keys.aes, mode: enc.AESMode.cbc));
       final encrypted = encrypter.encrypt(jsonString, iv: iv);
-      fileContent = '$_encHeader$_pbkdf2Iterations:'
+      final signed = '$_encHeader$_pbkdf2Iterations:'
           '${base64Encode(salt)}:${iv.base64}:${encrypted.base64}';
+      fileContent = '$signed:${base64Encode(_mac(keys.mac, signed))}';
     } else {
       fileContent = '$_plainHeader$jsonString';
     }
@@ -152,28 +195,30 @@ class BackupService {
   }
 
   /// Reads a backup file and restores its notifications + settings into the
-  /// app. Returns a [BackupRestoreResult] describing what happened - never
-  /// throws for "expected" failure cases (wrong passphrase, corrupt/foreign
-  /// file), only for genuinely unexpected I/O errors.
+  /// app. Notifications the archive already has are skipped, so restoring the
+  /// same file twice adds nothing. Returns a [BackupRestoreResult] describing
+  /// what happened - never throws for "expected" failure cases (wrong
+  /// passphrase, changed/corrupt/foreign file), only for genuinely unexpected
+  /// I/O errors.
   Future<BackupRestoreResult> restoreBackup({
     required String filePath,
     String? passphrase,
   }) async {
     final file = File(filePath);
     if (!await file.exists()) {
-      return BackupRestoreResult.failure('File not found.');
+      return BackupRestoreResult.failure(RestoreFailure.fileNotFound);
     }
 
     final rawContent = await file.readAsString();
     String jsonString;
 
     final isCurrentFormat = rawContent.startsWith(_encHeader);
+    final isUnauthenticatedFormat = rawContent.startsWith(_unauthenticatedEncHeader);
     final isLegacyFormat = rawContent.startsWith(_legacyEncHeader);
 
-    if (isCurrentFormat || isLegacyFormat) {
+    if (isCurrentFormat || isUnauthenticatedFormat || isLegacyFormat) {
       if (passphrase == null || passphrase.isEmpty) {
-        return BackupRestoreResult.failure(
-            'This backup is encrypted. Enter the passphrase to restore it.');
+        return BackupRestoreResult.failure(RestoreFailure.passphraseNeeded);
       }
       try {
         final enc.Key key;
@@ -181,14 +226,30 @@ class BackupService {
         final String ciphertext;
 
         if (isCurrentFormat) {
-          // NKENC2:<iterations>:<salt>:<iv>:<ciphertext>
-          final parts = rawContent.substring(_encHeader.length).split(':');
-          if (parts.length != 4) {
-            return BackupRestoreResult.failure('Backup file looks corrupted.');
+          // NKENC3:<iterations>:<salt>:<iv>:<ciphertext>:<mac>
+          final macStart = rawContent.lastIndexOf(':');
+          final signed = rawContent.substring(0, macStart);
+          final parts = signed.substring(_encHeader.length).split(':');
+          final iterations = parts.length == 4 ? int.tryParse(parts[0]) : null;
+          if (iterations == null || iterations <= 0 || iterations > _maxPbkdf2Iterations) {
+            return BackupRestoreResult.failure(RestoreFailure.unreadable);
           }
-          final iterations = int.tryParse(parts[0]);
-          if (iterations == null || iterations <= 0) {
-            return BackupRestoreResult.failure('Backup file looks corrupted.');
+          final keys = _deriveKeys(passphrase, base64Decode(parts[1]), iterations);
+          // Nothing is decrypted unless the whole file is exactly as written.
+          // A wrong passphrase gives a different MAC key, so it lands here too.
+          if (!_sameBytes(_mac(keys.mac, signed), base64Decode(rawContent.substring(macStart + 1)))) {
+            return BackupRestoreResult.failure(RestoreFailure.wrongPassphraseOrChanged);
+          }
+          key = keys.aes;
+          iv = enc.IV.fromBase64(parts[2]);
+          ciphertext = parts[3];
+        } else if (isUnauthenticatedFormat) {
+          // NKENC2:<iterations>:<salt>:<iv>:<ciphertext> - written by 2.0.0,
+          // before the MAC. Still restorable.
+          final parts = rawContent.substring(_unauthenticatedEncHeader.length).split(':');
+          final iterations = parts.length == 4 ? int.tryParse(parts[0]) : null;
+          if (iterations == null || iterations <= 0 || iterations > _maxPbkdf2Iterations) {
+            return BackupRestoreResult.failure(RestoreFailure.unreadable);
           }
           key = _deriveKey(passphrase, base64Decode(parts[1]), iterations);
           iv = enc.IV.fromBase64(parts[2]);
@@ -198,7 +259,7 @@ class BackupService {
           // change. Still restorable; only new backups get the stronger one.
           final parts = rawContent.substring(_legacyEncHeader.length).split(':');
           if (parts.length != 2) {
-            return BackupRestoreResult.failure('Backup file looks corrupted.');
+            return BackupRestoreResult.failure(RestoreFailure.unreadable);
           }
           key = _deriveLegacyKey(passphrase);
           iv = enc.IV.fromBase64(parts[0]);
@@ -208,27 +269,25 @@ class BackupService {
         final encrypter = enc.Encrypter(enc.AES(key, mode: enc.AESMode.cbc));
         jsonString = encrypter.decrypt64(ciphertext, iv: iv);
       } catch (e) {
-        return BackupRestoreResult.failure(
-            'Could not decrypt this backup. Wrong passphrase, or the file is corrupted.');
+        return BackupRestoreResult.failure(RestoreFailure.wrongPassphraseOrChanged);
       }
     } else if (rawContent.startsWith(_plainHeader)) {
       jsonString = rawContent.substring(_plainHeader.length);
     } else {
-      return BackupRestoreResult.failure(
-          'This doesn\'t look like a Notification Keeper backup file.');
+      return BackupRestoreResult.failure(RestoreFailure.notABackup);
     }
 
     Map<String, dynamic> data;
     try {
       data = jsonDecode(jsonString) as Map<String, dynamic>;
     } catch (e) {
-      return BackupRestoreResult.failure('Backup file contents are invalid.');
+      return BackupRestoreResult.failure(RestoreFailure.unreadable);
     }
 
     try {
       final notifList = (data['notifications'] as List<dynamic>? ?? [])
           .cast<Map<String, dynamic>>();
-      final restoredCount = await repository.restoreNotifications(notifList);
+      final counts = await repository.restoreNotifications(notifList);
 
       // Restore settings (best-effort - a failure here doesn't roll back
       // notifications that already restored successfully)
@@ -249,23 +308,42 @@ class BackupService {
         await repository.setRetentionDays(retentionDays);
       }
 
-      return BackupRestoreResult.success(restoredCount);
+      return BackupRestoreResult.success(counts);
     } catch (e) {
-      return BackupRestoreResult.failure('Restore failed: $e');
+      debugPrint('Restore failed: $e');
+      return BackupRestoreResult.failure(RestoreFailure.restoreFailed);
     }
   }
 }
 
+/// Why a restore did not happen - the screen turns it into words in the
+/// user's language.
+enum RestoreFailure {
+  fileNotFound,
+  passphraseNeeded,
+
+  /// The two cannot be told apart: a wrong passphrase derives a different MAC
+  /// key, exactly as a changed byte breaks the MAC.
+  wrongPassphraseOrChanged,
+  notABackup,
+  unreadable,
+  restoreFailed,
+}
+
 class BackupRestoreResult {
   final bool isSuccess;
+
+  /// Notifications added to the archive.
   final int restoredCount;
-  final String? errorMessage;
 
-  BackupRestoreResult._(this.isSuccess, this.restoredCount, this.errorMessage);
+  /// Notifications in the backup that the archive already had.
+  final int skippedCount;
+  final RestoreFailure? failure;
 
-  factory BackupRestoreResult.success(int count) =>
-      BackupRestoreResult._(true, count, null);
+  const BackupRestoreResult._(this.isSuccess, this.restoredCount, this.skippedCount, this.failure);
 
-  factory BackupRestoreResult.failure(String message) =>
-      BackupRestoreResult._(false, 0, message);
+  factory BackupRestoreResult.success(RestoreCounts counts) =>
+      BackupRestoreResult._(true, counts.restored, counts.skipped, null);
+
+  factory BackupRestoreResult.failure(RestoreFailure reason) => BackupRestoreResult._(false, 0, 0, reason);
 }

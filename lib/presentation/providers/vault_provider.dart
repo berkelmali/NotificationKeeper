@@ -155,9 +155,11 @@ class VaultProvider extends ChangeNotifier {
     }
   }
 
-  /// Keeps the archive out of the app switcher's thumbnail (Android 13+).
-  Future<void> setRecentsPreviewHidden(bool hidden) async {
-    await _invoke<bool>('setRecentsPreviewHidden', {'hidden': hidden});
+  /// Tells Android the vault is on or off: while on, the app switcher's
+  /// thumbnail (Android 13+) and the home screen widget show nothing of the
+  /// archive.
+  Future<void> syncVaultState(bool on) async {
+    await _invoke<bool>('syncVaultState', {'on': on});
   }
 
   /// Sends the user to Android's own "add a fingerprint" screen.

@@ -4,6 +4,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:file_picker/file_picker.dart';
 import '../providers/notification_provider.dart';
 import '../providers/settings_provider.dart';
+import '../providers/stats_provider.dart';
 import '../providers/vault_provider.dart';
 import 'vault_setup_screen.dart';
 import '../widgets/pin_pad.dart';
@@ -11,6 +12,7 @@ import '../../data/services/vault_service.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/app_card.dart';
 import '../../data/repositories/notification_repository.dart';
+import '../../data/services/alert_permission.dart';
 import '../../data/services/backup_service.dart';
 import '../../l10n/generated/app_localizations.dart';
 
@@ -86,18 +88,29 @@ class SettingsScreen extends StatelessWidget {
                   builder: (context, settings, _) {
                     return AppCard(
                       padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: SwitchListTile(
-                        secondary: _TileIcon(
-                          Icons.notifications_active_rounded,
-                          tone: settings.instantAlertsEnabled ? _Tone.active : _Tone.neutral,
-                        ),
-                        title: Text(l10n.instantAlertsTitle),
-                        subtitle: Text(l10n.instantAlertsSubtitle, style: Theme.of(context).textTheme.bodySmall),
-                        value: settings.instantAlertsEnabled,
-                        onChanged: (value) {
-                          settings.setInstantAlertsEnabled(value);
-                          repo.setInstantAlertsEnabled(value);
-                        },
+                      child: Column(
+                        children: [
+                          SwitchListTile(
+                            secondary: _TileIcon(
+                              Icons.notifications_active_rounded,
+                              tone: settings.alertsBlocked
+                                  ? _Tone.danger
+                                  : settings.instantAlertsEnabled
+                                      ? _Tone.active
+                                      : _Tone.neutral,
+                            ),
+                            title: Text(l10n.instantAlertsTitle),
+                            subtitle: Text(l10n.instantAlertsSubtitle, style: Theme.of(context).textTheme.bodySmall),
+                            value: settings.instantAlertsEnabled,
+                            onChanged: (value) async {
+                              await settings.setInstantAlertsEnabled(value);
+                              repo.setInstantAlertsEnabled(value);
+                              // Switched on: Android has to agree before any alert shows.
+                              if (value) await settings.askForAlertPermission();
+                            },
+                          ),
+                          if (settings.alertsBlocked) _AlertsBlockedNote(onAllow: () => _allowAlerts(settings, repo)),
+                        ],
                       ),
                     );
                   },
@@ -416,10 +429,19 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
+  /// Settings changes the archive behind the other tabs' backs (clearing,
+  /// deleting, restoring): reload what they show, or they keep showing rows
+  /// that are gone and miss rows that arrived.
+  void _reloadArchive(BuildContext context) {
+    context.read<NotificationProvider>().fetchNotifications(silent: true);
+    context.read<StatsProvider>().fetchStats();
+  }
+
   void _deleteOlderThan(BuildContext context, NotificationRepository repo, int days) async {
     final l10n = AppLocalizations.of(context)!;
     final success = await repo.deleteOlderThan(days);
     if (context.mounted) {
+      if (success) _reloadArchive(context);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(success ? l10n.notificationsDeletedCount(days) : l10n.failedToDeleteNotifications)),
       );
@@ -442,6 +464,7 @@ class SettingsScreen extends StatelessWidget {
               Navigator.pop(ctx);
               final success = await repo.deleteAllNotifications();
               if (context.mounted) {
+                if (success) _reloadArchive(context);
                 ScaffoldMessenger.of(
                   context,
                 ).showSnackBar(SnackBar(content: Text(success ? l10n.allNotificationsDeleted : l10n.failedToDelete)));
@@ -552,13 +575,10 @@ class SettingsScreen extends StatelessWidget {
                 passphrase: passphrase.isEmpty ? null : passphrase,
               );
               if (context.mounted) {
+                if (restoreResult.isSuccess) _reloadArchive(context);
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text(
-                      restoreResult.isSuccess
-                          ? l10n.restoredCount(restoreResult.restoredCount)
-                          : restoreResult.errorMessage ?? l10n.restoreFailedGeneric,
-                    ),
+                    content: Text(_restoreMessage(l10n, restoreResult)),
                   ),
                 );
               }
@@ -568,6 +588,11 @@ class SettingsScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _allowAlerts(SettingsProvider settings, NotificationRepository repo) async {
+    final answer = await settings.askForAlertPermission();
+    if (answer == AlertPermission.blocked) await repo.openOwnNotificationSettings();
   }
 
   void _showExportDialog(BuildContext context, NotificationRepository repo) {
@@ -775,8 +800,15 @@ class _AppearanceCard extends StatelessWidget {
   }
 }
 
-class _AboutCard extends StatelessWidget {
+class _AboutCard extends StatefulWidget {
   const _AboutCard();
+
+  @override
+  State<_AboutCard> createState() => _AboutCardState();
+}
+
+class _AboutCardState extends State<_AboutCard> {
+  late final Future<String?> _version = NotificationRepository().getAppVersion();
 
   @override
   Widget build(BuildContext context) {
@@ -796,7 +828,15 @@ class _AboutCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(l10n.appTitle, style: context.text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-                Text(l10n.versionLabel, style: context.text.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
+                FutureBuilder<String?>(
+                  future: _version,
+                  builder: (context, snapshot) => snapshot.data == null
+                      ? const SizedBox.shrink()
+                      : Text(
+                          l10n.versionLabel(snapshot.data!),
+                          style: context.text.labelLarge?.copyWith(color: cs.onSurfaceVariant),
+                        ),
+                ),
                 const SizedBox(height: Space.sm),
                 Text(
                   l10n.aboutTagline,
@@ -836,6 +876,62 @@ class _SettingsTile extends StatelessWidget {
       subtitle: Text(subtitle),
       trailing: Icon(Icons.chevron_right_rounded, color: context.colors.onSurfaceVariant),
       onTap: onTap,
+    );
+  }
+}
+
+/// The snackbar after a restore: what was added and what was already there, or
+/// why nothing was.
+String _restoreMessage(AppLocalizations l10n, BackupRestoreResult result) {
+  if (result.isSuccess) {
+    final restored = l10n.restoredCount(result.restoredCount);
+    return result.skippedCount == 0 ? restored : '$restored · ${l10n.restoreSkippedCount(result.skippedCount)}';
+  }
+  return switch (result.failure) {
+    RestoreFailure.fileNotFound => l10n.restoreFailFileNotFound,
+    RestoreFailure.passphraseNeeded => l10n.restoreFailPassphraseNeeded,
+    RestoreFailure.wrongPassphraseOrChanged => l10n.restoreFailWrongPassphrase,
+    RestoreFailure.notABackup => l10n.restoreFailNotABackup,
+    RestoreFailure.unreadable => l10n.restoreFailUnreadable,
+    RestoreFailure.restoreFailed || null => l10n.restoreFailedGeneric,
+  };
+}
+
+/// Shown under the instant alerts switch while Android blocks the app's
+/// notifications: the alerts are on here, yet none can appear.
+class _AlertsBlockedNote extends StatelessWidget {
+  final VoidCallback onAllow;
+
+  const _AlertsBlockedNote({required this.onAllow});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final cs = context.colors;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.md),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(Space.md, Space.sm, Space.sm, Space.sm),
+        decoration: BoxDecoration(color: cs.errorContainer, borderRadius: BorderRadius.circular(Radii.md)),
+        child: Row(
+          children: [
+            Icon(Icons.notifications_off_rounded, color: cs.onErrorContainer),
+            const SizedBox(width: Space.md),
+            Expanded(
+              child: Text(
+                l10n.alertsBlockedBody,
+                style: context.text.bodySmall?.copyWith(color: cs.onErrorContainer),
+              ),
+            ),
+            const SizedBox(width: Space.sm),
+            TextButton(
+              onPressed: onAllow,
+              style: TextButton.styleFrom(foregroundColor: cs.onErrorContainer),
+              child: Text(l10n.alertsAllowAction),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

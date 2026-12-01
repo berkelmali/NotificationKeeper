@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:encrypt/encrypt.dart' as enc;
+import 'package:pointycastle/export.dart' as pc;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:app/data/repositories/notification_repository.dart';
@@ -14,9 +15,13 @@ void main() {
   late Directory tempDir;
   late List<MethodCall> nativeCalls;
 
+  // How many of the restored rows the fake archive already has.
+  var alreadyHere = 0;
+
   setUp(() async {
     tempDir = await Directory.systemTemp.createTemp('backup_service_test_');
     nativeCalls = [];
+    alreadyHere = 0;
 
     // Fakes the native side so these tests run on plain `flutter test`
     // without a device/emulator. Mirrors the shape of what MainActivity.kt
@@ -63,7 +68,7 @@ void main() {
           return 30;
         case 'restoreNotifications':
           final items = call.arguments['notifications'] as List;
-          return items.length;
+          return {'restored': items.length - alreadyHere, 'skipped': alreadyHere};
         case 'toggleAppMonitoring':
           return true;
         case 'updateKeywords':
@@ -95,7 +100,7 @@ void main() {
       expect(content, contains('123456'));
     });
 
-    test('writes an encrypted file (NKENC2: header) when a passphrase is given, '
+    test('writes an encrypted file (NKENC3: header) when a passphrase is given, '
         'and the plaintext content is not visible anywhere in the file', () async {
       final service = BackupService(NotificationRepository());
       final path = await service.createBackup(
@@ -104,7 +109,7 @@ void main() {
       );
 
       final content = await File(path).readAsString();
-      expect(content.startsWith('NKENC2:'), true);
+      expect(content.startsWith('NKENC3:'), true);
       // The whole point of encryption: sensitive captured content (like an
       // OTP code) must not appear in cleartext in the encrypted file.
       expect(content, isNot(contains('123456')));
@@ -127,18 +132,19 @@ void main() {
       )).readAsString();
 
       // Both are encrypted...
-      expect(first.startsWith('NKENC2:'), true);
-      expect(second.startsWith('NKENC2:'), true);
+      expect(first.startsWith('NKENC3:'), true);
+      expect(second.startsWith('NKENC3:'), true);
       // ...with different IVs, so the payloads cannot match.
-      // NKENC2:<iterations>:<salt>:<iv>:<ciphertext> - the IV is field 2.
-      final firstIv = first.substring('NKENC2:'.length).split(':')[2];
-      final secondIv = second.substring('NKENC2:'.length).split(':')[2];
+      // NKENC3:<iterations>:<salt>:<iv>:<ciphertext>:<mac> - the IV is field 2.
+      final firstIv = first.substring('NKENC3:'.length).split(':')[2];
+      final secondIv = second.substring('NKENC3:'.length).split(':')[2];
       expect(firstIv, isNot(equals(secondIv)));
       expect(first, isNot(equals(second)));
     });
 
-    test('writes the current NKENC2 header with a per-file salt and iteration '
-        'count, so the KDF cost can be raised later without stranding old files',
+    test('writes the current NKENC3 header with a per-file salt, an iteration '
+        'count and a 32-byte MAC, so the KDF cost can be raised later without '
+        'stranding old files',
         () async {
       final service = BackupService(NotificationRepository());
 
@@ -151,14 +157,15 @@ void main() {
         directoryOverride: tempDir,
       )).readAsString();
 
-      // NKENC2:<iterations>:<salt>:<iv>:<ciphertext>
-      final parts = first.substring('NKENC2:'.length).split(':');
-      expect(parts.length, 4);
+      // NKENC3:<iterations>:<salt>:<iv>:<ciphertext>:<mac>
+      final parts = first.substring('NKENC3:'.length).split(':');
+      expect(parts.length, 5);
       expect(int.parse(parts[0]), greaterThanOrEqualTo(100000));
       expect(base64Decode(parts[1]).length, 16);
+      expect(base64Decode(parts[4]).length, 32);
 
       // Salt must differ per file, or it is not doing its job.
-      final secondSalt = second.substring('NKENC2:'.length).split(':')[1];
+      final secondSalt = second.substring('NKENC3:'.length).split(':')[1];
       expect(parts[1], isNot(equals(secondSalt)));
     });
 
@@ -236,7 +243,8 @@ void main() {
       );
 
       expect(result.isSuccess, false);
-      expect(result.errorMessage, isNotNull);
+      expect(result.failure, RestoreFailure.wrongPassphraseOrChanged);
+      expect(nativeCalls.map((c) => c.method), isNot(contains('restoreNotifications')));
     });
 
     test('an encrypted backup fails gracefully when no passphrase is supplied at all', () async {
@@ -249,7 +257,7 @@ void main() {
       final result = await service.restoreBackup(filePath: path);
 
       expect(result.isSuccess, false);
-      expect(result.errorMessage, contains('passphrase'));
+      expect(result.failure, RestoreFailure.passphraseNeeded);
     });
 
     test('a legacy NKENC1 backup (unsalted SHA-256 key, written before the '
@@ -319,7 +327,7 @@ void main() {
       );
 
       expect(result.isSuccess, false);
-      expect(result.errorMessage, isNotNull);
+      expect(result.failure, RestoreFailure.wrongPassphraseOrChanged);
     });
 
     test('restoring a non-existent file fails gracefully instead of throwing', () async {
@@ -340,7 +348,7 @@ void main() {
       final result = await service.restoreBackup(filePath: foreignFile.path);
 
       expect(result.isSuccess, false);
-      expect(result.errorMessage, isNotNull);
+      expect(result.failure, RestoreFailure.notABackup);
     });
 
     test('restoring pushes settings (keywords, retention) back through the repository', () async {
@@ -354,6 +362,108 @@ void main() {
       expect(calledMethods, contains('restoreNotifications'));
       expect(calledMethods, contains('updateKeywords'));
       expect(calledMethods, contains('setRetentionDays'));
+    });
+  });
+
+  group('BackupService integrity (NKENC3)', () {
+    Future<String> encryptedBackup(String passphrase) async {
+      final service = BackupService(NotificationRepository());
+      return File(await service.createBackup(passphrase: passphrase, directoryOverride: tempDir)).readAsString();
+    }
+
+    Future<BackupRestoreResult> restoreText(String content, String passphrase) async {
+      final file = File('${tempDir.path}/edited.nkbackup');
+      await file.writeAsString(content);
+      return BackupService(NotificationRepository()).restoreBackup(filePath: file.path, passphrase: passphrase);
+    }
+
+    /// Changes one character of [field] (0 = iterations ... 4 = MAC) to
+    /// another valid base64 character, so only the MAC can notice.
+    String tamper(String content, int field) {
+      final parts = content.substring('NKENC3:'.length).split(':');
+      final value = parts[field];
+      final i = value.length ~/ 2;
+      final swapped = value[i] == 'A' ? 'B' : 'A';
+      parts[field] = value.replaceRange(i, i + 1, swapped);
+      return 'NKENC3:${parts.join(':')}';
+    }
+
+    for (final (field, name) in [(1, 'salt'), (2, 'IV'), (3, 'ciphertext'), (4, 'MAC')]) {
+      test('a file with one changed character in its $name is refused before anything is restored', () async {
+        final original = await encryptedBackup('tamper-proof');
+        final result = await restoreText(tamper(original, field), 'tamper-proof');
+
+        expect(result.isSuccess, false);
+        expect(result.failure, RestoreFailure.wrongPassphraseOrChanged);
+        expect(nativeCalls.map((c) => c.method), isNot(contains('restoreNotifications')));
+      });
+    }
+
+    test('a lowered iteration count is refused too (it is covered by the MAC)', () async {
+      final original = await encryptedBackup('tamper-proof');
+      final parts = original.substring('NKENC3:'.length).split(':');
+      parts[0] = '1000';
+      final result = await restoreText('NKENC3:${parts.join(':')}', 'tamper-proof');
+
+      expect(result.failure, RestoreFailure.wrongPassphraseOrChanged);
+    });
+
+    test('an absurd iteration count is refused without hashing for minutes', () async {
+      final original = await encryptedBackup('tamper-proof');
+      final parts = original.substring('NKENC3:'.length).split(':');
+      parts[0] = '2000000000';
+      final stopwatch = Stopwatch()..start();
+      final result = await restoreText('NKENC3:${parts.join(':')}', 'tamper-proof');
+
+      expect(result.failure, RestoreFailure.unreadable);
+      expect(stopwatch.elapsed, lessThan(const Duration(seconds: 5)));
+    });
+
+    test('an NKENC2 backup written by 2.0.0 (no MAC) still restores', () async {
+      // Built exactly the way 2.0.0 wrote it: PBKDF2-HMAC-SHA256 key, random
+      // salt and IV, AES-256-CBC, no MAC. A low iteration count keeps the test
+      // fast; the count travels in the file.
+      const passphrase = 'written-by-2.0.0';
+      const iterations = 1000;
+      final payload = jsonEncode({
+        'formatVersion': 1,
+        'notifications': [
+          {
+            'packageName': 'com.whatsapp',
+            'title': 'Alice',
+            'content': 'From 2.0.0',
+            'timestamp': 1700000000000,
+          }
+        ],
+      });
+      final salt = Uint8List.fromList(List<int>.generate(16, (i) => i * 7));
+      final derivator = pc.PBKDF2KeyDerivator(pc.HMac(pc.SHA256Digest(), 64))
+        ..init(pc.Pbkdf2Parameters(salt, iterations, 32));
+      final key = enc.Key(derivator.process(Uint8List.fromList(utf8.encode(passphrase))));
+      final iv = enc.IV.fromSecureRandom(16);
+      final cipher = enc.Encrypter(enc.AES(key, mode: enc.AESMode.cbc)).encrypt(payload, iv: iv);
+
+      final result = await restoreText(
+        'NKENC2:$iterations:${base64Encode(salt)}:${iv.base64}:${cipher.base64}',
+        passphrase,
+      );
+
+      expect(result.isSuccess, true);
+      expect(result.restoredCount, 1);
+    });
+  });
+
+  group('BackupService restoring what is already there', () {
+    test('rows the archive already has are reported as skipped, not restored', () async {
+      final service = BackupService(NotificationRepository());
+      final path = await service.createBackup(directoryOverride: tempDir);
+      alreadyHere = 1;
+
+      final result = await service.restoreBackup(filePath: path);
+
+      expect(result.isSuccess, true);
+      expect(result.restoredCount, 0);
+      expect(result.skippedCount, 1);
     });
   });
 }

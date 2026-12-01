@@ -1,7 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../data/services/alert_permission.dart';
 
 class SettingsProvider extends ChangeNotifier {
+  SettingsProvider({AlertPermissionService alertPermissionService = const AlertPermissionService()})
+      : _alertPermissionService = alertPermissionService;
+
+  final AlertPermissionService _alertPermissionService;
+
   ThemeMode _themeMode = ThemeMode.dark;
   bool _isLoaded = false;
 
@@ -26,6 +32,10 @@ class SettingsProvider extends ChangeNotifier {
   // ─── New feature: instant local alerts for OTP/priority captures ───
   bool _instantAlertsEnabled = true;
 
+  // Whether Android lets the app post those alerts. Assumed yes until checked,
+  // so nothing warns before the answer is known.
+  AlertPermission _alertPermission = AlertPermission.granted;
+
   // ─── New feature B: Code Shredder. Minutes a captured verification code is
   // kept before its digits are destroyed. 0 = keep codes (shredder off). ───
   int _otpShredMinutes = 0;
@@ -49,6 +59,10 @@ class SettingsProvider extends ChangeNotifier {
   List<String> get priorityKeywords => _priorityKeywords;
   bool get biometricLockEnabled => _biometricLockEnabled;
   bool get instantAlertsEnabled => _instantAlertsEnabled;
+  AlertPermission get alertPermission => _alertPermission;
+
+  /// Alerts are switched on here but Android will not show them.
+  bool get alertsBlocked => _instantAlertsEnabled && _alertPermission != AlertPermission.granted;
   int get otpShredMinutes => _otpShredMinutes;
   bool get capturePhotos => _capturePhotos;
   bool get appPickerDone => _appPickerDone;
@@ -233,6 +247,41 @@ class SettingsProvider extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('instantAlertsEnabled', enabled);
+  }
+
+  /// Re-reads Android's answer - after returning from its settings, say.
+  Future<void> refreshAlertPermission() async {
+    _setAlertPermission(await _alertPermissionService.status());
+  }
+
+  /// Asks Android to let the alerts through, if they are switched on and not
+  /// yet allowed. With [onlyIfNeverAsked] the question comes once per install
+  /// (the first start, and the first start after updating from a version that
+  /// never asked); a user switching alerts on is asked every time Android
+  /// still allows it.
+  Future<AlertPermission> askForAlertPermission({bool onlyIfNeverAsked = false}) async {
+    final current = await _alertPermissionService.status();
+    if (!_instantAlertsEnabled || current == AlertPermission.granted) {
+      _setAlertPermission(current);
+      return current;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    if (onlyIfNeverAsked && (prefs.getBool(_alertPermissionAskedKey) ?? false)) {
+      _setAlertPermission(current);
+      return current;
+    }
+    await prefs.setBool(_alertPermissionAskedKey, true);
+    final answer = await _alertPermissionService.request();
+    _setAlertPermission(answer);
+    return answer;
+  }
+
+  static const _alertPermissionAskedKey = 'alertPermissionAsked';
+
+  void _setAlertPermission(AlertPermission value) {
+    if (value == _alertPermission) return;
+    _alertPermission = value;
+    notifyListeners();
   }
 
   // ─── New feature B: Code Shredder. Local persistence only - the caller

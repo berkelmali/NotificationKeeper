@@ -70,6 +70,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver, Si
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _checkPermission();
+      context.read<SettingsProvider>().refreshAlertPermission();
       // Back from WhatsApp & co.: what arrived meanwhile should already be
       // there. This used to need a cold start.
       _refreshData();
@@ -115,6 +116,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver, Si
   }
 
   bool _loaded = false;
+  bool _alertPermissionAsked = false;
 
   /// The first load of the archive and today's numbers, once access is
   /// granted. Every tab reads from these providers, so it happens here rather
@@ -155,6 +157,15 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver, Si
     // First run: nothing is kept until some app is switched on, so ask once.
     if (!context.select<SettingsProvider, bool>((s) => s.appPickerDone)) {
       return const AppPickerScreen();
+    }
+
+    // Alerts are on by default, but from Android 13 they only show once the
+    // app is allowed to post notifications: ask once, now that setup is done.
+    if (!_alertPermissionAsked) {
+      _alertPermissionAsked = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) context.read<SettingsProvider>().askForAlertPermission(onlyIfNeverAsked: true);
+      });
     }
 
     // Unread messages in chats, for the badge on the Chats tab.
