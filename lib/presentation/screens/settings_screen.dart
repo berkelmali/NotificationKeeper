@@ -12,7 +12,9 @@ import '../../data/services/vault_service.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/app_card.dart';
 import '../../data/repositories/notification_repository.dart';
+import 'package:permission_handler/permission_handler.dart' show openAppSettings;
 import '../../data/services/alert_permission.dart';
+import '../../data/services/device_quirks.dart';
 import '../../data/services/backup_service.dart';
 import '../../l10n/generated/app_localizations.dart';
 
@@ -79,6 +81,7 @@ class SettingsScreen extends StatelessWidget {
                     onTap: () => repo.openNotificationSettings(),
                   ),
                 ),
+                const _XiaomiKeepRunningCard(),
                 _SectionHeader(title: l10n.sectionAlerts),
                 _KeywordRadarCard(repo: repo),
                 const SizedBox(height: 12),
@@ -932,6 +935,43 @@ class _AlertsBlockedNote extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Only on Xiaomi, Redmi and POCO phones: MIUI and HyperOS stop apps without
+/// Autostart in the background, and the notification listener with them -
+/// access stays on, but nothing is delivered any more.
+class _XiaomiKeepRunningCard extends StatefulWidget {
+  const _XiaomiKeepRunningCard();
+
+  @override
+  State<_XiaomiKeepRunningCard> createState() => _XiaomiKeepRunningCardState();
+}
+
+class _XiaomiKeepRunningCardState extends State<_XiaomiKeepRunningCard> {
+  late final Future<bool> _xiaomi = const DeviceQuirks().isXiaomiFamily();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return FutureBuilder<bool>(
+      future: _xiaomi,
+      builder: (context, snapshot) {
+        if (snapshot.data != true) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(top: Space.md),
+          child: AppCard(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: _SettingsTile(
+              icon: Icons.battery_charging_full_rounded,
+              title: l10n.keepRunningTitle,
+              subtitle: l10n.keepRunningBody,
+              onTap: openAppSettings,
+            ),
+          ),
+        );
+      },
     );
   }
 }

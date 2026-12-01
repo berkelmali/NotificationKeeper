@@ -1153,4 +1153,28 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get restoreFailUnreadable =>
       'This backup is damaged and cannot be read.';
+
+  @override
+  String get listenerDownTitle => 'Notifications aren\'t reaching the app';
+
+  @override
+  String get listenerDownBody =>
+      'Android stopped delivering notifications to Notification Keeper, so nothing new is being kept. Try again; if it keeps happening, switch notification access off and on.';
+
+  @override
+  String get listenerDownBodyXiaomi =>
+      'Xiaomi stopped Notification Keeper in the background, so nothing new is being kept. In app settings, turn on Autostart and set Battery saver to No restrictions, then try again.';
+
+  @override
+  String get listenerRetryAction => 'Try again';
+
+  @override
+  String get appSettingsAction => 'App settings';
+
+  @override
+  String get keepRunningTitle => 'Keep running on Xiaomi';
+
+  @override
+  String get keepRunningBody =>
+      'Turn on Autostart and set Battery saver to No restrictions in app settings. Otherwise Xiaomi stops the app in the background and notifications stop being kept.';
 }

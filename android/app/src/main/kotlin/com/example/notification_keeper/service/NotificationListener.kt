@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Person
+import android.content.ComponentName
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -31,6 +32,29 @@ class NotificationListener : NotificationListenerService() {
         super.onCreate()
         database = AppDatabase.getDatabase(applicationContext)
         createAlertChannelIfNeeded()
+    }
+
+    // Notification access being on is not the same as Android delivering:
+    // some phones (Xiaomi above all) keep access on but drop this binding
+    // when they stop the app in the background, and then nothing is kept and
+    // nothing says so. These two callbacks are the only reliable signal.
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        connected = true
+        NotificationEvents.emit(NotificationEvents.LISTENER)
+    }
+
+    override fun onListenerDisconnected() {
+        super.onListenerDisconnected()
+        connected = false
+        NotificationEvents.emit(NotificationEvents.LISTENER)
+        // Android's own advice for a dropped listener: ask to be bound again.
+        requestRebind(this)
+    }
+
+    override fun onDestroy() {
+        connected = false
+        super.onDestroy()
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
@@ -471,6 +495,23 @@ class NotificationListener : NotificationListenerService() {
 
     companion object {
         private const val ALERT_CHANNEL_ID = "instant_alerts"
+
+        /** True while Android is delivering notifications to this listener. */
+        @Volatile
+        var connected = false
+            private set
+
+        /**
+         * Asks Android to bind the listener again. Harmless when it is bound;
+         * fails (and says so) when notification access is off.
+         */
+        fun requestRebind(context: android.content.Context): Boolean = try {
+            NotificationListenerService.requestRebind(ComponentName(context, NotificationListener::class.java))
+            true
+        } catch (e: Exception) {
+            Log.w("NotificationListener", "Rebind refused: ${e.message}")
+            false
+        }
 
         /** SharedPreferences key for the photo vault switch (read by MainActivity too). */
         const val PREF_CAPTURE_PHOTOS = "capture_photos_enabled"

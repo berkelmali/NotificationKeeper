@@ -22,6 +22,9 @@ object NotificationEvents {
     const val UPDATED = "updated"
     const val RECALLED = "recalled"
 
+    /** The listener was bound or dropped: the app re-reads whether it is. */
+    const val LISTENER = "listener"
+
     private val main = Handler(Looper.getMainLooper())
 
     @Volatile

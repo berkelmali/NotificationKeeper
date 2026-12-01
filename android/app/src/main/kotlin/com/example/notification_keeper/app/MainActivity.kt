@@ -587,6 +587,16 @@ class MainActivity: FlutterFragmentActivity() {
                         result.error("INVALID_ARGUMENT", "packageName is null", null)
                     }
                 }
+                // Access switched on, and Android actually delivering: the two
+                // can differ (see NotificationListener.connected).
+                "getListenerState" -> {
+                    val enabled = NotificationManagerCompat.getEnabledListenerPackages(applicationContext)
+                        .contains(packageName)
+                    result.success(mapOf("enabled" to enabled, "connected" to NotificationListener.connected))
+                }
+                "requestListenerRebind" -> {
+                    result.success(NotificationListener.requestRebind(applicationContext))
+                }
                 "isServiceEnabled" -> {
                     // BUG FIX: manually parsing Settings.Secure's raw string was
                     // unreliable on some devices/Android versions (reported: shows

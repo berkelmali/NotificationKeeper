@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:app/l10n/generated/app_localizations.dart';
 import 'package:app/presentation/providers/app_list_provider.dart';
 import 'package:app/presentation/providers/app_registry.dart';
+import 'package:app/presentation/providers/listener_status_provider.dart';
 import 'package:app/presentation/providers/notification_provider.dart';
 import 'package:app/presentation/providers/settings_provider.dart';
 import 'package:app/presentation/providers/stats_provider.dart';
@@ -17,6 +18,7 @@ import 'package:app/presentation/screens/conversations_screen.dart';
 import 'package:app/presentation/screens/settings_screen.dart';
 import 'package:app/presentation/screens/statistics_screen.dart';
 import 'package:app/presentation/theme/app_theme.dart';
+import 'package:app/presentation/widgets/listener_down_banner.dart';
 
 /// The design audit, run on the rendered screens rather than on a stylesheet:
 /// every main screen, in both themes, against Flutter's own accessibility
@@ -131,6 +133,7 @@ void main() {
         ChangeNotifierProvider.value(value: settings),
         ChangeNotifierProvider.value(value: vault),
         ChangeNotifierProvider(create: (_) => AppRegistry()),
+        ChangeNotifierProvider(create: (_) => ListenerStatusProvider()),
       ],
       child: MaterialApp(
         theme: AppTheme.lightTheme,
@@ -181,6 +184,9 @@ void main() {
     'Apps': () => const AppsScreen(),
     'Statistics': () => const StatisticsScreen(),
     'Settings': () => const SettingsScreen(),
+    'The notifications-not-arriving banner': () => const Scaffold(
+          body: Column(children: [ListenerDownBanner(), Expanded(child: SizedBox.expand())]),
+        ),
   };
 
   for (final brightness in Brightness.values) {
