@@ -38,6 +38,12 @@ interface NotificationDao {
     @Query("SELECT * FROM notifications WHERE packageName = :packageName AND title = :title AND content = :content AND timestamp > :timestampLimit LIMIT 1")
     suspend fun findDuplicate(packageName: String, title: String?, content: String?, timestampLimit: Long): NotificationEntity?
 
+    // The same message is already kept: same app, same moment, and the same text -
+    // or a text shredded since (a used code must not come back). Ignores the title,
+    // which chat apps change as messages pile up ("Ayşe" -> "Ayşe (2 messages)").
+    @Query("SELECT id FROM notifications WHERE packageName = :packageName AND timestamp = :timestamp AND (content = :content OR codeShredded = 1) LIMIT 1")
+    suspend fun findSameMoment(packageName: String, timestamp: Long, content: String?): Long?
+
     @Query("SELECT COUNT(*) FROM notifications")
     suspend fun getCount(): Int
 

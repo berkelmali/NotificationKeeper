@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:app/presentation/providers/notification_provider.dart';
@@ -282,6 +284,33 @@ void main() {
       await provider.fetchNotifications(silent: true);
 
       expect(states, isNot(contains(true)));
+      provider.dispose();
+    });
+
+    test('an older reload that finishes last does not hide what just arrived', () async {
+      // The first read is slow and sees the archive before the new message;
+      // the second, started by the live update, sees it and finishes first.
+      final slowRead = Completer<List<Map<String, Object?>>>();
+      final before = List.of(stored);
+      final after = [...stored, row(id: 6, title: 'Just arrived', timestamp: 1700000006000)];
+      var reads = 0;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (MethodCall call) async {
+        if (call.method == 'shredExpiredCodesNow') return 0;
+        if (call.method == 'getAllNotifications') return ++reads == 1 ? slowRead.future : after;
+        throw MissingPluginException('Unmocked method: ${call.method}');
+      });
+      final provider = NotificationProvider();
+
+      final older = provider.fetchNotifications();
+      await provider.fetchNotifications(silent: true);
+      expect(provider.notifications.map((n) => n.title), contains('Just arrived'));
+
+      slowRead.complete(before);
+      await older;
+
+      expect(provider.notifications.map((n) => n.title), contains('Just arrived'));
+      expect(provider.isLoading, false);
       provider.dispose();
     });
   });

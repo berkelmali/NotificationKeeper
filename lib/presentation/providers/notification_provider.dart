@@ -61,10 +61,17 @@ class NotificationProvider extends ChangeNotifier {
     return sorted;
   }
 
+  /// Bumped by every reload. Reloads overlap - a live update arrives while the
+  /// previous one is still reading - and can finish in any order; only the
+  /// newest may replace the list, or an older snapshot finishing last would
+  /// hide what just arrived until the next refresh.
+  int _fetchGeneration = 0;
+
   /// Reloads the archive. [silent] skips the loading state, for background
   /// refreshes (live updates, returning to the app) where flashing the
   /// skeleton over a list the user is reading would be worse than a short wait.
   Future<void> fetchNotifications({bool silent = false}) async {
+    final generation = ++_fetchGeneration;
     if (!silent) {
       _isLoading = true;
       notifyListeners();
@@ -79,16 +86,18 @@ class NotificationProvider extends ChangeNotifier {
       } catch (e) {
         debugPrint("Shred pass skipped: $e");
       }
+      final rows = await _repository.getAllNotifications();
+      if (generation != _fetchGeneration) return; // a newer reload is under way
       // Rows the user just deleted stay hidden while their undo window runs.
-      _allNotifications = (await _repository.getAllNotifications())
-          .where((n) => !_pendingDeletes.containsKey(n.id))
-          .toList();
+      _allNotifications = rows.where((n) => !_pendingDeletes.containsKey(n.id)).toList();
       _applyFilters();
     } catch (e) {
       debugPrint("Error fetching notifications: $e");
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (generation == _fetchGeneration) {
+        _isLoading = false;
+        notifyListeners();
+      }
     }
   }
 

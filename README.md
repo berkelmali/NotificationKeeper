@@ -8,7 +8,7 @@
 *Built with Flutter, Kotlin, Room DB and Material 3.*
 
 [![CI](https://github.com/berkelmali/NotificationKeeper/actions/workflows/ci.yml/badge.svg)](https://github.com/berkelmali/NotificationKeeper/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-2.0.2-6366F1)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.0.3-6366F1)](CHANGELOG.md)
 [![GitHub License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Dart SDK](https://img.shields.io/badge/Dart%20SDK-%5E3.10.7-02569B?logo=dart)](https://dart.dev)
 [![Kotlin](https://img.shields.io/badge/Kotlin-Android-7F52FF?logo=kotlin)](https://kotlinlang.org)
@@ -52,7 +52,8 @@ Four tabs, each answering one question:
 - **Native Android Listener**: Hooks directly into Android's `NotificationListenerService` for lightweight, zero-latency background logging without draining battery.
 - **Ready From Day One**: Right after access is granted, a one-time picker asks which apps to keep, with chat apps and the phone's default SMS app (whatever its brand) already ticked — so the archive is not empty until someone finds the Apps tab.
 - **Smart Chat Parser**: Accurately extracts real senders and content from messaging apps (e.g., WhatsApp, Telegram, Signal), filtering out noisy group-summary updates and ongoing system tasks.
-- **Stays Connected**: Notification access can be on while Android has stopped delivering — Xiaomi phones do this when they stop an app in the background. The app checks every time it opens, asks Android to bind its listener again, and if that does not help says so at the top of every tab, with the fix for the phone it runs on. On Xiaomi, Redmi and POCO, Settings also shows how to keep it running (Autostart, Battery saver).
+- **Stays Connected**: Notification access can be on while Android has stopped delivering — Xiaomi phones do this when they stop an app in the background. The app checks every time it opens and, if its listener was dropped, switches it off and on, the one change that makes Android bind it again. Whatever arrived meanwhile and is still in the notification shade is saved as soon as it is back, and again whenever the app comes to the front. If the listener cannot be brought back, the app says so at the top of every tab, with the fix for the phone it runs on. On Xiaomi, Redmi and POCO, Settings also shows how to keep it running (Autostart, Battery saver).
+- **Every Message of a Chat**: A chat notification carries the chat's recent messages, not only the newest. Each one is kept, once, by its own time and text, so a burst of messages, or a stretch when Android was not delivering, loses nothing that is still showing. A message deleted from the archive does not come back with the chat's next message.
 - **Image Attachment Caching**: Automatically saves `BigPictureStyle` notification media (e.g. photos received in messages) to protected app-internal storage with an in-app zoomable viewer.
 
 ### 🔢 2. Smart OTP & Verification Code Radar
@@ -203,11 +204,11 @@ flowchart TD
 
 ### Known limits, stated plainly
 - **Recall Radar is a heuristic** (see feature 12) — a strong signal that a message was withdrawn, not a guarantee.
-- **On Xiaomi, Redmi and POCO, Autostart has to be on.** Without it MIUI / HyperOS stop the app in the background and Android stops delivering to it; the app can only reconnect itself while it is open, and says so when it could not.
+- **On Xiaomi, Redmi and POCO, Autostart has to be on.** Without it MIUI / HyperOS stop the app in the background and Android stops delivering to it. The app reconnects when it opens and then saves what is still in the notification shade; a notification read or dismissed in the meantime is gone.
 - **Chats are grouped by app and by the name the app puts in the notification's title.** A contact renamed in the phone book starts a new chat, and an app that puts something other than the chat's name there groups less neatly.
 - The vault is an **access lock**: the archive sits in the app's private storage and is not separately encrypted, and *Forgot PIN* trusts the phone's screen lock.
 - Backups made **without a passphrase** carry no integrity check — anyone can read and change them. Set a passphrase for a file that will leave the phone.
-- The **Kotlin layer is mostly untested**: only the code extractor and the restore de-duplication have JVM unit tests. The listener, the workers, the widget and the Room migrations are covered by manual device testing only.
+- The **Kotlin layer is mostly untested**: only the code extractor, the restore de-duplication and the capture memory have JVM unit tests. The listener, the workers, the widget and the Room migrations are covered by manual device testing only.
 
 ---
 
@@ -279,6 +280,7 @@ NotificationKeeper/
 │       │   │   │   └── entity/NotificationEntity.kt    # Notification & Preference entities
 │       │   │   ├── service/NotificationListener.kt     # Interceptor + Recall Radar
 │       │   │   ├── service/CodeExtractor.kt            # Finds the one-time code in a message
+│       │   │   ├── service/CaptureMemory.kt            # What was already taken from each notification
 │       │   │   ├── service/NotificationImageStore.kt   # Keeps message photos (photo vault)
 │       │   │   ├── service/NotificationEvents.kt       # Live updates to the open archive
 │       │   │   ├── vault/BiometricGuard.kt             # Fingerprint unlock via a Keystore key
@@ -330,7 +332,7 @@ flutter test
 
 Test suite includes:
 - **`notification_model_test.dart`**: Model deserialization, copyWith, tags, OTP flags, plus the Recall Radar / Code Shredder columns (including rows written before the v7 migration).
-- **`notification_provider_test.dart`**: Archive filtering, the `recalled` filter mode, and the guarantee that the shred pass runs *before* the archive is read — and never blocks it if it fails.
+- **`notification_provider_test.dart`**: Archive filtering, the `recalled` filter mode, the guarantee that the shred pass runs *before* the archive is read — and never blocks it if it fails — and that an older reload finishing last never hides what just arrived.
 - **`backup_service_test.dart`**: AES-256 round-trip, per-backup random salt and IV, the MAC refusing a file with one changed character in its salt, IV, ciphertext or MAC (and a lowered iteration count), the iteration-count cap, restoring 2.0.0 (`NKENC2`) and legacy (pre-PBKDF2) backups, invalid passphrase rejection, skipped duplicates, corruption handling.
 - **`settings_provider_test.dart`**: SharedPreferences persistence for retention days, keyword radar, biometric flags, and the code-shred window; when the app asks Android for notification permission (once at first start, again when alerts are switched on, never while they are off) and when it says alerts are blocked.
 - **`app_info_model_test.dart`** / **`stats_model_test.dart`**: App preferences, snooze state, and the statistics aggregates (including a given day's count, for today versus yesterday).
@@ -347,7 +349,7 @@ Test suite includes:
 - **`accessibility_test.dart`**: The design audit — Chats, a chat with a deleted message, Notifications, Apps, Statistics, Settings and the notifications-not-arriving banner, each rendered in the dark and the light theme in Turkish with realistic data, against Flutter's text-contrast (WCAG AA), 48 dp touch-target and tap-label guidelines.
 - **`app_picker_screen_test.dart`**: The first-run picker — which apps start ticked, keeping and skipping, search, and that anyone already keeping an app is never asked.
 
-The Kotlin code extractor and the restore de-duplication have JVM unit tests of their own (run from `android/`):
+The Kotlin code extractor, the restore de-duplication and the capture memory have JVM unit tests of their own (run from `android/`):
 
 ```bash
 ./gradlew :app:testDebugUnitTest
@@ -355,6 +357,7 @@ The Kotlin code extractor and the restore de-duplication have JVM unit tests of 
 
 - **`CodeExtractorTest.kt`**: English and Turkish messages (upper case, without Turkish letters), codes before or after the word or split in two, and the traps — phone numbers, amounts, years, dates and times.
 - **`RestoreDedupTest.kt`**: Restoring onto the archive a backup came from adds nothing; only missing rows are added, in order; rows repeated inside a backup count once; same moment with different text, or the same text from another app, is kept.
+- **`CaptureMemoryTest.kt`**: The first post of a chat gives every message, a re-post only the new one, and a message that arrived late with an older time still counts; a message deleted from the archive is not taken again; each notification is remembered on its own and only the most recent ones are kept; the memory survives the app being stopped, and an unreadable one starts empty.
 
 `flutter analyze` is clean — zero infos, warnings or errors.
 

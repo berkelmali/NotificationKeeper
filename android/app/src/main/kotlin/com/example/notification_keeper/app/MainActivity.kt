@@ -50,6 +50,7 @@ class MainActivity: FlutterFragmentActivity() {
     // ExistingPeriodicWorkPolicy.KEEP means this is a no-op if it's already scheduled.
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        NotificationListener.ensureEnabled(applicationContext)
 
         val retentionRequest = PeriodicWorkRequestBuilder<RetentionWorker>(24, TimeUnit.HOURS)
             .setConstraints(
@@ -85,9 +86,18 @@ class MainActivity: FlutterFragmentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Back in front after a stretch in the background, where the phone may
+        // have frozen or stopped the app: take what is still in the shade and
+        // never reached the archive. (A listener that was dropped altogether
+        // catches up as soon as it is bound again.)
+        NotificationListener.catchUp()
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        
+
         // Live updates: the listener service pushes "the archive changed" here.
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, NotificationEvents.CHANNEL)
             .setStreamHandler(NotificationEvents.streamHandler)
@@ -595,7 +605,7 @@ class MainActivity: FlutterFragmentActivity() {
                     result.success(mapOf("enabled" to enabled, "connected" to NotificationListener.connected))
                 }
                 "requestListenerRebind" -> {
-                    result.success(NotificationListener.requestRebind(applicationContext))
+                    result.success(NotificationListener.rebind(applicationContext))
                 }
                 "isServiceEnabled" -> {
                     // BUG FIX: manually parsing Settings.Secure's raw string was

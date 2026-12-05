@@ -1068,3 +1068,80 @@ kart görünmüyor.
   denetimiyle sınandı; asıl sınav Xiaomi telefonda
 - Uygulama kendini ancak açıkken yeniden bağlatabiliyor. Otomatik başlatma
   kapalıysa arka planda koptuğu sürede gelenler kaçar; kalıcı çözüm o ayar
+
+# Faz 15 — Sürüm 2.0.3: Kopan bağlantı geri geliyor, kaçanlar kurtarılıyor
+
+2.0.2'yi Xiaomi'ye kurdum; uygulama hâlâ anlık bildirimleri almıyor gibiydi.
+
+Android'in kaynak koduna baktım: 2.0.2'nin "yeniden bağla" isteği
+(`requestRebind`) yalnızca dinleyicinin kendi isteğiyle ayrıldığı durumu geri
+alıyor. Android'in kopardığı bir dinleyiciye, yani Xiaomi'nin arka planda
+durdurduğu ya da bağlantısı iki kez kopan bir dinleyiciye hiçbir şey yapmıyor.
+Bildirim erişimi açık kalsa da dinleyici, bileşeni değişene kadar kopuk
+kalıyor. 2.0.2 sorunu fark edip uyarıyordu ama kendini onaramıyordu.
+
+Emülatörde iki kayıp daha buldum:
+
+- Aynı anda gelen üç SMS'ten yalnızca biri arşive girdi. Sohbet bildirimi
+  sohbetin son mesajlarını birlikte taşıyor, uygulama ise yalnızca en yenisini
+  alıyordu. Android de saniyede birkaç kez güncellenen bir bildirimin bazı
+  güncellemelerini hiç iletmiyor.
+- Dinleyici bağlı değilken gelen mesajlar, bildirim çubuğunda dursalar bile,
+  dinleyici yeniden bağlanınca arşive girmiyordu.
+
+## A. Kopan dinleyici gerçekten yeniden bağlanıyor
+
+- Uygulama açıldığında dinleyici bağlı değilse dinleyici bileşenini kapatıp
+  hemen yeniden açıyor; Android'in dinleyiciyi yeniden bağlamasını sağlayan tek
+  değişiklik bu
+- İki adım art arda ve `DONT_KILL_APP` ile yapılıyor. Android ikisini bir
+  saniye sonra tek değişiklik olarak bildiriyor; o anda bileşen yeniden açık.
+  Bileşen kapalı görülseydi Android uygulamayı bildirim erişiminden çıkarırdı.
+  Yarıda kalan bir açma-kapamaya karşı uygulama her açılışta bileşenin açık
+  olduğunu da denetliyor
+
+## B. Kaçanlar kurtarılıyor
+
+- Dinleyici bağlandığı anda ve uygulama her öne geldiğinde, bildirim çubuğunda
+  duran ama arşivde olmayan her şey kaydediliyor. Bu kayıtlar uyarı
+  göstermiyor; haber eskimiş oluyor
+
+## C. Sohbetin bütün mesajları
+
+- Sohbet bildirimindeki (WhatsApp, Telegram, SMS...) her mesaj kendi zamanı
+  ve metniyle bir kez kaydediliyor. En yenisi her zamanki gibi, öncekiler ise
+  başkası yazdıysa
+- Uygulama her bildirimden neyi aldığını hatırlıyor: son 300 bildirim, uygulama
+  durdurulsa da kalıcı. Arşivden silinen bir mesaj, sohbet bir sonraki mesajla
+  yeniden gelince geri dönmüyor
+- Kayıtlar sırayla yapılıyor; aynı sohbetin üst üste gelen iki güncellemesi
+  aynı mesajı iki kez yazamıyor. İmha edilmiş bir kod da geri gelmiyor
+
+## D. Liste eskimiyor
+
+- Arşiv üst üste iki kez okunduğunda önce başlayan okuma sonra biterse, yeni
+  gelen mesaj bir sonraki yenilemeye kadar listeden kayboluyordu. Artık listeyi
+  yalnızca en son başlayan okuma değiştiriyor
+
+## E. Doğrulama
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** |
+| `flutter test` | **239 geçti** (önce 238) |
+| Kotlin birim testleri | **30/30 geçti** (önce 19) |
+| `flutter build apk --release` | Başarılı, 59,0 MB |
+| Android 16 emülatörü, 2.0.2 | Aynı anda 3 SMS: 1 kayıt. Dinleyici bağlı değilken 3 SMS: 1 kayıt |
+| Android 16 emülatörü, 2.0.3 | Aynı denemeler: 3/3. 2.0.2'nin kaçırdığı mesajlar, Mesajlar sohbeti yeniden gönderince geldi |
+| | Bağlı değilken gelen 2 SMS, dinleyici bağlanır bağlanmaz kaydedildi |
+| | Silinen mesaj, sohbetin sonraki mesajıyla geri gelmedi; uygulama zorla durdurulduktan sonra da gelmedi (13 bildirim, 0 yeni) |
+| | Sohbetler, Bildirimler ve açık bir sohbet yeni SMS'i 3 saniyede gösterdi; arka plandayken gelen, uygulama açılınca oradaydı |
+| | Şerit göründü, dinleyici bağlanınca kendiliğinden kalktı. Açma-kapama 1,03 saniye sonra tek değişiklik olarak bildirildi, bildirim erişimi korundu |
+
+## F. Hâlâ açık bırakılanlar
+
+- Xiaomi'nin dinleyiciyi bıraktığı durum stok Android'de oluşturulamıyor.
+  Açma-kapamanın dinleyiciyi geri getirdiği Android'in kaynak kodundan
+  biliniyor; gerçek bir Xiaomi'de sınanmadı
+- Okunan ya da kaydırılıp kapatılan bildirim çubuktan gidince kurtarılamıyor.
+  Arka planda anında kayıt için Xiaomi'de Otomatik başlatma hâlâ şart
