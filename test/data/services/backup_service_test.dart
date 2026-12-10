@@ -466,4 +466,72 @@ void main() {
       expect(result.skippedCount, 1);
     });
   });
+
+  group('BackupService settings', () {
+    test('a backup carries the Settings choices, and a restore gives them back', () async {
+      final service = BackupService(NotificationRepository());
+      const choices = BackupSettings(
+        quietHoursEnabled: true,
+        quietHoursStart: 23 * 60,
+        quietHoursEnd: 7 * 60 + 30,
+        otpShredMinutes: 15,
+        capturePhotos: false,
+        instantAlertsEnabled: false,
+      );
+      final path = await service.createBackup(
+        passphrase: 'settings travel too',
+        directoryOverride: tempDir,
+        settings: choices,
+      );
+
+      final result = await service.restoreBackup(filePath: path, passphrase: 'settings travel too');
+
+      expect(result.isSuccess, true);
+      final settings = result.settings!;
+      expect(settings.quietHoursEnabled, true);
+      expect(settings.quietHoursStart, 23 * 60);
+      expect(settings.quietHoursEnd, 7 * 60 + 30);
+      expect(settings.otpShredMinutes, 15);
+      expect(settings.capturePhotos, false);
+      expect(settings.instantAlertsEnabled, false);
+      // Keyword Radar and cleanup come from the native side, as before.
+      expect(settings.priorityKeywords, ['urgent', 'invoice']);
+      expect(settings.retentionDays, 30);
+    });
+
+    test('a backup made before 2.0.4 brings back its keywords and cleanup, and leaves the rest alone', () async {
+      final file = File('${tempDir.path}/old.nkbackup');
+      await file.writeAsString('NKPLAIN1:${jsonEncode({
+        'formatVersion': 1,
+        'notifications': [],
+        'monitoredPackageNames': [],
+        'priorityKeywords': ['acil'],
+        'retentionDays': 7,
+      })}');
+
+      final result = await BackupService(NotificationRepository()).restoreBackup(filePath: file.path);
+
+      expect(result.isSuccess, true);
+      final settings = result.settings!;
+      expect(settings.priorityKeywords, ['acil']);
+      expect(settings.retentionDays, 7);
+      expect(settings.quietHoursEnabled, isNull);
+      expect(settings.quietHoursStart, isNull);
+      expect(settings.otpShredMinutes, isNull);
+      expect(settings.capturePhotos, isNull);
+      expect(settings.instantAlertsEnabled, isNull);
+    });
+
+    test('a settings block with nonsense in it is ignored, not trusted', () {
+      final settings = BackupSettings.fromBackup({
+        'priorityKeywords': [],
+        'settings': {'quietHoursEnabled': 'yes', 'quietHoursStart': 99999, 'otpShredMinutes': 5},
+      });
+
+      expect(settings.priorityKeywords, isNull);
+      expect(settings.quietHoursEnabled, isNull);
+      expect(settings.quietHoursStart, isNull);
+      expect(settings.otpShredMinutes, 5);
+    });
+  });
 }

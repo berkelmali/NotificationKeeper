@@ -53,27 +53,8 @@ object CodeExtractor {
         return best(body) ?: best("${title.orEmpty()}\n$body")
     }
 
-    /**
-     * Lower case with every Turkish i (ı, İ, I) as i and ş ğ ü ö ç as s g u o c,
-     * one character for one, so positions stay put. Done by hand rather than
-     * with a case-insensitive regex: Android's regex engine (ICU) and the JVM's
-     * fold the Turkish i's differently, and SMS often drop the Turkish letters.
-     */
-    private fun fold(s: String): String = buildString(s.length) {
-        for (c in s) {
-            append(
-                when (c) {
-                    'ı', 'İ', 'I' -> 'i'
-                    'ş', 'Ş' -> 's'
-                    'ğ', 'Ğ' -> 'g'
-                    'ü', 'Ü' -> 'u'
-                    'ö', 'Ö' -> 'o'
-                    'ç', 'Ç' -> 'c'
-                    else -> Character.toLowerCase(c)
-                }
-            )
-        }
-    }
+    /** See [TextFolding]: positions stay put, so ranges found here index [original]. */
+    private fun fold(s: String): String = TextFolding.fold(s)
 
     private fun best(original: String): String? {
         val s = fold(original)

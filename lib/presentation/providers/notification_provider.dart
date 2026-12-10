@@ -51,6 +51,21 @@ class NotificationProvider extends ChangeNotifier {
     return apps;
   }
 
+  /// Apps by how many notifications they have in the archive, busiest first
+  /// (ties alphabetically), for the few app chips there is room for. These
+  /// used to be the alphabetically first ones.
+  List<String> get appsByActivity {
+    final counts = <String, int>{};
+    for (final n in _allNotifications) {
+      counts[n.packageName] = (counts[n.packageName] ?? 0) + 1;
+    }
+    return counts.keys.toList()
+      ..sort((a, b) {
+        final byCount = counts[b]!.compareTo(counts[a]!);
+        return byCount != 0 ? byCount : a.compareTo(b);
+      });
+  }
+
   /// Feature 3: Get all unique tags across all notifications
   List<String> get allTags {
     final tags = <String>{};

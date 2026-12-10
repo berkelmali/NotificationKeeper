@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../data/repositories/notification_repository.dart';
 import '../../data/services/alert_permission.dart';
+import '../../data/services/backup_service.dart';
 
 class SettingsProvider extends ChangeNotifier {
   SettingsProvider({AlertPermissionService alertPermissionService = const AlertPermissionService()})
@@ -303,6 +305,61 @@ class SettingsProvider extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('capturePhotos', enabled);
+  }
+
+  /// The choices a backup carries along (see [BackupSettings]).
+  BackupSettings get backupSettings => BackupSettings(
+        quietHoursEnabled: _quietHoursEnabled,
+        quietHoursStart: _quietHoursStart.hour * 60 + _quietHoursStart.minute,
+        quietHoursEnd: _quietHoursEnd.hour * 60 + _quietHoursEnd.minute,
+        otpShredMinutes: _otpShredMinutes,
+        capturePhotos: _capturePhotos,
+        instantAlertsEnabled: _instantAlertsEnabled,
+      );
+
+  /// After a restore: takes on what the backup carried, here and on the
+  /// native side, as if each had been set by hand in Settings. Anything the
+  /// backup lacks stays as it is. Before this, a restore wrote the keywords
+  /// and the cleanup period only natively: Settings kept showing the old ones,
+  /// and the next keyword added there replaced the restored list.
+  Future<void> applyBackup(BackupSettings backup, NotificationRepository repository) async {
+    final keywords = backup.priorityKeywords;
+    if (keywords != null) {
+      _priorityKeywords = List.of(keywords);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList('priorityKeywords', _priorityKeywords);
+      await repository.updateKeywords(_priorityKeywords);
+    }
+    final retentionDays = backup.retentionDays;
+    if (retentionDays != null) {
+      await setRetentionDays(retentionDays);
+      await repository.setRetentionDays(retentionDays);
+    }
+    final quietEnabled = backup.quietHoursEnabled;
+    final quietStart = backup.quietHoursStart;
+    final quietEnd = backup.quietHoursEnd;
+    if (quietEnabled != null && quietStart != null && quietEnd != null) {
+      await setQuietHoursEnabled(quietEnabled);
+      await setQuietHoursStart(TimeOfDay(hour: quietStart ~/ 60, minute: quietStart % 60));
+      await setQuietHoursEnd(TimeOfDay(hour: quietEnd ~/ 60, minute: quietEnd % 60));
+      await repository.setQuietHours(quietEnabled, quietStart ~/ 60, quietStart % 60, quietEnd ~/ 60, quietEnd % 60);
+    }
+    final shredMinutes = backup.otpShredMinutes;
+    if (shredMinutes != null) {
+      await setOtpShredMinutes(shredMinutes);
+      await repository.setOtpShredMinutes(shredMinutes);
+    }
+    final capturePhotos = backup.capturePhotos;
+    if (capturePhotos != null) {
+      await setCapturePhotos(capturePhotos);
+      await repository.setCapturePhotos(capturePhotos);
+    }
+    final alerts = backup.instantAlertsEnabled;
+    if (alerts != null) {
+      await setInstantAlertsEnabled(alerts);
+      await repository.setInstantAlertsEnabled(alerts);
+    }
+    notifyListeners();
   }
 
   Future<void> setAppPickerDone(bool done) async {

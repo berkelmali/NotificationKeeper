@@ -4,6 +4,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Build
+import android.view.WindowManager
 import android.os.Bundle
 import android.provider.Settings
 import android.provider.Telephony
@@ -258,6 +259,8 @@ class MainActivity: FlutterFragmentActivity() {
                                 db.notificationDao().getById(id)?.imagePath
                                     ?.let { path -> try { File(path).delete() } catch (e: Exception) {} }
                                 db.notificationDao().deleteById(id)
+                                // The widget may be showing exactly this one.
+                                NotificationWidgetProvider.requestUpdate(applicationContext)
                                 withContext(Dispatchers.Main) {
                                     result.success(true)
                                 }
@@ -538,8 +541,11 @@ class MainActivity: FlutterFragmentActivity() {
                     if (packageName != null && isMonitored != null) {
                         scope.launch(Dispatchers.IO) {
                             try {
-                                val db = AppDatabase.getDatabase(applicationContext)
-                                db.appPreferenceDao().insert(AppPreferenceEntity(packageName, isMonitored))
+                                val dao = AppDatabase.getDatabase(applicationContext).appPreferenceDao()
+                                // Keep the app's snooze: only a new app gets a fresh row.
+                                if (dao.updateMonitored(packageName, isMonitored) == 0) {
+                                    dao.insert(AppPreferenceEntity(packageName, isMonitored))
+                                }
                                 withContext(Dispatchers.Main) {
                                     result.success(true)
                                 }
@@ -673,13 +679,18 @@ class MainActivity: FlutterFragmentActivity() {
                     ) { outcome -> result.success(outcome) }
                 }
                 // The vault was switched on or off (or the app started). While
-                // it is on, the app switcher's thumbnail (Android 13+) and the
-                // home screen widget show nothing of the archive. Screenshots
-                // stay allowed.
+                // it is on, the app switcher's thumbnail and the home screen
+                // widget show nothing of the archive. Android 13+ can hide the
+                // thumbnail alone, so screenshots stay allowed there; before 13
+                // the only way is FLAG_SECURE, which blocks screenshots too.
                 "syncVaultState" -> {
                     val on = call.argument<Boolean>("on") ?: false
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         setRecentsScreenshotEnabled(!on)
+                    } else if (on) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                     }
                     val prefs = getSharedPreferences("notification_keeper_prefs", MODE_PRIVATE)
                     if (prefs.getBoolean(NotificationWidgetProvider.PREF_VAULT_ON, false) != on) {
@@ -850,8 +861,12 @@ class MainActivity: FlutterFragmentActivity() {
 
     private fun csvEscape(value: Any?): String {
         if (value == null) return ""
-        val s = value.toString().replace("\"", "\"\"")
-        return "\"$s\""
+        var s = value.toString()
+        // A cell starting with = + - @ (or a tab or carriage return) is read as a
+        // formula by Excel and Sheets, and notification text comes from other
+        // apps: a leading apostrophe keeps it plain text.
+        if (s.isNotEmpty() && s[0] in "=+-@\t\r") s = "'$s"
+        return "\"${s.replace("\"", "\"\"")}\""
     }
     
     // Extension function for cleaner mapping

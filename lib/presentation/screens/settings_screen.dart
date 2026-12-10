@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:file_picker/file_picker.dart';
 import '../providers/notification_provider.dart';
+import '../providers/app_list_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/stats_provider.dart';
 import '../providers/vault_provider.dart';
@@ -515,8 +516,12 @@ class SettingsScreen extends StatelessWidget {
               Navigator.pop(ctx);
               final passphrase = passphraseController.text.trim();
               final backupService = BackupService(repo);
+              final settingsToKeep = context.read<SettingsProvider>().backupSettings;
               try {
-                final path = await backupService.createBackup(passphrase: passphrase.isEmpty ? null : passphrase);
+                final path = await backupService.createBackup(
+                  passphrase: passphrase.isEmpty ? null : passphrase,
+                  settings: settingsToKeep,
+                );
                 if (context.mounted) {
                   await Share.shareXFiles([XFile(path)], subject: l10n.appTitle);
                 }
@@ -577,8 +582,16 @@ class SettingsScreen extends StatelessWidget {
                 filePath: filePath,
                 passphrase: passphrase.isEmpty ? null : passphrase,
               );
+              final restoredSettings = restoreResult.settings;
+              if (restoreResult.isSuccess && restoredSettings != null && context.mounted) {
+                await context.read<SettingsProvider>().applyBackup(restoredSettings, repo);
+              }
               if (context.mounted) {
-                if (restoreResult.isSuccess) _reloadArchive(context);
+                if (restoreResult.isSuccess) {
+                  _reloadArchive(context);
+                  // The backup switched its kept apps back on.
+                  context.read<AppListProvider>().fetchApps();
+                }
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(_restoreMessage(l10n, restoreResult)),

@@ -120,9 +120,14 @@ class BackupService {
   /// leave null/empty for an unencrypted backup. [directoryOverride] is
   /// mainly for tests (avoids needing the path_provider platform channel);
   /// production callers can omit it.
+  ///
+  /// [settings] are the Settings-screen choices to carry along (quiet hours,
+  /// code shredder, photo vault, alerts); Keyword Radar and cleanup are read
+  /// from the native side as before.
   Future<String> createBackup({
     String? passphrase,
     Directory? directoryOverride,
+    BackupSettings? settings,
   }) async {
     final notifications = await repository.getAllNotifications();
     final apps = await repository.getMonitoredApps();
@@ -162,6 +167,7 @@ class BackupService {
           apps.where((a) => a.isMonitored).map((a) => a.packageName).toList(),
       'priorityKeywords': keywords,
       'retentionDays': retentionDays,
+      if (settings != null) 'settings': settings.toJson(),
     };
 
     final jsonString = jsonEncode(backupData);
@@ -308,7 +314,7 @@ class BackupService {
         await repository.setRetentionDays(retentionDays);
       }
 
-      return BackupRestoreResult.success(counts);
+      return BackupRestoreResult.success(counts, settings: BackupSettings.fromBackup(data));
     } catch (e) {
       debugPrint('Restore failed: $e');
       return BackupRestoreResult.failure(RestoreFailure.restoreFailed);
@@ -340,10 +346,74 @@ class BackupRestoreResult {
   final int skippedCount;
   final RestoreFailure? failure;
 
-  const BackupRestoreResult._(this.isSuccess, this.restoredCount, this.skippedCount, this.failure);
+  /// The settings the backup carried, for the Settings screen to take on.
+  /// Null when the restore failed.
+  final BackupSettings? settings;
 
-  factory BackupRestoreResult.success(RestoreCounts counts) =>
-      BackupRestoreResult._(true, counts.restored, counts.skipped, null);
+  const BackupRestoreResult._(this.isSuccess, this.restoredCount, this.skippedCount, this.failure, this.settings);
 
-  factory BackupRestoreResult.failure(RestoreFailure reason) => BackupRestoreResult._(false, 0, 0, reason);
+  factory BackupRestoreResult.success(RestoreCounts counts, {BackupSettings? settings}) =>
+      BackupRestoreResult._(true, counts.restored, counts.skipped, null, settings);
+
+  factory BackupRestoreResult.failure(RestoreFailure reason) => BackupRestoreResult._(false, 0, 0, reason, null);
+}
+
+/// The settings a backup carries besides the notifications and the kept apps,
+/// so a new phone starts with the same Keyword Radar, cleanup, quiet hours,
+/// code shredder, photo vault and alerts. Anything a backup does not carry is
+/// null and left as it is on the phone: backups made before 2.0.4 hold only
+/// the keywords and the cleanup period.
+class BackupSettings {
+  const BackupSettings({
+    this.priorityKeywords,
+    this.retentionDays,
+    this.quietHoursEnabled,
+    this.quietHoursStart,
+    this.quietHoursEnd,
+    this.otpShredMinutes,
+    this.capturePhotos,
+    this.instantAlertsEnabled,
+  });
+
+  final List<String>? priorityKeywords;
+  final int? retentionDays;
+  final bool? quietHoursEnabled;
+
+  /// Minutes after midnight.
+  final int? quietHoursStart;
+  final int? quietHoursEnd;
+  final int? otpShredMinutes;
+  final bool? capturePhotos;
+  final bool? instantAlertsEnabled;
+
+  /// The backup's "settings" block. The keywords and the cleanup period live
+  /// at the top of the backup, where 2.0.0 put them, and are not repeated here.
+  Map<String, Object?> toJson() => {
+        'quietHoursEnabled': quietHoursEnabled,
+        'quietHoursStart': quietHoursStart,
+        'quietHoursEnd': quietHoursEnd,
+        'otpShredMinutes': otpShredMinutes,
+        'capturePhotos': capturePhotos,
+        'instantAlertsEnabled': instantAlertsEnabled,
+      }..removeWhere((_, value) => value == null);
+
+  /// Reads a decoded backup, ignoring anything missing or of the wrong type.
+  factory BackupSettings.fromBackup(Map<String, dynamic> data) {
+    final block = data['settings'];
+    final s = block is Map ? block : const {};
+    T? read<T>(Object? value) => value is T ? value : null;
+    int? minuteOfDay(Object? value) => value is int && value >= 0 && value < 24 * 60 ? value : null;
+    final keywords = data['priorityKeywords'];
+    return BackupSettings(
+      // An empty list is "nothing kept", not "clear my keywords" - as before.
+      priorityKeywords: keywords is List && keywords.isNotEmpty ? keywords.whereType<String>().toList() : null,
+      retentionDays: read<int>(data['retentionDays']),
+      quietHoursEnabled: read<bool>(s['quietHoursEnabled']),
+      quietHoursStart: minuteOfDay(s['quietHoursStart']),
+      quietHoursEnd: minuteOfDay(s['quietHoursEnd']),
+      otpShredMinutes: read<int>(s['otpShredMinutes']),
+      capturePhotos: read<bool>(s['capturePhotos']),
+      instantAlertsEnabled: read<bool>(s['instantAlertsEnabled']),
+    );
+  }
 }
