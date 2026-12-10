@@ -1145,3 +1145,94 @@ Emülatörde iki kayıp daha buldum:
   biliniyor; gerçek bir Xiaomi'de sınanmadı
 - Okunan ya da kaydırılıp kapatılan bildirim çubuktan gidince kurtarılamıyor.
   Arka planda anında kayıt için Xiaomi'de Otomatik başlatma hâlâ şart
+
+# Faz 16 — Sürüm 2.0.4: Sessiz hatalar
+
+2.0.1'in kodunu satır satır taradığımda bulduğum sessiz hataların neredeyse
+hepsi 2.0.3'te de duruyordu. 2.0.2 ve 2.0.3 dinleyiciyi değiştirmişti, bunlara
+dokunmamıştı. Bu sürüm onları kapatıyor. Büyük özellikleri bilerek sonraya
+bıraktım (D bölümü).
+
+## A. Gizlilik
+
+- Kod öğütücü bölünmüş kodları ("482 913", "482-913") da maskeliyor. Bu biçim
+  öğütmeden sonra metinde açık kalıyordu. Öğütme bitince ana ekran widget'ı
+  ve açık arşiv hemen yenileniyor
+- Tek bir bildirim silinince widget hemen yenileniyor; silinen bildirim ana
+  ekranda kalmıyor
+- Android 12 ve öncesinde kasa açıkken son uygulamalar kartı boş görünüyor
+  (FLAG_SECURE). Bu sürümlerde başka yolu olmadığı için ekran görüntüsü de
+  engelleniyor. Android 13 ve sonrasında yalnızca kart gizleniyor
+- CSV dışa aktarımında `=`, `+`, `-` ya da `@` ile başlayan hücreler düz
+  metin olarak yazılıyor. Başka bir uygulamadan gelen metin Excel'de formül
+  olarak çalışamıyor
+
+## B. Yedek ve ayarlar
+
+- Geri yükleme anahtar kelimeleri ve temizlik süresini Ayarlar'a da
+  yansıtıyor. Önceden yalnızca arka plana yazılıyordu: Ayarlar eskisini
+  gösteriyordu, sonra eklenen ilk kelime de geri yüklenen listeyi siliyordu
+- Yedek artık sessiz saatleri, kod öğütücü süresini, fotoğraf kasasını ve
+  anlık uyarıları da taşıyor; geri yüklemede hepsi Ayarlar'a dönüyor.
+  2.0.3 ve önceki sürümlerin yedekleri yine açılıyor; taşımadıkları ayarlara
+  dokunulmuyor
+- Bir uygulamayı izlemeyi kapatıp açmak o uygulamanın susturmasını artık
+  silmiyor
+- Geri yüklemeden sonra Uygulamalar listesi de yenileniyor
+
+## C. Anahtar Kelime Radarı ve listeler
+
+- Türkçe büyük harfler eşleşiyor: "iade" "İADE"yi, "ışık" "IŞIK"ı buluyor.
+  Türkçe harfsiz yazılmış mesajlar da bulunuyor ("odeme" ile "ÖDEME").
+  Eşleştirme kod çıkarıcının Türkçe katlamasıyla yapılıyor. Kelime sınırı da
+  `\b` yerine harf ve rakam komşuluğuyla denetleniyor, çünkü `\b`'yi
+  Android ile JVM farklı çiziyor
+- Başlığı ya da metni olmayan bildirimlerin tekrarları artık tekrar olarak
+  tanınıyor (SQL'de `NULL = NULL` hiçbir zaman doğru değil)
+- Widget'ın her satırı uygulamayı açıyor. Widget güncellemesi `goAsync()` ile
+  yapılıyor; süreç iş bitmeden kapanamıyor
+- Bildirimler'deki son kodlar şeridi filtrelerden bağımsız: "Fotoğraflar" ya
+  da "Okunmamış" seçilince yeni gelen kod kaybolmuyor
+- Uygulama çipleri, alfabetik ilk beş yerine en çok bildirim gelen beş
+  uygulamayı gösteriyor
+- "Bu ay" başlığı "Son 30 gün" oldu, çünkü baştan beri son 30 günü
+  gösteriyordu
+
+## D. Sonraya bıraktıklarım
+
+- Kural motoru, özet kutusu, hatırlatıcı: Otomatik temizleme bir bildirimi
+  kullanıcı görmeden silebilir. Önce bir tasarım ve bir önizleme ("bu kural
+  son 7 günde şunları yakalardı") gerekiyor
+- SQLCipher, gerçek applicationId, R8, mağazalar: applicationId ya da imza
+  anahtarı değişince mevcut kurulumlar güncellenemez. Bu yüzden ancak bir
+  mağaza kararıyla ve bir geçiş planıyla yapılabilir (yedekle, kaldır, yeni
+  sürümü kur, geri yükle)
+- Anlık uyarıda "Kodu kopyala": Küçük ve yararlı, ama kasa açıkken uyarının
+  kodu göstermemesi koşuluyla. Sıradaki iş bu
+- Performans (indeksler, sayma sorgusu, sohbet gruplama önbelleği): Arşiv on
+  binlerce bildirime çıkmadıkça fark edilmiyor. İndeksler de bir Room göçü
+  ve göç testi istiyor
+
+## E. Doğrulama
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** |
+| `flutter test` | **246 geçti** (önce 239) |
+| Kotlin birim testleri | **41/41 geçti** (önce 30) |
+| `flutter build apk --release` | Başarılı, 59,0 MB |
+| Android 16 emülatörü | "odeme" kelimesi eklendi; "ÖDEME alındı: 250 TL" SMS'i için öncelik uyarısı geldi |
+| | 5 dakikalık öğütme: "Dogrulama kodunuz: 482 913" gövdesi "••• •••" oldu ve "Kod imha edildi" etiketi göründü. Başlıktaki gönderen numarası "•••-•••1" oldu; düzeltildi (aşağıya bakın) |
+| | "Son 30 gün" başlığı göründü; uygulama çiplerinde en çok bildirim gelen Mesajlar başta (alfabetik sırada Shell başta olurdu) |
+
+## F. Hâlâ açık bırakılanlar
+
+- Widget satırlarına dokunma, CSV dışa aktarımı, Android 12 ve öncesindeki
+  FLAG_SECURE ve susturmanın korunması emülatörde elle denenmedi; bunlar kod
+  incelemesine dayanıyor
+- Geri yüklemenin ayarlara yansıması birim testleriyle sınandı, cihazda
+  denenmedi
+- Emülatördeki deneme, bölünmüş kod kalıbının "555-0501" gibi bir gönderen
+  numarasını da maskelediğini gösterdi ("•••-•••1"). Kalıp artık yalnızca tek
+  başına duran bir bölünmüş kodu yakalıyor; bu düzeltme birim testle sınandı.
+  Emülatörün depolaması dolu olduğu için son APK orada yeniden kurulamadı

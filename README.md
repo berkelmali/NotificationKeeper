@@ -8,7 +8,7 @@
 *Built with Flutter, Kotlin, Room DB and Material 3.*
 
 [![CI](https://github.com/berkelmali/NotificationKeeper/actions/workflows/ci.yml/badge.svg)](https://github.com/berkelmali/NotificationKeeper/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-2.0.3-6366F1)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.0.4-6366F1)](CHANGELOG.md)
 [![GitHub License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Dart SDK](https://img.shields.io/badge/Dart%20SDK-%5E3.10.7-02569B?logo=dart)](https://dart.dev)
 [![Kotlin](https://img.shields.io/badge/Kotlin-Android-7F52FF?logo=kotlin)](https://kotlinlang.org)
@@ -62,14 +62,14 @@ Four tabs, each answering one question:
 - **Auto-Masking Privacy**: Masked previews hide sensitive codes after copying to protect your privacy from shoulder surfers.
 
 ### 📡 3. Keyword Radar & Instant Alerts
-- **Priority Keyword Engine**: Define custom keywords (e.g., `urgent`, `bank`, `security`, `code`, `transfer`).
+- **Priority Keyword Engine**: Define custom keywords (e.g., `urgent`, `bank`, `security`, `code`, `transfer`). They are matched as whole words the way they are meant in Turkish and English: `iade` finds `İADE`, and `ödeme` also finds an SMS written without Turkish letters.
 - **Instant Local Alerts**: Receive prioritized heads-up notifications whenever high-priority keywords or OTP codes are intercepted.
 - **Allowed, or Said So**: From Android 13 an app must ask before it may post notifications. The app asks once, after first-run setup (and again whenever alerts are switched on). If Android blocks them, Settings says so under the alerts switch, with an *Allow* button that opens Android's own notification settings once the system will no longer ask — alerts never fail silently.
 
 ### 🔐 4. Security Vault
 - **A PIN of Its Own**: Turning the vault on starts with creating a 4–8 digit PIN — the vault's own registration. Only a salted PBKDF2-HMAC-SHA256 hash is stored, and five wrong tries start an escalating lockout (30 seconds up to an hour) that survives a restart.
 - **Fingerprint Unlock, Any Number of Fingers**: Every fingerprint saved in Android opens the vault, and *Add or manage fingerprints* goes straight to Android's own fingerprint list — apps cannot enrol fingers themselves. Unlocking runs through an Android Keystore key that Android destroys when another biometric is enrolled, so a finger added later is refused until the PIN has been entered. Weak (class 2) face unlock never opens it.
-- **Covers Everything**: The lock sits above the app's navigator, so a photo left open in the viewer or an open sheet stays hidden, and unlocking returns to the same screen. While the vault is on, the app switcher shows a blank card instead of the archive (Android 13+).
+- **Covers Everything**: The lock sits above the app's navigator, so a photo left open in the viewer or an open sheet stays hidden, and unlocking returns to the same screen. While the vault is on, the app switcher shows a blank card instead of the archive. Android 13 and later can hide just the card; on older versions the same protection also blocks screenshots while the vault is on.
 - **Forgot PIN**: The phone's screen lock confirms it is you, then you choose a new PIN — which makes the vault as strong as that screen lock, and Settings says so.
 - **Auto Re-Lock**: The vault re-locks itself after the app has been in the background for 30 seconds — it is not a once-per-boot prompt. Short enough to be a real lock, long enough that hopping to another app to type a captured code does not demand a fingerprint on the way back.
 - **Configurable Protection**: Toggle security on/off directly from Settings.
@@ -86,7 +86,7 @@ Four tabs, each answering one question:
 - **Date Range Picker**: Filter logs between specific start and end calendar dates.
 - **Multi-Tag System**: Add custom color-coded tags (`Important`, `Work`, `Personal`, `Finance`, `Social`, etc.).
 - **Starred Items**: Star critical notifications for quick bookmark access.
-- **Chronological Grouping**: Clean grouping by Today, Yesterday, This Week, This Month, and Older.
+- **Chronological Grouping**: Clean grouping by Today, Yesterday, This Week, the Last 30 Days, and Older.
 
 ### ⏳ 7. Granular App Controls & Quiet Hours
 - **Per-App Monitoring**: Selectively enable or disable notification recording for specific apps.
@@ -99,13 +99,13 @@ Four tabs, each answering one question:
 - **Starred Means Kept**: Neither automatic cleanup nor *Clear old notifications* ever removes a starred notification — or its photo.
 
 ### 💾 9. Backup, Restore & Export
-- **Encrypted Round-Trip Backups**: Export your entire archive, settings, and keyword radar to a portable `.nkbackup` file.
+- **Encrypted Round-Trip Backups**: Export your entire archive to a portable `.nkbackup` file, together with the kept apps and the settings: Keyword Radar, cleanup, quiet hours, code shredder, photo vault and alerts. Restoring puts them all back, in Settings too; backups from earlier versions still restore what they carry.
 - **AES-256-CBC Encryption, Authenticated**: Optional passphrase protection, with the keys stretched through PBKDF2-HMAC-SHA256 over a per-file random salt, and an HMAC-SHA256 over the whole file: a backup changed in any way is refused before anything is restored.
 - **No Duplicates**: Restoring the same backup twice — or onto the phone it came from — adds nothing; the message says how many were already there.
-- **Data Export**: Export notification records to **CSV** or **JSON** for external audits or spreadsheets.
+- **Data Export**: Export notification records to **CSV** or **JSON** for external audits or spreadsheets. A cell that a spreadsheet would read as a formula (starting with `=`, `+`, `-` or `@`) is written as plain text, since notification text comes from other apps.
 
 ### 📱 10. Native Home Screen Widget
-- **Launcher Widget**: Native Android AppWidget (`NotificationWidgetProvider`) displaying the 4 most recent notifications right on your home screen with real-time updates — or, while the vault is on, only that the archive is locked.
+- **Launcher Widget**: Native Android AppWidget (`NotificationWidgetProvider`) displaying the 4 most recent notifications right on your home screen with real-time updates — or, while the vault is on, only that the archive is locked. Tapping it anywhere opens the app.
 
 ### 🌐 11. Multi-Language Support & Material 3 Design
 - **Languages**: Full localization for English (`en`) and Turkish (`tr`), covering the Flutter UI as well as the alerts the native listener posts.
@@ -123,7 +123,7 @@ Four tabs, each answering one question:
 
 ### 🔥 13. Code Shredder — Ephemeral Verification Codes
 - **Self-Destructing OTPs**: A one-time code is useless a minute after it arrives but stays dangerous forever. Choose a shred window (5 minutes, 15 minutes, 1 hour, 1 day, or off) and expired codes destroy themselves.
-- **Real Destruction, Not Masking**: The digits are `UPDATE`d out of the database row — `extractedCode` is nulled and every 4-8 digit run in the title and body is replaced with bullets. They are gone from the archive, from CSV/JSON exports, and from any backup taken afterwards.
+- **Real Destruction, Not Masking**: The digits are `UPDATE`d out of the database row — `extractedCode` is nulled and every code in the title and body (4-8 digits in a row, or split in two like `482 913`) is replaced with bullets; the home screen widget and an open archive update at once. They are gone from the archive, from CSV/JSON exports, and from any backup taken afterwards.
 - **History Survives**: The notification row is kept, so the archive still records *that* a code arrived from an app at a given time. Only the secret is destroyed.
 - **Runs While Closed**: A WorkManager job shreds on a schedule; the app also runs a pass on launch and on every archive refresh, so nothing expired is ever drawn on screen.
 - **Off by Default**: Destroying data is never turned on behind a user's back.
@@ -208,7 +208,7 @@ flowchart TD
 - **Chats are grouped by app and by the name the app puts in the notification's title.** A contact renamed in the phone book starts a new chat, and an app that puts something other than the chat's name there groups less neatly.
 - The vault is an **access lock**: the archive sits in the app's private storage and is not separately encrypted, and *Forgot PIN* trusts the phone's screen lock.
 - Backups made **without a passphrase** carry no integrity check — anyone can read and change them. Set a passphrase for a file that will leave the phone.
-- The **Kotlin layer is mostly untested**: only the code extractor, the restore de-duplication and the capture memory have JVM unit tests. The listener, the workers, the widget and the Room migrations are covered by manual device testing only.
+- The **Kotlin layer is mostly untested**: only the code extractor, the keyword matcher, the code shredder's masking, the restore de-duplication and the capture memory have JVM unit tests. The listener, the workers, the widget and the Room migrations are covered by manual device testing only.
 
 ---
 
@@ -281,6 +281,8 @@ NotificationKeeper/
 │       │   │   ├── service/NotificationListener.kt     # Interceptor + Recall Radar
 │       │   │   ├── service/CodeExtractor.kt            # Finds the one-time code in a message
 │       │   │   ├── service/CaptureMemory.kt            # What was already taken from each notification
+│       │   │   ├── service/KeywordMatcher.kt           # Keyword Radar: whole words, Turkish-aware
+│       │   │   ├── service/TextFolding.kt              # Turkish-aware lower case, shared
 │       │   │   ├── service/NotificationImageStore.kt   # Keeps message photos (photo vault)
 │       │   │   ├── service/NotificationEvents.kt       # Live updates to the open archive
 │       │   │   ├── vault/BiometricGuard.kt             # Fingerprint unlock via a Keystore key
@@ -332,9 +334,9 @@ flutter test
 
 Test suite includes:
 - **`notification_model_test.dart`**: Model deserialization, copyWith, tags, OTP flags, plus the Recall Radar / Code Shredder columns (including rows written before the v7 migration).
-- **`notification_provider_test.dart`**: Archive filtering, the `recalled` filter mode, the guarantee that the shred pass runs *before* the archive is read — and never blocks it if it fails — and that an older reload finishing last never hides what just arrived.
-- **`backup_service_test.dart`**: AES-256 round-trip, per-backup random salt and IV, the MAC refusing a file with one changed character in its salt, IV, ciphertext or MAC (and a lowered iteration count), the iteration-count cap, restoring 2.0.0 (`NKENC2`) and legacy (pre-PBKDF2) backups, invalid passphrase rejection, skipped duplicates, corruption handling.
-- **`settings_provider_test.dart`**: SharedPreferences persistence for retention days, keyword radar, biometric flags, and the code-shred window; when the app asks Android for notification permission (once at first start, again when alerts are switched on, never while they are off) and when it says alerts are blocked.
+- **`notification_provider_test.dart`**: Archive filtering, the `recalled` filter mode, the guarantee that the shred pass runs *before* the archive is read — and never blocks it if it fails — that an older reload finishing last never hides what just arrived, and that the app chips put the busiest apps first.
+- **`backup_service_test.dart`**: AES-256 round-trip, per-backup random salt and IV, the MAC refusing a file with one changed character in its salt, IV, ciphertext or MAC (and a lowered iteration count), the iteration-count cap, restoring 2.0.0 (`NKENC2`) and legacy (pre-PBKDF2) backups, invalid passphrase rejection, skipped duplicates, corruption handling, and the Settings choices a backup carries (backups made before 2.0.4 carry only the keywords and cleanup).
+- **`settings_provider_test.dart`**: SharedPreferences persistence for retention days, keyword radar, biometric flags, and the code-shred window; when the app asks Android for notification permission (once at first start, again when alerts are switched on, never while they are off) and when it says alerts are blocked; taking on a restored backup, in Settings and on the native side, with a keyword added afterwards joining the restored ones.
 - **`app_info_model_test.dart`** / **`stats_model_test.dart`**: App preferences, snooze state, and the statistics aggregates (including a given day's count, for today versus yesterday).
 - **`conversation_test.dart`**: What counts as a message (group summaries never do), grouping by app and chat name — with "(2 messages)" counters stripped — and chats sorted by their latest message.
 - **`chat_time_test.dart`**: Chat times and day headers — a time today, *Yesterday*, a weekday within the week, a date after that — counted in calendar days.
@@ -349,7 +351,7 @@ Test suite includes:
 - **`accessibility_test.dart`**: The design audit — Chats, a chat with a deleted message, Notifications, Apps, Statistics, Settings and the notifications-not-arriving banner, each rendered in the dark and the light theme in Turkish with realistic data, against Flutter's text-contrast (WCAG AA), 48 dp touch-target and tap-label guidelines.
 - **`app_picker_screen_test.dart`**: The first-run picker — which apps start ticked, keeping and skipping, search, and that anyone already keeping an app is never asked.
 
-The Kotlin code extractor, the restore de-duplication and the capture memory have JVM unit tests of their own (run from `android/`):
+The Kotlin code extractor, keyword matcher, code shredder masking, restore de-duplication and capture memory have JVM unit tests of their own (run from `android/`):
 
 ```bash
 ./gradlew :app:testDebugUnitTest
@@ -358,6 +360,8 @@ The Kotlin code extractor, the restore de-duplication and the capture memory hav
 - **`CodeExtractorTest.kt`**: English and Turkish messages (upper case, without Turkish letters), codes before or after the word or split in two, and the traps — phone numbers, amounts, years, dates and times.
 - **`RestoreDedupTest.kt`**: Restoring onto the archive a backup came from adds nothing; only missing rows are added, in order; rows repeated inside a backup count once; same moment with different text, or the same text from another app, is kept.
 - **`CaptureMemoryTest.kt`**: The first post of a chat gives every message, a re-post only the new one, and a message that arrived late with an older time still counts; a message deleted from the archive is not taken again; each notification is remembered on its own and only the most recent ones are kept; the memory survives the app being stopped, and an unreadable one starts empty.
+- **`KeywordMatcherTest.kt`**: Turkish capitals (`İADE`, `IŞIK`) and messages without Turkish letters match the keyword as written; English stays English; only whole words count; keywords of several words or with symbols are found as written.
+- **`CodeShredderTest.kt`**: A code in one piece, or split in two by a space or a dash, loses every digit; a longer number such as an SMS sender is not read as a split code; short numbers stay.
 
 `flutter analyze` is clean — zero infos, warnings or errors.
 
