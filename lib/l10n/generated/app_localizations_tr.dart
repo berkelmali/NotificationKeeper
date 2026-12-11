@@ -123,7 +123,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get dateGroupThisWeek => 'Bu hafta';
 
   @override
-  String get dateGroupThisMonth => 'Bu ay';
+  String get dateGroupLast30Days => 'Son 30 gün';
 
   @override
   String get dateGroupOlder => 'Daha Eski';

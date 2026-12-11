@@ -124,7 +124,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dateGroupThisWeek => 'This week';
 
   @override
-  String get dateGroupThisMonth => 'This month';
+  String get dateGroupLast30Days => 'Last 30 days';
 
   @override
   String get dateGroupOlder => 'Older';

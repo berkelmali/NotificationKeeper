@@ -60,7 +60,7 @@ class _ArchiveScreenState extends State<ArchiveScreen> with AutomaticKeepAliveCl
     if (dateOnly == today) return l10n.dateGroupToday;
     if (dateOnly == yesterday) return l10n.dateGroupYesterday;
     if (now.difference(date).inDays < 7) return l10n.dateGroupThisWeek;
-    if (now.difference(date).inDays < 30) return l10n.dateGroupThisMonth;
+    if (now.difference(date).inDays < 30) return l10n.dateGroupLast30Days;
     return l10n.dateGroupOlder;
   }
 
@@ -177,7 +177,9 @@ class _ArchiveScreenState extends State<ArchiveScreen> with AutomaticKeepAliveCl
                 ),
               ),
             SliverToBoxAdapter(child: _Filters(provider: provider)),
-            SliverToBoxAdapter(child: RecentCodesWidget(notifications: provider.notifications)),
+            // Every recent code, whatever the filters below show: picking
+            // "Photos" or "Unread" used to make a fresh code disappear.
+            SliverToBoxAdapter(child: RecentCodesWidget(notifications: provider.allNotifications)),
             if (provider.isLoading)
               const SliverToBoxAdapter(child: ShimmerLoading())
             else if (provider.notifications.isEmpty)
@@ -273,7 +275,7 @@ class _Filters extends StatelessWidget {
       if (provider.allNotifications.any((n) => n.isRecalled)) ('recalled', l10n.filterRecalled, Icons.undo_rounded),
       ('tagged', l10n.filterTagged, Icons.label_outline_rounded),
     ];
-    final apps = provider.uniqueApps.take(5).toList();
+    final apps = provider.appsByActivity.take(5).toList();
 
     return SizedBox(
       height: 64,

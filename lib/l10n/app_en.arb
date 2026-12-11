@@ -42,7 +42,7 @@
   "dateGroupToday": "Today",
   "dateGroupYesterday": "Yesterday",
   "dateGroupThisWeek": "This week",
-  "dateGroupThisMonth": "This month",
+  "dateGroupLast30Days": "Last 30 days",
   "dateGroupOlder": "Older",
   "noNotificationsFound": "No notifications found",
   "tryDifferentSearchTerm": "Try a different search term",

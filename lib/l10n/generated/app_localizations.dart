@@ -314,11 +314,11 @@ abstract class AppLocalizations {
   /// **'This week'**
   String get dateGroupThisWeek;
 
-  /// No description provided for @dateGroupThisMonth.
+  /// No description provided for @dateGroupLast30Days.
   ///
   /// In en, this message translates to:
-  /// **'This month'**
-  String get dateGroupThisMonth;
+  /// **'Last 30 days'**
+  String get dateGroupLast30Days;
 
   /// No description provided for @dateGroupOlder.
   ///

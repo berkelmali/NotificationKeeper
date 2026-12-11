@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.example.notification_keeper.data.database.AppDatabase
+import com.example.notification_keeper.service.NotificationEvents
+import com.example.notification_keeper.widget.NotificationWidgetProvider
 
 /**
  * New feature B: "Code Shredder" — ephemeral verification codes.
@@ -15,8 +17,9 @@ import com.example.notification_keeper.data.database.AppDatabase
  *
  * So the user can pick a shred window (off / 5 min / 15 min / 1 hour / 1 day).
  * Once a captured code is older than that window, this pass destroys the digits
- * in place: `extractedCode` is nulled and every 4-8 digit run in the title and
- * body is replaced with bullets. The row itself survives, so the archive still
+ * in place: `extractedCode` is nulled and every code-shaped run in the title and
+ * body (4-8 digits, or a 3+3 code split by a space or a dash) is replaced with
+ * bullets. The row itself survives, so the archive still
  * records "a verification code arrived from this app at this time" — the
  * history stays intact, only the secret is gone.
  *
@@ -28,11 +31,19 @@ object CodeShredder {
     const val PREF_KEY = "otp_shred_minutes"
     const val WORK_NAME = "CodeShredRoutine"
 
-    private val digitRun = Regex("\\d{4,8}")
+    // Every shape CodeExtractor accepts as a code: 4-8 digits in a row, and a
+    // 3+3 code split by a space or a dash ("482 913", "482-913"). The split
+    // shape used to survive the shredder in plain text. Like the extractor, it
+    // must stand alone: in a number such as "555-0501" it is not a code.
+    private val codeShape = Regex("(?<!\\d)\\d{3}[ -]\\d{3}(?!\\d)|\\d{4,8}")
+    private val digit = Regex("\\d")
 
-    /** Replaces every 4-8 digit run with the same number of bullet characters. */
+    /**
+     * Replaces the digits of every code-shaped run with bullets, one for one,
+     * keeping a split code's space or dash ("482 913" becomes "••• •••").
+     */
     fun redact(value: String?): String? =
-        value?.replace(digitRun) { match -> "•".repeat(match.value.length) }
+        value?.replace(codeShape) { match -> match.value.replace(digit, "•") }
 
     /**
      * Shreds every captured code older than the configured window.
@@ -51,6 +62,12 @@ object CodeShredder {
         for (entity in dao.getShreddableCodes(cutoff)) {
             dao.shredCode(entity.id, redact(entity.title), redact(entity.content))
             shredded++
+        }
+        if (shredded > 0) {
+            // The home screen widget and an open archive would otherwise keep
+            // showing the code until something else refreshed them.
+            NotificationWidgetProvider.requestUpdate(context.applicationContext)
+            NotificationEvents.emit(NotificationEvents.UPDATED)
         }
         return shredded
     }

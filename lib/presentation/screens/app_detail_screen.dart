@@ -30,7 +30,7 @@ class AppDetailScreen extends StatelessWidget {
     if (days <= 0) return l10n.dateGroupToday;
     if (days == 1) return l10n.dateGroupYesterday;
     if (days < 7) return l10n.dateGroupThisWeek;
-    if (days < 30) return l10n.dateGroupThisMonth;
+    if (days < 30) return l10n.dateGroupLast30Days;
     return l10n.dateGroupOlder;
   }
 

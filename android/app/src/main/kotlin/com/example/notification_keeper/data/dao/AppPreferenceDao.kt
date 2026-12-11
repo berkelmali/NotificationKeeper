@@ -11,6 +11,11 @@ interface AppPreferenceDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(preference: AppPreferenceEntity)
 
+    // Switches keeping on or off and nothing else. A REPLACE of the whole row
+    // here used to clear the app's snooze as a side effect.
+    @Query("UPDATE app_preferences SET isMonitored = :isMonitored WHERE packageName = :packageName")
+    suspend fun updateMonitored(packageName: String, isMonitored: Boolean): Int
+
     @Query("SELECT * FROM app_preferences")
     suspend fun getAll(): List<AppPreferenceEntity>
     

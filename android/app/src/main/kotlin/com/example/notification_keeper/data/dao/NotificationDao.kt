@@ -35,13 +35,15 @@ interface NotificationDao {
     suspend fun getById(id: Long): NotificationEntity?
 
     // Check if a similar notification exists within the given time range
-    @Query("SELECT * FROM notifications WHERE packageName = :packageName AND title = :title AND content = :content AND timestamp > :timestampLimit LIMIT 1")
+    // IS, not =: a notification without a title (or text) has NULL there, and in
+    // SQL NULL = NULL is never true, so its re-posts were never seen as duplicates.
+    @Query("SELECT * FROM notifications WHERE packageName = :packageName AND title IS :title AND content IS :content AND timestamp > :timestampLimit LIMIT 1")
     suspend fun findDuplicate(packageName: String, title: String?, content: String?, timestampLimit: Long): NotificationEntity?
 
     // The same message is already kept: same app, same moment, and the same text -
     // or a text shredded since (a used code must not come back). Ignores the title,
     // which chat apps change as messages pile up ("Ayşe" -> "Ayşe (2 messages)").
-    @Query("SELECT id FROM notifications WHERE packageName = :packageName AND timestamp = :timestamp AND (content = :content OR codeShredded = 1) LIMIT 1")
+    @Query("SELECT id FROM notifications WHERE packageName = :packageName AND timestamp = :timestamp AND (content IS :content OR codeShredded = 1) LIMIT 1")
     suspend fun findSameMoment(packageName: String, timestamp: Long, content: String?): Long?
 
     @Query("SELECT COUNT(*) FROM notifications")

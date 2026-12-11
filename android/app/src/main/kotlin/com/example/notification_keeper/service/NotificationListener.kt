@@ -25,7 +25,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import android.util.Log
 import java.util.Calendar
-import java.util.regex.Pattern
 
 class NotificationListener : NotificationListenerService() {
     private val serviceScope = CoroutineScope(Dispatchers.IO)
@@ -157,6 +156,7 @@ class NotificationListener : NotificationListenerService() {
         val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()
         val messages = chatMessages(notification, text, sbn.postTime)
 
+        val keywords = priorityKeywords()
         val saved = mutableListOf<Saved>()
         captureLock.withLock {
             val items = if (messages.isNotEmpty()) {
@@ -186,7 +186,7 @@ class NotificationListener : NotificationListenerService() {
                 // 4. One-time code + Keyword Radar
                 val combinedContent = "${title.orEmpty()} ${item.text.orEmpty()}"
                 val extractedCode = CodeExtractor.extract(title, item.text)
-                val isPriorityFlagged = getKeywordPattern()?.matcher(combinedContent)?.find() ?: false
+                val isPriorityFlagged = KeywordMatcher.matches(combinedContent, keywords)
 
                 // 5. Create Entity
                 val entity = NotificationEntity(
@@ -509,14 +509,9 @@ class NotificationListener : NotificationListenerService() {
      * changes made in Settings take effect immediately without needing to restart the
      * listener service or bind to it from Flutter.
      */
-    private fun getKeywordPattern(): Pattern? {
-        val prefs = applicationContext.getSharedPreferences("notification_keeper_prefs", MODE_PRIVATE)
-        val keywords = prefs.getStringSet("priority_keywords", null)
-        if (keywords.isNullOrEmpty()) return null
-
-        val escaped = keywords.joinToString("|") { Pattern.quote(it) }
-        return Pattern.compile("(?i)\\b($escaped)\\b")
-    }
+    private fun priorityKeywords(): Set<String> =
+        applicationContext.getSharedPreferences("notification_keeper_prefs", MODE_PRIVATE)
+            .getStringSet("priority_keywords", null).orEmpty()
 
     /**
      * Merged from base.apk: feeds the "quiet hours" stat exposed via

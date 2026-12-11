@@ -41,7 +41,7 @@
   "dateGroupToday": "Bugün",
   "dateGroupYesterday": "Dün",
   "dateGroupThisWeek": "Bu hafta",
-  "dateGroupThisMonth": "Bu ay",
+  "dateGroupLast30Days": "Son 30 gün",
   "dateGroupOlder": "Daha Eski",
   "noNotificationsFound": "Bildirim bulunamadı",
   "tryDifferentSearchTerm": "Farklı bir arama terimi deneyin",

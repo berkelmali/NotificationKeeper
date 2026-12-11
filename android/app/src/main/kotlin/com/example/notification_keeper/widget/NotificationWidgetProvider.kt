@@ -26,74 +26,74 @@ import kotlinx.coroutines.launch
 class NotificationWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        for (widgetId in appWidgetIds) {
-            updateWidget(context, appWidgetManager, widgetId)
+        // Callbacks run on the main thread and must return quickly, so the
+        // database is read off it. goAsync keeps this broadcast - and with it
+        // the process - alive until every widget is drawn; a bare coroutine
+        // could be killed with the process before it finished.
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                for (widgetId in appWidgetIds) {
+                    updateWidget(context, appWidgetManager, widgetId)
+                }
+            } catch (e: Exception) {
+                // Leave the widget showing its last-known state rather than crashing it
+            } finally {
+                pending.finish()
+            }
         }
     }
 
-    private fun updateWidget(context: Context, appWidgetManager: AppWidgetManager, widgetId: Int) {
-        val views = RemoteViews(context.packageName, R.layout.widget_notification_keeper)
-
-        // Tapping the widget opens the app
+    private suspend fun updateWidget(context: Context, appWidgetManager: AppWidgetManager, widgetId: Int) {
+        // Tapping anywhere on the widget - the title or any row - opens the app
         val launchIntent = Intent(context, MainActivity::class.java)
         val pendingIntent = PendingIntent.getActivity(
             context, 0, launchIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        views.setOnClickPendingIntent(R.id.widget_title, pendingIntent)
 
-        // Show a lightweight loading state immediately, then fill in real data async
-        // (AppWidgetProvider callbacks run on the main thread and must return quickly,
-        // so the DB read happens off-thread and pushes a second update when ready).
-        appWidgetManager.updateAppWidget(widgetId, views)
+        val freshViews = RemoteViews(context.packageName, R.layout.widget_notification_keeper)
+        freshViews.setOnClickPendingIntent(R.id.widget_title, pendingIntent)
 
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                val freshViews = RemoteViews(context.packageName, R.layout.widget_notification_keeper)
-                freshViews.setOnClickPendingIntent(R.id.widget_title, pendingIntent)
+        val rowIds = intArrayOf(R.id.widget_row_1, R.id.widget_row_2, R.id.widget_row_3, R.id.widget_row_4)
+        for (id in rowIds) freshViews.setOnClickPendingIntent(id, pendingIntent)
+        freshViews.setOnClickPendingIntent(R.id.widget_empty_state, pendingIntent)
 
-                val rowIds = intArrayOf(R.id.widget_row_1, R.id.widget_row_2, R.id.widget_row_3, R.id.widget_row_4)
+        // While the vault is on, the home screen shows that the archive
+        // is locked - not what is in it.
+        val vaultOn = context.getSharedPreferences("notification_keeper_prefs", Context.MODE_PRIVATE)
+            .getBoolean(PREF_VAULT_ON, false)
+        val recent = if (vaultOn) emptyList() else
+            AppDatabase.getDatabase(context.applicationContext).notificationDao().getRecent(4)
 
-                // While the vault is on, the home screen shows that the archive
-                // is locked - not what is in it.
-                val vaultOn = context.getSharedPreferences("notification_keeper_prefs", Context.MODE_PRIVATE)
-                    .getBoolean(PREF_VAULT_ON, false)
-                val recent = if (vaultOn) emptyList() else
-                    AppDatabase.getDatabase(context.applicationContext).notificationDao().getRecent(4)
-
-                if (vaultOn) {
-                    freshViews.setViewVisibility(R.id.widget_empty_state, android.view.View.VISIBLE)
-                    freshViews.setTextViewText(R.id.widget_empty_state, context.getString(R.string.widget_locked))
-                    freshViews.setOnClickPendingIntent(R.id.widget_empty_state, pendingIntent)
-                    for (id in rowIds) {
-                        freshViews.setViewVisibility(id, android.view.View.GONE)
+        if (vaultOn) {
+            freshViews.setViewVisibility(R.id.widget_empty_state, android.view.View.VISIBLE)
+            freshViews.setTextViewText(R.id.widget_empty_state, context.getString(R.string.widget_locked))
+            for (id in rowIds) {
+                freshViews.setViewVisibility(id, android.view.View.GONE)
+            }
+        } else if (recent.isEmpty()) {
+            freshViews.setViewVisibility(R.id.widget_empty_state, android.view.View.VISIBLE)
+            for (id in rowIds) {
+                freshViews.setViewVisibility(id, android.view.View.GONE)
+            }
+        } else {
+            freshViews.setViewVisibility(R.id.widget_empty_state, android.view.View.GONE)
+            for (i in rowIds.indices) {
+                if (i < recent.size) {
+                    val n = recent[i]
+                    val snippet = (n.title ?: "").let { t ->
+                        if (t.isNotBlank()) "$t: ${n.content ?: ""}" else (n.content ?: "")
                     }
-                } else if (recent.isEmpty()) {
-                    freshViews.setViewVisibility(R.id.widget_empty_state, android.view.View.VISIBLE)
-                    for (id in rowIds) {
-                        freshViews.setViewVisibility(id, android.view.View.GONE)
-                    }
+                    freshViews.setViewVisibility(rowIds[i], android.view.View.VISIBLE)
+                    freshViews.setTextViewText(rowIds[i], snippet.take(60))
                 } else {
-                    freshViews.setViewVisibility(R.id.widget_empty_state, android.view.View.GONE)
-                    for (i in rowIds.indices) {
-                        if (i < recent.size) {
-                            val n = recent[i]
-                            val snippet = (n.title ?: "").let { t ->
-                                if (t.isNotBlank()) "$t: ${n.content ?: ""}" else (n.content ?: "")
-                            }
-                            freshViews.setViewVisibility(rowIds[i], android.view.View.VISIBLE)
-                            freshViews.setTextViewText(rowIds[i], snippet.take(60))
-                        } else {
-                            freshViews.setViewVisibility(rowIds[i], android.view.View.GONE)
-                        }
-                    }
+                    freshViews.setViewVisibility(rowIds[i], android.view.View.GONE)
                 }
-
-                appWidgetManager.updateAppWidget(widgetId, freshViews)
-            } catch (e: Exception) {
-                // Leave the widget showing its last-known state rather than crashing it
             }
         }
+
+        appWidgetManager.updateAppWidget(widgetId, freshViews)
     }
 
     companion object {

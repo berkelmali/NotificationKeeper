@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:app/data/repositories/notification_repository.dart';
 import 'package:app/data/services/alert_permission.dart';
+import 'package:app/data/services/backup_service.dart';
 import 'package:app/presentation/providers/settings_provider.dart';
 
 /// Android's answers, scripted: [answers] is what each dialog returns.
@@ -309,6 +312,88 @@ void main() {
       await settings.refreshAlertPermission();
 
       expect(settings.alertsBlocked, false);
+    });
+  });
+
+  group('Taking on a restored backup', () {
+    const channel = MethodChannel('com.example.notification_keeper/notifications');
+    late Map<String, Object?> native;
+
+    setUp(() {
+      native = {};
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+        native[call.method] = call.arguments;
+        return call.method == 'setOtpShredMinutes' ? 0 : true;
+      });
+    });
+
+    tearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
+    });
+
+    test('every choice the backup carried shows in Settings and reaches the native side', () async {
+      final settings = SettingsProvider();
+      await settings.loadSettings();
+
+      await settings.applyBackup(
+        const BackupSettings(
+          priorityKeywords: ['iade', 'son ödeme'],
+          retentionDays: 30,
+          quietHoursEnabled: true,
+          quietHoursStart: 23 * 60,
+          quietHoursEnd: 7 * 60 + 30,
+          otpShredMinutes: 15,
+          capturePhotos: false,
+          instantAlertsEnabled: false,
+        ),
+        NotificationRepository(),
+      );
+
+      expect(settings.priorityKeywords, ['iade', 'son ödeme']);
+      expect(settings.retentionDays, 30);
+      expect(settings.quietHoursEnabled, true);
+      expect(settings.quietHoursStart, const TimeOfDay(hour: 23, minute: 0));
+      expect(settings.quietHoursEnd, const TimeOfDay(hour: 7, minute: 30));
+      expect(settings.otpShredMinutes, 15);
+      expect(settings.capturePhotos, false);
+      expect(settings.instantAlertsEnabled, false);
+
+      expect((native['updateKeywords'] as Map)['keywords'], ['iade', 'son ödeme']);
+      expect((native['setRetentionDays'] as Map)['days'], 30);
+      expect(native['setQuietHours'], {'enabled': true, 'startHour': 23, 'startMinute': 0, 'endHour': 7, 'endMinute': 30});
+      expect((native['setOtpShredMinutes'] as Map)['minutes'], 15);
+      expect((native['setCapturePhotos'] as Map)['enabled'], false);
+      expect((native['setInstantAlertsEnabled'] as Map)['enabled'], false);
+
+      // And they survive the next app start.
+      final later = SettingsProvider();
+      await later.loadSettings();
+      expect(later.priorityKeywords, ['iade', 'son ödeme']);
+      expect(later.quietHoursStart, const TimeOfDay(hour: 23, minute: 0));
+    });
+
+    test('a keyword added after a restore joins the restored ones instead of replacing them', () async {
+      final settings = SettingsProvider();
+      await settings.loadSettings();
+      await settings.applyBackup(const BackupSettings(priorityKeywords: ['iade']), NotificationRepository());
+
+      await settings.addPriorityKeyword('kargo');
+
+      expect(settings.priorityKeywords, ['iade', 'kargo']);
+    });
+
+    test('what an older backup does not carry is left as it was', () async {
+      final settings = SettingsProvider();
+      await settings.loadSettings();
+      await settings.setOtpShredMinutes(60);
+      await settings.setQuietHoursEnabled(true);
+
+      await settings.applyBackup(const BackupSettings(priorityKeywords: ['acil'], retentionDays: 7), NotificationRepository());
+
+      expect(settings.otpShredMinutes, 60);
+      expect(settings.quietHoursEnabled, true);
+      expect(native.containsKey('setQuietHours'), false);
+      expect(native.containsKey('setOtpShredMinutes'), false);
     });
   });
 }

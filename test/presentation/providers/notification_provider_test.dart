@@ -314,4 +314,25 @@ void main() {
       provider.dispose();
     });
   });
+
+  group('App chips', () {
+    test('the busiest apps come first, ties alphabetically - not the alphabetically first ones', () async {
+      stored = [
+        row(id: 1, packageName: 'com.a.quiet'),
+        row(id: 2, packageName: 'com.whatsapp'),
+        row(id: 3, packageName: 'com.whatsapp'),
+        row(id: 4, packageName: 'com.whatsapp'),
+        row(id: 5, packageName: 'com.c.middle'),
+        row(id: 6, packageName: 'com.c.middle'),
+        row(id: 7, packageName: 'com.b.busy'),
+        row(id: 8, packageName: 'com.b.busy'),
+        row(id: 9, packageName: 'com.b.busy'),
+      ];
+      final provider = NotificationProvider();
+      await provider.fetchNotifications();
+
+      expect(provider.appsByActivity, ['com.b.busy', 'com.whatsapp', 'com.c.middle', 'com.a.quiet']);
+      provider.dispose();
+    });
+  });
 }
