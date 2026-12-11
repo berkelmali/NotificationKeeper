@@ -1236,3 +1236,47 @@ bıraktım (D bölümü).
   numarasını da maskelediğini gösterdi ("•••-•••1"). Kalıp artık yalnızca tek
   başına duran bir bölünmüş kodu yakalıyor; bu düzeltme birim testle sınandı.
   Emülatörün depolaması dolu olduğu için son APK orada yeniden kurulamadı
+
+# Faz 17 — Sürüm 2.0.5: Kodu uyarıdan kopyala
+
+Doğrulama kodu uyarısına "Kodu kopyala" düğmesi ekledim. Bankaya ya da
+e-Devlet'e girerken gelen kod, uygulamayı açmadan panoya alınabiliyor. Kasa
+açıkken ise uyarılar hiçbir şey göstermiyor.
+
+## A. Kodu kopyala
+
+- Kod uyarısında "Kodu kopyala" düğmesi var. Kod panoya gidiyor, uyarı
+  kapanıyor
+- Pano kaydı hassas olarak işaretleniyor. Android 13 ve sonrası kodu pano
+  önizlemesinde göstermiyor; bu işarete uyan klavyeler de onu önerilerine
+  almıyor. Android 12 ve öncesinde "Kod kopyalandı" yazısı çıkıyor
+- Kod yalnızca uygulamanın dışarıya kapalı kendi alıcısına gidiyor
+
+## B. Kasa açıkken sessiz uyarılar
+
+- Kasa açıkken uyarılar yalnızca bir şey geldiğini söylüyor. Kodu,
+  bildirimin başlığını ya da mesajı kimin sildiğini göstermiyor; "Kodu
+  kopyala" düğmesi de çıkmıyor. Widget ve son uygulamalar kartı zaten böyle
+  davranıyordu
+- Bir uyarının ne gösterebileceğine tek bir yerde karar veriliyor
+  (InstantAlertPlan) ve bu karar birim testleriyle sınanıyor
+
+## C. Doğrulama
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
+| `flutter test` | **246 geçti** |
+| Kotlin birim testleri | **46/46 geçti** (önce 41) |
+| `flutter build apk --release` | Başarılı, 59,0 MB |
+| Android 16 emülatörü, kasa kapalı | Uyarıda kod ve "Kodu kopyala" düğmesi vardı. Düğmeye basınca uyarı kapandı; uygulamaya yapıştırılan metin uyarıdaki kod (615204) oldu |
+| Kasa açık | Uyarı "Görmek için uygulamayı açın" dedi, düğme yoktu |
+| Kasa yeniden kapalı | Kod ve düğme geri geldi |
+
+## D. Hâlâ açık bırakılanlar
+
+- Emülatörün panosu bilgisayarın panosuyla eşitleniyor. İlk denemede, uzun
+  bir aradan sonra yapıştırılan metin bilgisayardan gelmişti. Kod hemen
+  yapıştırılınca doğru çıktı. Gerçek bir telefonda böyle bir eşitleme yok
+- Android 12 ve öncesindeki "Kod kopyalandı" yazısı denenmedi; emülatör
+  Android 16
