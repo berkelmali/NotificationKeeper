@@ -535,6 +535,11 @@ class NotificationListener : NotificationListenerService() {
             .apply()
     }
 
+    /** Whether the vault is on (set by MainActivity; the widget reads it too). */
+    private fun vaultOn(): Boolean =
+        applicationContext.getSharedPreferences(PREFS, MODE_PRIVATE)
+            .getBoolean(com.example.notification_keeper.widget.NotificationWidgetProvider.PREF_VAULT_ON, false)
+
     /** Photo vault switch, Settings > Photos. On by default. */
     private fun photoCaptureEnabled(): Boolean =
         applicationContext.getSharedPreferences("notification_keeper_prefs", MODE_PRIVATE)
@@ -573,11 +578,17 @@ class NotificationListener : NotificationListenerService() {
         val alertTitle = getString(
             if (isOtp) R.string.alert_code_title else R.string.alert_priority_title
         )
-        val alertText = when {
-            isOtp && !extractedCode.isNullOrBlank() ->
-                getString(R.string.alert_code_body, extractedCode)
-            else -> title ?: getString(R.string.alert_fallback_body)
+        // What it may say (see InstantAlertPlan): with the vault on, neither
+        // the code nor the title, and no "Copy code" button.
+        val plan = InstantAlertPlan.capture(isOtp, title, extractedCode, vaultOn())
+        val alertText = when (val body = plan.body) {
+            is InstantAlertPlan.Body.Code -> getString(R.string.alert_code_body, body.code)
+            is InstantAlertPlan.Body.Text -> body.text
+            InstantAlertPlan.Body.Locked -> getString(R.string.alert_locked_body)
+            InstantAlertPlan.Body.Fallback -> getString(R.string.alert_fallback_body)
         }
+        // Unique-ish ID per app so alerts from different apps don't overwrite each other
+        val notificationId = sourcePackage.hashCode()
 
         val launchIntent = Intent(applicationContext, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -589,19 +600,35 @@ class NotificationListener : NotificationListenerService() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val notification = NotificationCompat.Builder(applicationContext, ALERT_CHANNEL_ID)
+        val builder = NotificationCompat.Builder(applicationContext, ALERT_CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(alertTitle)
             .setContentText(alertText)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
-            .build()
+
+        // "Copy code": the code goes to the clipboard without opening the app.
+        // The intent is explicit and immutable, and only reaches our own
+        // unexported receiver.
+        plan.copyCode?.let { code ->
+            val copyIntent = Intent(applicationContext, CopyCodeReceiver::class.java).apply {
+                putExtra(CopyCodeReceiver.EXTRA_CODE, code)
+                putExtra(CopyCodeReceiver.EXTRA_NOTIFICATION_ID, notificationId)
+            }
+            val copyPending = PendingIntent.getBroadcast(
+                applicationContext,
+                notificationId,
+                copyIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            builder.addAction(0, getString(R.string.alert_copy_code), copyPending)
+        }
+        val notification = builder.build()
 
         try {
             val manager = getSystemService(NotificationManager::class.java)
-            // Unique-ish ID per alert so multiple instant alerts don't overwrite each other
-            manager?.notify(sourcePackage.hashCode(), notification)
+            manager?.notify(notificationId, notification)
         } catch (e: SecurityException) {
             // POST_NOTIFICATIONS not granted - silently skip, the notification is
             // already safely stored in the archive regardless.
@@ -632,8 +659,11 @@ class NotificationListener : NotificationListenerService() {
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(getString(R.string.recall_alert_title))
             .setContentText(
-                if (who.isNullOrBlank()) getString(R.string.recall_alert_body_generic)
-                else getString(R.string.recall_alert_body, who)
+                // Who deleted it - unless the vault is on (see InstantAlertPlan).
+                when (val body = InstantAlertPlan.recall(who, vaultOn())) {
+                    is InstantAlertPlan.Body.Text -> getString(R.string.recall_alert_body, body.text)
+                    else -> getString(R.string.recall_alert_body_generic)
+                }
             )
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)

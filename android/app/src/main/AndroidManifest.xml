@@ -50,6 +50,10 @@
             android:value="2" />
 
         <!-- New feature: home screen widget showing recent notifications -->
+        <!-- The "Copy code" button on a code alert. Only our own PendingIntent reaches it. -->
+        <receiver android:name="com.example.notification_keeper.service.CopyCodeReceiver"
+                  android:exported="false" />
+
         <receiver android:name="com.example.notification_keeper.widget.NotificationWidgetProvider"
                   android:exported="false">
             <intent-filter>

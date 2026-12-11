@@ -8,7 +8,7 @@
 *Built with Flutter, Kotlin, Room DB and Material 3.*
 
 [![CI](https://github.com/berkelmali/NotificationKeeper/actions/workflows/ci.yml/badge.svg)](https://github.com/berkelmali/NotificationKeeper/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-2.0.4-6366F1)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.0.5-6366F1)](CHANGELOG.md)
 [![GitHub License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Dart SDK](https://img.shields.io/badge/Dart%20SDK-%5E3.10.7-02569B?logo=dart)](https://dart.dev)
 [![Kotlin](https://img.shields.io/badge/Kotlin-Android-7F52FF?logo=kotlin)](https://kotlinlang.org)
@@ -64,6 +64,7 @@ Four tabs, each answering one question:
 ### 📡 3. Keyword Radar & Instant Alerts
 - **Priority Keyword Engine**: Define custom keywords (e.g., `urgent`, `bank`, `security`, `code`, `transfer`). They are matched as whole words the way they are meant in Turkish and English: `iade` finds `İADE`, and `ödeme` also finds an SMS written without Turkish letters.
 - **Instant Local Alerts**: Receive prioritized heads-up notifications whenever high-priority keywords or OTP codes are intercepted.
+- **Copy Code from the Alert**: A code alert has a *Copy code* button. The code goes to the clipboard, marked sensitive so Android 13+ keeps the digits out of its clipboard preview, and the alert clears — no need to open the app.
 - **Allowed, or Said So**: From Android 13 an app must ask before it may post notifications. The app asks once, after first-run setup (and again whenever alerts are switched on). If Android blocks them, Settings says so under the alerts switch, with an *Allow* button that opens Android's own notification settings once the system will no longer ask — alerts never fail silently.
 
 ### 🔐 4. Security Vault
@@ -73,6 +74,7 @@ Four tabs, each answering one question:
 - **Forgot PIN**: The phone's screen lock confirms it is you, then you choose a new PIN — which makes the vault as strong as that screen lock, and Settings says so.
 - **Auto Re-Lock**: The vault re-locks itself after the app has been in the background for 30 seconds — it is not a once-per-boot prompt. Short enough to be a real lock, long enough that hopping to another app to type a captured code does not demand a fingerprint on the way back.
 - **Configurable Protection**: Toggle security on/off directly from Settings.
+- **Quiet Alerts**: While the vault is on, alerts only say that something arrived — no code, no title, not who deleted a message, and no *Copy code* button.
 - **Widget Included**: While the vault is on, the home screen widget shows that the archive is locked instead of the latest notifications.
 
 ### 📊 5. Comprehensive Analytics & Heatmap
@@ -208,7 +210,7 @@ flowchart TD
 - **Chats are grouped by app and by the name the app puts in the notification's title.** A contact renamed in the phone book starts a new chat, and an app that puts something other than the chat's name there groups less neatly.
 - The vault is an **access lock**: the archive sits in the app's private storage and is not separately encrypted, and *Forgot PIN* trusts the phone's screen lock.
 - Backups made **without a passphrase** carry no integrity check — anyone can read and change them. Set a passphrase for a file that will leave the phone.
-- The **Kotlin layer is mostly untested**: only the code extractor, the keyword matcher, the code shredder's masking, the restore de-duplication and the capture memory have JVM unit tests. The listener, the workers, the widget and the Room migrations are covered by manual device testing only.
+- The **Kotlin layer is mostly untested**: only the code extractor, the keyword matcher, the code shredder's masking, what an alert may show, the restore de-duplication and the capture memory have JVM unit tests. The listener, the workers, the widget and the Room migrations are covered by manual device testing only.
 
 ---
 
@@ -282,6 +284,8 @@ NotificationKeeper/
 │       │   │   ├── service/CodeExtractor.kt            # Finds the one-time code in a message
 │       │   │   ├── service/CaptureMemory.kt            # What was already taken from each notification
 │       │   │   ├── service/KeywordMatcher.kt           # Keyword Radar: whole words, Turkish-aware
+│       │   │   ├── service/InstantAlertPlan.kt         # What an alert may show (quiet while the vault is on)
+│       │   │   ├── service/CopyCodeReceiver.kt         # The alert's "Copy code" button
 │       │   │   ├── service/TextFolding.kt              # Turkish-aware lower case, shared
 │       │   │   ├── service/NotificationImageStore.kt   # Keeps message photos (photo vault)
 │       │   │   ├── service/NotificationEvents.kt       # Live updates to the open archive
@@ -351,7 +355,7 @@ Test suite includes:
 - **`accessibility_test.dart`**: The design audit — Chats, a chat with a deleted message, Notifications, Apps, Statistics, Settings and the notifications-not-arriving banner, each rendered in the dark and the light theme in Turkish with realistic data, against Flutter's text-contrast (WCAG AA), 48 dp touch-target and tap-label guidelines.
 - **`app_picker_screen_test.dart`**: The first-run picker — which apps start ticked, keeping and skipping, search, and that anyone already keeping an app is never asked.
 
-The Kotlin code extractor, keyword matcher, code shredder masking, restore de-duplication and capture memory have JVM unit tests of their own (run from `android/`):
+The Kotlin code extractor, keyword matcher, code shredder masking, alert plan, restore de-duplication and capture memory have JVM unit tests of their own (run from `android/`):
 
 ```bash
 ./gradlew :app:testDebugUnitTest
@@ -362,6 +366,7 @@ The Kotlin code extractor, keyword matcher, code shredder masking, restore de-du
 - **`CaptureMemoryTest.kt`**: The first post of a chat gives every message, a re-post only the new one, and a message that arrived late with an older time still counts; a message deleted from the archive is not taken again; each notification is remembered on its own and only the most recent ones are kept; the memory survives the app being stopped, and an unreadable one starts empty.
 - **`KeywordMatcherTest.kt`**: Turkish capitals (`İADE`, `IŞIK`) and messages without Turkish letters match the keyword as written; English stays English; only whole words count; keywords of several words or with symbols are found as written.
 - **`CodeShredderTest.kt`**: A code in one piece, or split in two by a space or a dash, loses every digit; a longer number such as an SMS sender is not read as a split code; short numbers stay.
+- **`InstantAlertPlanTest.kt`**: A captured code is shown and can be copied; with the vault on an alert shows no code, title or sender and has no copy button; a code alert without a code falls back to the title, then to the generic text.
 
 `flutter analyze` is clean — zero infos, warnings or errors.
 
