@@ -22,6 +22,10 @@
     <string name="alert_code_body">%1$s — tap to view</string>
     <string name="alert_priority_title">Priority notification</string>
     <string name="alert_fallback_body">Tap to view in Notification Keeper</string>
+    <!-- While the vault is on, an alert names nothing of what arrived. -->
+    <string name="alert_locked_body">Open the app to see it</string>
+    <string name="alert_copy_code">Copy code</string>
+    <string name="code_copied">Code copied</string>
 
     <!-- New feature A: Recall Radar -->
     <string name="recall_alert_title">Deleted message saved</string>

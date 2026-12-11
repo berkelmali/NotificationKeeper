@@ -11,6 +11,9 @@
     <string name="alert_code_body">%1$s — görüntülemek için dokunun</string>
     <string name="alert_priority_title">Öncelikli bildirim</string>
     <string name="alert_fallback_body">Notification Keeper\'da görüntülemek için dokunun</string>
+    <string name="alert_locked_body">Görmek için uygulamayı açın</string>
+    <string name="alert_copy_code">Kodu kopyala</string>
+    <string name="code_copied">Kod kopyalandı</string>
 
     <!-- Yeni özellik A: Geri Çekme Radarı -->
     <string name="recall_alert_title">Silinen mesaj saklandı</string>
