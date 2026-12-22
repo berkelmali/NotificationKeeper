@@ -182,6 +182,41 @@ void main() {
     }
   });
 
+  testWidgets('a short chat keeps the reader\'s place just the same', (tester) async {
+    await open(tester, count: 20);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 250));
+    await tester.pumpAndSettle();
+    final (text, place) = middle(tester);
+    for (var id = 21; id <= 27; id++) {
+      await arrives(tester, message(id, read: false));
+      expect(tester.getCenter(find.text(text)), place, reason: 'message $id arrived');
+    }
+    expect(markedRead, isEmpty);
+
+    // Up there everything is deleted: the screen shows what is left.
+    for (var id = 1; id <= 20; id++) {
+      notifications.deleteWithUndo(id);
+    }
+    await tester.pumpAndSettle();
+    middle(tester);
+    await notifications.flushPendingDeletes();
+    await tester.pumpAndSettle();
+    await arrives(tester, message(28, read: false));
+    if (toLatest.evaluate().isNotEmpty) await tester.tap(toLatest);
+    await tester.pumpAndSettle();
+    expect(height(tester, 'Mesaj 28'), inInclusiveRange(0.85, 1));
+    expect(markedRead, containsAll([for (var id = 21; id <= 28; id++) id]));
+  });
+
+  testWidgets('of two messages that look the same, both are seen', (tester) async {
+    await open(tester, count: 40);
+    Map<String, Object?> same(int id) => {...message(id, text: 'Tamam', read: false), 'timestamp': 1700000000000 + 60000 * 41};
+    await arrives(tester, same(41));
+    expect(markedRead, {41});
+    await arrives(tester, same(42));
+    expect(markedRead, {41, 42});
+  });
+
   testWidgets('a message that comes in under a photo, or under the details, is unread until they close', (tester) async {
     await open(tester, messages: [message(1), message(2, text: '📷 Fotoğraf', image: '/none/a.jpg')]);
     final navigator = tester.state<NavigatorState>(find.byType(Navigator));

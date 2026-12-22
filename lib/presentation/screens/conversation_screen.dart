@@ -109,7 +109,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
   Timer? _tint;
 
   /// Where the list starts: at the message in this place or, once that is
-  /// deleted, the one before it. Null for the end of the chat.
+  /// deleted, the one before it. Null for the end of the chat. What is above it
+  /// fills the screen (see _list).
   _Place? _start;
 
   /// Changes when the list has to start afresh, from [_start].
@@ -192,6 +193,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
     if (wanted != null) {
       target!.isFound = true;
       _start = wanted.place;
+      _listKey = Object();
       _center(target);
     } else if (!_isAtEnd) {
       // What arrives from here on goes below the screen and moves nothing.
@@ -472,11 +474,12 @@ class _ConversationScreenState extends State<ConversationScreen> {
         app: hasSeveralApps ? context.appLabel(m.packageName) : null,
         tinted: isTarget && _tinted,
         query: query,
+        opensDetails: isWhole,
         onTap: isWhole
             ? () => NotificationDetailSheet.show(context, m, inChat: true)
             : () => setState(() => _goTo(m.id)),
       );
-      return isWhole ? _Seen(onSeen: () => _onSeen(m), child: bubble) : bubble;
+      return isWhole ? _Seen(messageId: m.id, onSeen: () => _onSeen(m), child: bubble) : bubble;
     }
 
     // Rows from the start on are laid out upwards from the bottom of the screen,
@@ -485,7 +488,19 @@ class _ConversationScreenState extends State<ConversationScreen> {
     final screenful = (MediaQuery.sizeOf(context).height / _lowestRow).ceil();
     final from = isWhole ? _start : null;
     final at = from == null ? 0 : items.indexWhere((i) => i is NotificationModel && !i.isAfter(from));
-    final start = math.max(0, math.min(at < 0 ? items.length : at, items.length - screenful));
+    var start = at < 0 ? items.length : at;
+    if (isWhole && _drawn != _listKey) {
+      start = math.max(0, math.min(start, items.length - screenful));
+      if (start > 0 && items[start] is String) start--;
+      // It stays at this row, whatever comes in below.
+      _start = start > 0 ? (items[start] as NotificationModel).place : null;
+    } else if (isWhole && start > 0 && items.length - start < screenful) {
+      // Fewer rows can fill the screen too, until some of them are deleted.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_scroll.hasClients || _scroll.position.maxScrollExtent > 0) return;
+        setState(() => _listKey = Object());
+      });
+    }
 
     // Clear of the gesture bar: Android draws apps edge to edge.
     final bottom = Space.lg + MediaQuery.paddingOf(context).bottom;
@@ -558,21 +573,33 @@ class _ToLatest extends StatelessWidget {
 /// Tells when [child] is drawn. A list also builds the rows that are about to
 /// come into sight, but only draws the ones that are.
 class _Seen extends SingleChildRenderObjectWidget {
+  final int messageId;
   final VoidCallback onSeen;
 
-  const _Seen({required this.onSeen, required super.child});
+  const _Seen({required this.messageId, required this.onSeen, required super.child});
 
   @override
-  RenderObject createRenderObject(BuildContext context) => _RenderSeen(onSeen);
+  RenderObject createRenderObject(BuildContext context) => _RenderSeen(messageId, onSeen);
 
   @override
-  void updateRenderObject(BuildContext context, _RenderSeen renderObject) => renderObject.onSeen = onSeen;
+  void updateRenderObject(BuildContext context, _RenderSeen renderObject) => renderObject
+    ..onSeen = onSeen
+    ..messageId = messageId;
 }
 
 class _RenderSeen extends RenderProxyBox {
+  int _messageId;
   VoidCallback onSeen;
 
-  _RenderSeen(this.onSeen);
+  _RenderSeen(this._messageId, this.onSeen);
+
+  /// A row is used again for the next message. When that one looks just the
+  /// same, nothing else would have it drawn.
+  set messageId(int value) {
+    if (value == _messageId) return;
+    _messageId = value;
+    markNeedsPaint();
+  }
 
   @override
   void paint(PaintingContext context, Offset offset) {
@@ -619,6 +646,9 @@ class _Bubble extends StatelessWidget {
   /// The message the chat was opened at stands out for a moment.
   final bool tinted;
 
+  /// A tap opens its details, rather than its place in the chat.
+  final bool opensDetails;
+
   /// What was searched for, to mark where the message says it.
   final String query;
   final VoidCallback onTap;
@@ -629,6 +659,7 @@ class _Bubble extends StatelessWidget {
     required this.sender,
     required this.app,
     required this.tinted,
+    required this.opensDetails,
     required this.query,
     required this.onTap,
   });
@@ -755,11 +786,11 @@ class _Bubble extends StatelessWidget {
                           ),
                           const SizedBox(width: Space.xs),
                         ],
-                        // A tap on the bubble shows what it said.
                         if (m.isEdited) ...[
                           Icon(Icons.edit_rounded, size: 16, color: muted),
                           Text(
-                            l10n.chatEdited,
+                            // The details have what it said before.
+                            opensDetails ? l10n.chatEdited : l10n.editedBadge,
                             style: context.text.labelMedium?.copyWith(color: muted, fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(width: Space.xs),

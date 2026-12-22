@@ -101,6 +101,9 @@ void main() {
     expect(find.text(l10n.chatSearchCount(1)), findsOneWidget);
     expect(find.text('Saat yedide'), findsOneWidget);
     expect(find.text('Saat dokuzda'), findsWidgets, reason: 'next to what it says now');
+    // A tap leads to its place in the chat, not to the original.
+    expect(find.text(l10n.editedBadge).hitTestable(), findsOneWidget);
+    expect(find.text(l10n.chatEdited).hitTestable(), findsNothing);
   });
 
   testWidgets('an answer stands on the right and offers no code to copy', (tester) async {
