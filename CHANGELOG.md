@@ -1421,3 +1421,131 @@ bölünüyordu.
   mesaja "silinmiş olabilir" denebiliyor
 - Önbellek temizliği yalnızca birim testlerle sınandı. Widget satırlarına
   dokunma ve Android 12 ile öncesi cihazda denenmedi
+
+---
+
+# Faz 19 — Sürüm 2.1.0: Düzenlenen mesajlar ve sohbetler
+
+Üç şey birden: Düzenlenen bir mesajın önceki hâli artık kaybolmuyor, sohbetler
+aranabiliyor ve istediğim gibi düzenlenebiliyor, bir uyarıya dokununca da
+arşivin başı değil, o mesajın kendisi açılıyor. Veritabanı 8. sürüme geçti;
+hiçbir kayıt kaybolmuyor. Yazdıklarımı üç kez gözden geçirdim; bulduğum hatalar
+da bu sürümde düzeldi.
+
+## A. Düzenlenen mesajlar ve kendi yanıtlarım
+
+- Bir mesaj düzenlenince arşivde iki mesaj oluşuyordu: eskisi ve yenisi. Artık
+  tek mesaj. Son hâlini gösteriyor, altında "Düzenlendi · Orijinali gör"
+  yazıyor; dokununca önceki bütün hâlleri açılıyor. Arama eski hâllerini de
+  buluyor
+- Düzenleme yeni bir uyarı çıkarmıyor, okunmuş mesajı okunmamış yapmıyor
+- Signal düzenlenen mesaja yeni bir saat veriyor. Üstünde daha eski bir mesaj
+  dururken düzenlenen mesaj "Gönderen sildi" diye işaretleniyordu; artık
+  işaretlenmiyor. Telefon çevrimdışıyken yazılıp geç gelen bir mesaj ise
+  düzenleme sanılmıyor
+- Düzenlemeden önce alınmış bir yedek geri yüklenince mesajın eski hâli ikinci
+  bir mesaj olarak eklenmiyor
+- Bildirimden verdiğim yanıt artık benim: sohbette sağda duruyor, uyarı
+  çıkarmıyor, silinmiş sayılmıyor ve birebir sohbeti grup gibi göstermiyor
+- 2.0.5'e kadar kodla birlikte silinen gönderen adları, kaydın içinde hâlâ
+  varsa geri geliyor
+
+## B. Sohbetler
+
+- Sohbetlerde arama bulunan mesajı gösteriyor ve sohbeti tam orada açıyor;
+  mesaj ne kadar eskide olursa olsun. Sohbetin içinde de arama var, sonuca
+  dokununca çevresindeki mesajlarla birlikte görünüyor
+- Bir sohbete uzun basınca: kendi verdiğim ad, en üste sabitleme, gizleme ve
+  aynı kişinin iki sohbetini birleştirme (WhatsApp ile Telegram, ya da iki
+  numara). Birleşen sohbette her mesaj hangi uygulamadan geldiğini söylüyor.
+  Hepsi geri alınabiliyor; arşivin kendisi değişmiyor. Yedek bunları da
+  taşıyor
+- Sohbetin menüsünden: silinen mesajlar, bağlantılar ve fotoğraflar ayrı ayrı;
+  sohbeti metin olarak paylaşma; mesajın geldiği uygulamayı açma
+- "Tümünü okundu işaretle" yalnızca ekranda duran listeyi işaretliyor ve geri
+  alınabiliyor
+- Bir mesaj ancak ekranda göründükten sonra okundu sayılıyor. Yukarıda eski
+  mesajları okurken yeni mesaj gelince yerim kaymıyor, sohbet kısa olsa da;
+  okunmamış sayısını taşıyan bir düğme en alta götürüyor
+
+## C. Uyarılar, widget ve kodlar
+
+- Uyarıya ya da widget'taki satıra dokununca o mesaj açılıyor. Kasa
+  kilitliyse önce PIN soruluyor, mesaj ondan sonra açılıyor
+- Arka arkaya iki uyarıya dokununca yalnızca sonuncusu açık kalıyor; Geri tuşu
+  hepsinin içinden geçirmiyor
+- Kod nereden kopyalanırsa kopyalansın "hassas" işaretiyle kopyalanıyor:
+  Android 13 ve sonrası onu pano önizlemesinde göstermiyor
+
+## D. Kasa
+
+- Uygulama arka planda ne kadar kalınca kilitleneceği seçilebiliyor: hemen,
+  30 saniye, 1 dakika ya da 5 dakika. "Şimdi kilitle" beklemiyor
+- Yanlış PIN'den sonraki bekleme telefonun saatine bakıyordu; saat ileri
+  alınınca bitiyordu. Artık telefonun açık kaldığı süreye bakıyor. Arka
+  plandan dönerken de öyle: saati geri almak kasayı açık tutmuyor
+- Kilit ekranında Geri tuşu alttaki ekranları tek tek kapatıyordu; artık
+  uygulamadan çıkıyor, PIN'den sonra her şey yerinde
+
+## E. Duraklatma
+
+- "Ertele" telefonu susturuyor sanılıyordu. Artık ne yaptığını söylüyor:
+  Saklama duraklatılıyor. Uygulamalar sekmesi ne zamana kadar olduğunu
+  yazıyor
+- Duraklatma bitince, o sırada gelip hâlâ bildirim gölgesinde duranlar yine de
+  saklanıyordu; artık saklanmıyor. Duraklatma sırasında yazılmış bir mesaj
+  ya da düzenlemenin metni, sonradan gelen bir bildirimin içinde olsa da
+  dışarıda kalıyor
+- Buradan açtığım bir sohbet uygulamasında mesajı okuyunca uygulama kendi
+  bildirimini kaldırıyor. Bu, gönderen silmiş gibi görünüyordu; açtıktan sonra
+  bir dakika boyunca sayılmıyor
+
+## F. Küçük düzeltmeler
+
+- Ekran okuyucu açıkken "Tümünü okundu işaretle" 20 saniye boyunca geri
+  alınabiliyor
+- Bir aramadan açılan ekran kapanınca klavye kendiliğinden geri geliyordu
+- Uygulama listesinden uçan uygulama simgesi yanlış yere konuyordu
+- Sohbetler sekmesindeki sayı, hiçbir sohbette olmayan bildirimleri de
+  sayıyor, bu yüzden hiç sıfırlanmayabiliyordu
+
+## G. Doğrulama
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
+| `flutter test` | **418 geçti** (önce 296) |
+| Kotlin birim testleri | **153/153 geçti** (önce 109) |
+| `flutter build apk --release` | Başarılı, 60,2 MB; internet izni yok |
+| 2.0.6'nın üstüne kurulum, Android 16 emülatörü | 212 kaydın hepsi yerinde |
+| Düzenlenen mesaj, Telegram'ın ve Signal'in yoluyla | İkisinde de tek mesaj, "Orijinali gör" ilk hâlini açıyor; hiçbir şey silinmiş sayılmadı |
+| Bildirimden verilen yanıt | Sağda, uyarısız |
+| Uyarıya ve widget satırına dokunma | O mesaj açıldı, iki uyarıdan sonuncusu açık kaldı |
+| Yukarıda okurken gelen mesajlar | 33 mesajlık ve 14 mesajlık sohbette yer kaymadı, düğme sayıyı gösterdi |
+| Ad verme, birleştirme, ayırma, sabitleme, gizleme | Yeniden başlatınca da yerinde |
+| Duraklatma | O sırada gelen mesaj hâlâ gölgede dururken duraklatma bitti: Saklanmadı. O sırada yapılan düzenleme de. Sonraki mesajlar saklandı |
+| Kasa: 35 saniye uzakta, bu arada saat 35 saniye geri | Kilitlendi; 5 saniyelik ayrılmada kilitlenmedi |
+| Kasa: kilitliyken gelen kod uyarısı | "Uygulamayı açıp gör" yazdı, dokununca PIN sordu, PIN'den sonra o mesajı açtı |
+| Kasa: Geri tuşu ve geri kaydırma, altta sohbet açıkken | Uygulamadan çıktı, dönünce kilit duruyordu, PIN'den sonra aynı sohbet açıktı |
+| Kasa: yanlış PIN beklemesi sürerken saat 1 saat ileri | 1:00'dan saymaya devam etti (0:56) |
+| Kasa: bekleme sürerken telefon yeniden başlatıldı | Bekleme baştan başladı, bitince doğru PIN açtı |
+| Metin olarak paylaşma, bağlantılar, silinenler, fotoğraflar, "Mesajlar'ı aç" | Hepsi açıldı; açılamayan uygulama için bunu söylüyor |
+| "Tümünü okundu işaretle" | Süzülmüş listede yalnızca oradakileri işaretledi, geri alma çalıştı |
+
+## H. Hâlâ açık bırakılanlar
+
+- Düzenleme ancak bildirim hâlâ duruyorken görülüyor: Okunduktan ya da
+  kaydırıldıktan sonra düzenlenen mesajı Android bana hiç söylemiyor. Aynı
+  anda düzenlenen iki mesajın hangisinin hangisi olduğu da bilinemiyor; o
+  zaman yeni metin ayrı bir mesaj olarak kalıyor
+- Tepkiler (❤️ gibi) hâlâ düz yazı olarak geliyor. Tepki verilen mesaj çoğu
+  zaman benimki, o da arşivde yok; bu yüzden mesajın üstünde rozet olarak
+  gösterilemiyor
+- Telegram'ın ve Signal'in düzenlemeyi nasıl gönderdiğini kaynaklarından
+  biliyorum, emülatörde de o biçimde denedim. WhatsApp kapalı kaynak; orada
+  ne olduğunu ancak gerçek kullanım gösterir
+- Gizlenen sohbetler gizli değil, yalnızca yoldan çekilmiş: Listenin sonunda
+  duruyorlar, arama da buluyor. Saklamak için kasa var
+- PIN beklemesi, bittiği görülmeden telefon yeniden başlatılırsa baştan
+  başlıyor. Saate güvenmek beklemeyi atlatmanın yolu olurdu
+- Gerçek bir Xiaomi'de ve Android 15 ile öncesinde denenmedi
