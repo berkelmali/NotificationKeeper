@@ -23,9 +23,9 @@ import 'vault_setup_screen.dart';
 /// biometric-only lock) it unlocks through Android's own prompt and then
 /// offers, once, to add a PIN.
 ///
-/// The app locks when it starts and again after [relockAfter] in the
-/// background. Switching the vault on does not lock you out of the screen you
-/// are on.
+/// The app locks when it starts, again after [VaultProvider.relockAfter] in the
+/// background, and at once with [VaultProvider.lockNow]. Switching the vault on
+/// does not lock you out of the screen you are on.
 class VaultLockScreen extends StatefulWidget {
   /// The app's navigator, as handed to [MaterialApp.builder].
   final Widget child;
@@ -34,20 +34,9 @@ class VaultLockScreen extends StatefulWidget {
   /// once the lock is out of the way.
   final GlobalKey<NavigatorState> navigatorKey;
 
-  /// How long the app may sit in the background before the vault re-locks.
-  final Duration relockAfter;
+  const VaultLockScreen({super.key, required this.child, required this.navigatorKey});
 
-  const VaultLockScreen({
-    super.key,
-    required this.child,
-    required this.navigatorKey,
-    this.relockAfter = defaultRelockAfter,
-  });
-
-  /// Not zero: glancing at another app to type a captured code, or picking a
-  /// backup file, briefly backgrounds this one, and a PIN on every return
-  /// would make the app hostile to its own core use case.
-  static const Duration defaultRelockAfter = Duration(seconds: 30);
+  static const Duration defaultRelockAfter = VaultProvider.defaultRelockAfter;
 
   /// The allowance for a trip to Android's fingerprint settings that the app
   /// itself started: adding a finger takes longer than [defaultRelockAfter], and
@@ -99,17 +88,22 @@ class _VaultLockScreenState extends State<VaultLockScreen> with WidgetsBindingOb
     return context.read<VaultProvider>().hasPin || context.read<SettingsProvider>().biometricLockEnabled;
   }
 
+  /// Tells the rest of the app whether it can be seen, and is told to lock.
+  late final ValueNotifier<bool> _lockState = context.read<VaultProvider>().locked;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _locked = _vaultOn;
+    _lockState.value = _locked = _vaultOn;
+    _lockState.addListener(_lockRequested);
     if (_locked) WidgetsBinding.instance.addPostFrameCallback((_) => _onLocked());
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _lockState.removeListener(_lockRequested);
     _lockoutTicker?.cancel();
     super.dispose();
   }
@@ -142,7 +136,8 @@ class _VaultLockScreenState extends State<VaultLockScreen> with WidgetsBindingOb
         final since = _backgroundedAt;
         _backgroundedAt = null;
         final enrolling = context.read<VaultProvider>().takeEnrollmentTrip();
-        final allowance = enrolling ? VaultLockScreen.enrollmentTripAllowance : widget.relockAfter;
+        final allowance =
+            enrolling ? VaultLockScreen.enrollmentTripAllowance : context.read<VaultProvider>().relockAfter;
         if (VaultLockScreen.shouldRelock(since, DateTime.now(), after: allowance)) _lock();
         break;
       case AppLifecycleState.inactive:
@@ -151,12 +146,19 @@ class _VaultLockScreenState extends State<VaultLockScreen> with WidgetsBindingOb
     }
   }
 
-  void _lock() {
+  void _lock({bool prompt = true}) {
     setState(() {
       _locked = true;
       _error = null;
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) => _onLocked());
+    _lockState.value = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _onLocked(prompt: prompt));
+  }
+
+  /// "Lock now". Android's fingerprint prompt stays away until it is asked for:
+  /// whoever has just locked the vault does not want it open again.
+  void _lockRequested() {
+    if (_lockState.value && !_locked && _vaultOn) _lock(prompt: false);
   }
 
   void _unlock() {
@@ -168,12 +170,14 @@ class _VaultLockScreenState extends State<VaultLockScreen> with WidgetsBindingOb
       _forgotProblem = null;
       _lockoutLeft = null;
     });
+    _lockState.value = false;
   }
 
-  Future<void> _onLocked() async {
+  Future<void> _onLocked({bool prompt = true}) async {
     if (!mounted) return;
     final vault = context.read<VaultProvider>();
     _startLockoutTicker(vault.lockoutRemaining);
+    if (!prompt) return;
     if (!vault.hasPin) return _legacyUnlock();
     _promptBiometricIfReady();
   }
@@ -385,9 +389,7 @@ class _VaultLockScreenState extends State<VaultLockScreen> with WidgetsBindingOb
     final legacyLock = context.select<SettingsProvider, bool>((s) => s.biometricLockEnabled);
     final vaultOn = vault.hasPin || legacyLock;
     _syncVaultState(vaultOn);
-    // Switched off from Settings while open: nothing left to lock.
-    if (!vaultOn) _locked = false;
-    final locked = _locked;
+    final locked = vaultOn && _locked;
 
     return Stack(
       fit: StackFit.expand,

@@ -1291,6 +1291,32 @@ class _VaultCardState extends State<_VaultCard> with WidgetsBindingObserver {
     if (changed == true && mounted) _snack(l10n.vaultPinChanged);
   }
 
+  static String _relockLabel(AppLocalizations l10n, Duration after) {
+    if (after == Duration.zero) return l10n.vaultRelockAtOnce;
+    return after.inSeconds < 60 ? l10n.vaultRelockSeconds(after.inSeconds) : l10n.vaultRelockMinutes(after.inMinutes);
+  }
+
+  Future<void> _chooseRelock(VaultProvider vault) async {
+    final l10n = AppLocalizations.of(context)!;
+    final chosen = await showDialog<Duration>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text(l10n.vaultRelockTitle),
+        children: [
+          for (final after in VaultProvider.relockChoices)
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: Space.xl),
+              title: Text(_relockLabel(l10n, after)),
+              trailing: after == vault.relockAfter ? Icon(Icons.check_rounded, color: ctx.colors.primary) : null,
+              selected: after == vault.relockAfter,
+              onTap: () => Navigator.pop(ctx, after),
+            ),
+        ],
+      ),
+    );
+    if (chosen != null) await vault.setRelockAfter(chosen);
+  }
+
   Future<void> _toggleBiometric(bool on) async {
     final l10n = AppLocalizations.of(context)!;
     final vault = context.read<VaultProvider>();
@@ -1326,6 +1352,23 @@ class _VaultCardState extends State<_VaultCard> with WidgetsBindingObserver {
             value: on,
             onChanged: _toggleVault,
           ),
+          if (on) ...[
+            ListTile(
+              leading: icon(Icons.lock_clock_rounded, true),
+              title: Text(l10n.vaultRelockTitle),
+              subtitle: Text(
+                _relockLabel(l10n, vault.relockAfter),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => _chooseRelock(vault),
+            ),
+            ListTile(
+              leading: icon(Icons.lock_outline_rounded, true),
+              title: Text(l10n.vaultLockNow),
+              onTap: vault.lockNow,
+            ),
+          ],
           if (vault.hasPin)
             ListTile(
               leading: icon(Icons.pin_rounded, true),

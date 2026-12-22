@@ -6,6 +6,7 @@ import '../providers/app_list_provider.dart';
 import '../providers/notification_provider.dart';
 import '../providers/stats_provider.dart';
 import '../theme/app_tokens.dart';
+import '../util/chat_time.dart';
 import '../widgets/activity_card.dart';
 import '../widgets/app_icon_widget.dart';
 import '../widgets/app_search_field.dart';
@@ -184,9 +185,14 @@ class _AppRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final subtitle = count > 0
-        ? l10n.appsNotificationCount(count)
-        : (app.isMonitored ? l10n.appsNothingKeptYet : null);
+    final locale = Localizations.localeOf(context).toString();
+    final paused = app.isMonitored && app.isSnoozed;
+    // Switched on, but nothing is being saved: that has to show.
+    final subtitle = paused
+        ? l10n.pausedUntil(pauseEnd(app.snoozedUntil!, locale))
+        : count > 0
+            ? l10n.appsNotificationCount(count)
+            : (app.isMonitored ? l10n.appsNothingKeptYet : null);
 
     return ListTile(
       leading: Hero(
@@ -194,7 +200,9 @@ class _AppRow extends StatelessWidget {
         child: AppIconWidget(packageName: app.packageName, appName: app.appName, size: 40),
       ),
       title: Text(app.appName, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: subtitle == null ? null : Text(subtitle),
+      subtitle: subtitle == null
+          ? null
+          : Text(subtitle, style: paused ? TextStyle(color: context.tokens.recalled, fontWeight: FontWeight.w600) : null),
       // Labelled, so a screen reader says which app the switch keeps.
       trailing: Semantics(
         label: l10n.appsKeepToggle(app.appName),

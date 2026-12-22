@@ -151,22 +151,19 @@ class AppLocalizationsTr extends AppLocalizations {
   String get filterByDateRange => 'Tarih aralığına göre filtrele';
 
   @override
-  String get snoozedLabel => 'Susturuldu';
+  String get snoozeTooltip => 'Saklamayı duraklat';
 
   @override
-  String get snoozeTooltip => 'Bu uygulamayı sustur';
+  String get snooze1Hour => '1 saat duraklat';
 
   @override
-  String get snooze1Hour => '1 saat sustur';
+  String get snooze8Hours => '8 saat duraklat';
 
   @override
-  String get snooze8Hours => '8 saat sustur';
+  String get snooze24Hours => '24 saat duraklat';
 
   @override
-  String get snooze24Hours => '24 saat sustur';
-
-  @override
-  String get cancelSnooze => 'Susturmayı iptal et';
+  String get cancelSnooze => 'Saklamaya devam et';
 
   @override
   String get statStarred => 'Yıldızlı';
@@ -176,12 +173,12 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String appUnsnoozed(String appName) {
-    return '$appName susturması kaldırıldı';
+    return '$appName yeniden saklanıyor';
   }
 
   @override
   String appSnoozed(String appName) {
-    return '$appName susturuldu';
+    return '$appName duraklatıldı. Bu sürede gelenler saklanmayacak.';
   }
 
   @override
@@ -1156,4 +1153,76 @@ class AppLocalizationsTr extends AppLocalizations {
   String durationHours(int count) {
     return '$count sa';
   }
+
+  @override
+  String get chatSearchAction => 'Bu sohbette ara';
+
+  @override
+  String chatSearchCount(int count) {
+    return '$count mesaj bulundu';
+  }
+
+  @override
+  String chatSearchNone(String query) {
+    return 'Bu sohbette \"$query\" geçmiyor';
+  }
+
+  @override
+  String chatPhotoCount(int count) {
+    return '$count fotoğraf';
+  }
+
+  @override
+  String get chatShareAction => 'Metin olarak paylaş';
+
+  @override
+  String get chatShareFailed => 'Sohbet paylaşılamadı';
+
+  @override
+  String get showInChatAction => 'Sohbette göster';
+
+  @override
+  String openAppAction(String app) {
+    return '$app uygulamasını aç';
+  }
+
+  @override
+  String appNotOpened(String app) {
+    return '$app açılamadı. Bu telefondan kaldırılmış olabilir.';
+  }
+
+  @override
+  String get markAllReadAction => 'Tümünü okundu işaretle';
+
+  @override
+  String markedReadCount(int count) {
+    return '$count bildirim okundu işaretlendi';
+  }
+
+  @override
+  String pausedUntil(String time) {
+    return 'Duraklatıldı, bitiş: $time';
+  }
+
+  @override
+  String get pauseExplained => 'Duraklatılmışken gelenler saklanmaz.';
+
+  @override
+  String get vaultRelockTitle => 'Uygulamadan çıkınca kilitle';
+
+  @override
+  String get vaultRelockAtOnce => 'Hemen';
+
+  @override
+  String vaultRelockSeconds(int count) {
+    return '$count saniye sonra';
+  }
+
+  @override
+  String vaultRelockMinutes(int count) {
+    return '$count dakika sonra';
+  }
+
+  @override
+  String get vaultLockNow => 'Şimdi kilitle';
 }

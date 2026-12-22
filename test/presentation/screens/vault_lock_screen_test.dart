@@ -11,10 +11,13 @@ import 'package:app/presentation/screens/vault_lock_screen.dart';
 /// driven without the platform channel or the PBKDF2 isolate (both covered
 /// by their own tests).
 class _FakeVault extends VaultProvider {
-  _FakeVault({this.pin});
+  _FakeVault({this.pin, this.relockAfter = VaultProvider.defaultRelockAfter});
 
   String? pin;
   int _wrong = 0;
+
+  @override
+  final Duration relockAfter;
 
   @override
   bool get hasPin => pin != null;
@@ -85,11 +88,7 @@ void main() {
   group('The lock over the app', () {
     late GlobalKey<NavigatorState> navigatorKey;
 
-    Future<void> pumpApp(
-      WidgetTester tester,
-      _FakeVault vault, {
-      Duration relockAfter = VaultLockScreen.defaultRelockAfter,
-    }) async {
+    Future<void> pumpApp(WidgetTester tester, _FakeVault vault) async {
       navigatorKey = GlobalKey<NavigatorState>();
       await tester.pumpWidget(MultiProvider(
         providers: [
@@ -101,11 +100,7 @@ void main() {
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          builder: (context, navigator) => VaultLockScreen(
-            navigatorKey: navigatorKey,
-            relockAfter: relockAfter,
-            child: navigator!,
-          ),
+          builder: (context, navigator) => VaultLockScreen(navigatorKey: navigatorKey, child: navigator!),
           home: const Scaffold(body: Text('Archive home')),
         ),
       ));
@@ -171,7 +166,7 @@ void main() {
     });
 
     testWidgets('re-locking also hides a screen left open on top, and unlocking returns to it', (tester) async {
-      await pumpApp(tester, _FakeVault(pin: '1234'), relockAfter: Duration.zero);
+      await pumpApp(tester, _FakeVault(pin: '1234', relockAfter: Duration.zero));
       await enterPin(tester, '1234');
 
       navigatorKey.currentState!.push(MaterialPageRoute<void>(
@@ -197,6 +192,23 @@ void main() {
       expect(find.text('Vault locked'), findsNothing);
     });
 
+    testWidgets('locks at once when asked to, and says so to the rest of the app', (tester) async {
+      final vault = _FakeVault(pin: '1234');
+      await pumpApp(tester, vault);
+      expect(vault.locked.value, isTrue);
+      await enterPin(tester, '1234');
+      expect(vault.locked.value, isFalse);
+
+      vault.lockNow();
+      await tester.pump();
+      expect(find.text('Archive home'), findsNothing);
+      expect(find.text('Vault locked'), findsOneWidget);
+
+      await enterPin(tester, '1234');
+      expect(find.text('Archive home'), findsOneWidget);
+      expect(vault.locked.value, isFalse);
+    });
+
     testWidgets('switching the vault on does not lock you out of the screen you are on', (tester) async {
       final vault = _FakeVault();
       await pumpApp(tester, vault);
@@ -205,6 +217,7 @@ void main() {
       await tester.pump();
       expect(find.text('Archive home'), findsOneWidget);
       expect(find.text('Vault locked'), findsNothing);
+      expect(vault.locked.value, isFalse);
     });
   });
 }

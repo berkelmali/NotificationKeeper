@@ -11,6 +11,8 @@ import '../util/message_label.dart';
 import '../widgets/app_icon_widget.dart';
 import '../widgets/app_search_field.dart';
 import '../widgets/chat_avatar.dart';
+import '../widgets/highlighted_text.dart';
+import '../widgets/mark_read_button.dart';
 import '../widgets/shimmer_loading.dart';
 import 'conversation_screen.dart';
 
@@ -41,7 +43,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
   bool _matches(Conversation c, String query) {
     if (_app != null && c.packageName != _app) return false;
     if (query.isEmpty) return true;
-    return foldText(c.title).contains(query) || c.messages.any((m) => m.foldedText.contains(query));
+    return foldText(c.title).contains(query) || c.latestSaying(query) != null;
   }
 
   @override
@@ -61,7 +63,13 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
     return Scaffold(
       body: CustomScrollView(
         slivers: [
-          SliverAppBar.large(title: Text(l10n.navChats)),
+          SliverAppBar.large(
+            title: Text(l10n.navChats),
+            actions: [
+              MarkReadButton(shown: visible.expand((c) => c.messages)),
+              const SizedBox(width: Space.sm),
+            ],
+          ),
           if (conversations.isNotEmpty) ...[
             SliverToBoxAdapter(
               child: Padding(
@@ -124,7 +132,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
           else
             SliverList.builder(
               itemCount: visible.length,
-              itemBuilder: (context, i) => _ConversationTile(conversation: visible[i]),
+              itemBuilder: (context, i) => _ConversationTile(conversation: visible[i], search: _query.trim()),
             ),
           const SliverToBoxAdapter(child: SizedBox(height: Space.lg)),
         ],
@@ -136,21 +144,30 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
 class _ConversationTile extends StatelessWidget {
   final Conversation conversation;
 
-  const _ConversationTile({required this.conversation});
+  /// What the list was searched for, or empty.
+  final String search;
+
+  const _ConversationTile({required this.conversation, required this.search});
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final cs = context.colors;
     final c = conversation;
-    final latest = c.latest;
+    // A search shows what it found, and opens the chat there, rather than what
+    // was said last.
+    final query = foldText(search);
+    final found = query.isEmpty ? null : c.latestSaying(query);
+    final shown = found ?? c.latest;
     final unread = c.unreadCount;
     final locale = Localizations.localeOf(context).toString();
-    final time = chatTime(DateTime.fromMillisecondsSinceEpoch(latest.timestamp), DateTime.now(), l10n, locale);
+    final time = chatTime(DateTime.fromMillisecondsSinceEpoch(shown.timestamp), DateTime.now(), l10n, locale);
     final app = context.appLabel(c.packageName);
-    final sender = latest.messagingUser?.trim() ?? '';
-    final message = messagePreview(latest, l10n);
-    final preview = c.isGroup && sender.isNotEmpty ? '$sender: $message' : message;
+    final sender = shown.messagingUser?.trim() ?? '';
+    final message = messagePreview(shown, l10n);
+    final line = c.isGroup && sender.isNotEmpty ? '$sender: $message' : message;
+    final preview = excerptAround(line, query);
+    void open() => ConversationScreen.open(context, c, messageId: found?.id, query: found == null ? '' : search);
 
     return Semantics(
       button: true,
@@ -163,9 +180,9 @@ class _ConversationTile extends StatelessWidget {
         time,
       ].join(', '),
       excludeSemantics: true,
-      onTap: () => ConversationScreen.open(context, c),
+      onTap: open,
       child: InkWell(
-        onTap: () => ConversationScreen.open(context, c),
+        onTap: open,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: Space.page, vertical: Space.md),
           child: Row(
@@ -179,10 +196,10 @@ class _ConversationTile extends StatelessWidget {
                     Row(
                       children: [
                         Expanded(
-                          child: Text(
+                          child: HighlightedText(
                             c.title,
+                            query: search,
                             maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                             style: context.text.titleMedium?.copyWith(
                               fontWeight: unread > 0 ? FontWeight.w700 : FontWeight.w500,
                             ),
@@ -201,18 +218,18 @@ class _ConversationTile extends StatelessWidget {
                     const SizedBox(height: Space.xs),
                     Row(
                       children: [
-                        if (latest.isRecalled) ...[
+                        if (shown.isRecalled) ...[
                           Icon(Icons.undo_rounded, size: 16, color: context.tokens.recalled),
                           const SizedBox(width: Space.xs),
-                        ] else if (latest.hasImage) ...[
+                        ] else if (shown.hasImage) ...[
                           Icon(Icons.photo_outlined, size: 16, color: cs.onSurfaceVariant),
                           const SizedBox(width: Space.xs),
                         ],
                         Expanded(
-                          child: Text(
+                          child: HighlightedText(
                             preview,
+                            query: search,
                             maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                             style: context.text.bodyMedium?.copyWith(
                               color: unread > 0 ? cs.onSurface : cs.onSurfaceVariant,
                             ),

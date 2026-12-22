@@ -152,22 +152,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filterByDateRange => 'Filter by date range';
 
   @override
-  String get snoozedLabel => 'Snoozed';
+  String get snoozeTooltip => 'Pause saving';
 
   @override
-  String get snoozeTooltip => 'Snooze this app';
+  String get snooze1Hour => 'Pause for 1 hour';
 
   @override
-  String get snooze1Hour => 'Snooze for 1 hour';
+  String get snooze8Hours => 'Pause for 8 hours';
 
   @override
-  String get snooze8Hours => 'Snooze for 8 hours';
+  String get snooze24Hours => 'Pause for 24 hours';
 
   @override
-  String get snooze24Hours => 'Snooze for 24 hours';
-
-  @override
-  String get cancelSnooze => 'Cancel snooze';
+  String get cancelSnooze => 'Resume saving';
 
   @override
   String get statStarred => 'Starred';
@@ -177,12 +174,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String appUnsnoozed(String appName) {
-    return '$appName unsnoozed';
+    return '$appName is being saved again';
   }
 
   @override
   String appSnoozed(String appName) {
-    return '$appName snoozed';
+    return '$appName is paused. Until then nothing from it is saved.';
   }
 
   @override
@@ -1200,4 +1197,100 @@ class AppLocalizationsEn extends AppLocalizations {
   String durationHours(int count) {
     return '$count h';
   }
+
+  @override
+  String get chatSearchAction => 'Search in this chat';
+
+  @override
+  String chatSearchCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count messages found',
+      one: '1 message found',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatSearchNone(String query) {
+    return '\"$query\" is not in this chat';
+  }
+
+  @override
+  String chatPhotoCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos',
+      one: '1 photo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chatShareAction => 'Share as text';
+
+  @override
+  String get chatShareFailed => 'The chat could not be shared';
+
+  @override
+  String get showInChatAction => 'Show in chat';
+
+  @override
+  String openAppAction(String app) {
+    return 'Open $app';
+  }
+
+  @override
+  String appNotOpened(String app) {
+    return '$app could not be opened. It may no longer be on this phone.';
+  }
+
+  @override
+  String get markAllReadAction => 'Mark all as read';
+
+  @override
+  String markedReadCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count marked as read',
+      one: '1 marked as read',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String pausedUntil(String time) {
+    return 'Paused until $time';
+  }
+
+  @override
+  String get pauseExplained => 'Nothing from it is saved while it is paused.';
+
+  @override
+  String get vaultRelockTitle => 'Lock after leaving the app';
+
+  @override
+  String get vaultRelockAtOnce => 'At once';
+
+  @override
+  String vaultRelockSeconds(int count) {
+    return 'After $count seconds';
+  }
+
+  @override
+  String vaultRelockMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'After $count minutes',
+      one: 'After 1 minute',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get vaultLockNow => 'Lock now';
 }

@@ -1,0 +1,202 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:app/data/services/vault_service.dart';
+import 'package:app/l10n/generated/app_localizations.dart';
+import 'package:app/presentation/providers/app_list_provider.dart';
+import 'package:app/presentation/providers/app_registry.dart';
+import 'package:app/presentation/providers/listener_status_provider.dart';
+import 'package:app/presentation/providers/notification_provider.dart';
+import 'package:app/presentation/providers/settings_provider.dart';
+import 'package:app/presentation/providers/stats_provider.dart';
+import 'package:app/presentation/providers/vault_provider.dart';
+import 'package:app/presentation/screens/conversation_screen.dart';
+import 'package:app/presentation/screens/home_screen.dart';
+import 'package:app/presentation/screens/vault_lock_screen.dart';
+import 'package:app/presentation/theme/app_theme.dart';
+import 'package:app/presentation/widgets/notification_detail_sheet.dart';
+
+/// Tapping an alert or a widget row opens what it was about.
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  const channel = MethodChannel('com.example.notification_keeper/notifications');
+
+  late int? requested;
+  late List<Map<String, Object?>> stored;
+  late List<Object?> markedRead;
+  var loads = 0;
+
+  Map<String, Object?> row(int id, String title, String text, {bool message = true}) => {
+        'id': id,
+        'packageName': message ? 'com.whatsapp' : 'com.android.shell',
+        'title': title,
+        'content': text,
+        'timestamp': 1700000000000 + id,
+        'category': message ? 'msg' : null,
+        'isGroupSummary': false,
+        'messagingUser': message ? title : null,
+        'isRead': false,
+        'isStarred': false,
+      };
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({'appPickerDone': true, 'alertPermissionAsked': true});
+    requested = null;
+    markedRead = [];
+    loads = 0;
+    stored = [
+      for (var id = 1; id <= 60; id++) row(id, 'Ayşe', 'Mesaj $id'),
+      row(61, 'Yedekleme', 'Fotoğraflarınız yüklendi', message: false),
+    ];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      switch (call.method) {
+        case 'isServiceEnabled':
+          return true;
+        case 'getAllNotifications':
+          loads++;
+          return stored;
+        case 'getMonitoredApps':
+          return <Object?>[];
+        case 'takeOpenRequest':
+          final id = requested;
+          requested = null;
+          return id;
+        case 'setRead':
+          markedRead.addAll(call.arguments['ids'] as List<Object?>);
+          return true;
+      }
+      return null;
+    });
+  });
+
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
+  });
+
+  Future<void> pumpApp(WidgetTester tester, {VaultProvider? vault}) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    final settings = SettingsProvider();
+    await settings.loadSettings();
+    final navigator = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => NotificationProvider()),
+        ChangeNotifierProvider(create: (_) => StatsProvider()),
+        ChangeNotifierProvider(create: (_) => AppListProvider()),
+        ChangeNotifierProvider(create: (_) => AppRegistry()),
+        ChangeNotifierProvider(create: (_) => ListenerStatusProvider()),
+        ChangeNotifierProvider.value(value: settings),
+        ChangeNotifierProvider<VaultProvider>.value(value: vault ?? _FakeVault(on: false)),
+      ],
+      child: MaterialApp(
+        navigatorKey: navigator,
+        theme: AppTheme.lightTheme,
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (_, app) => VaultLockScreen(navigatorKey: navigator, child: app!),
+        home: const MainScreen(),
+      ),
+    ));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> comeBack(WidgetTester tester) async {
+    for (final state in const [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a message is shown in its chat, when the app starts with it', (tester) async {
+    requested = 20;
+    await pumpApp(tester);
+    expect(find.byType(ConversationScreen), findsOneWidget);
+    final at = tester.getCenter(find.text('Mesaj 20')).dy / (2400 / 2.75);
+    expect(at, inInclusiveRange(0.35, 0.7));
+  });
+
+  testWidgets('and when the app comes back to it, over what was open', (tester) async {
+    await pumpApp(tester);
+    expect(find.byType(ConversationScreen), findsNothing);
+
+    // Kept while the app was away, so the list does not have it yet.
+    stored = [...stored, row(62, 'Mehmet', 'Toplantı iptal')];
+    requested = 62;
+    await comeBack(tester);
+    expect(find.byType(ConversationScreen), findsOneWidget);
+    expect(find.text('Toplantı iptal'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(ConversationScreen), findsNothing);
+    await comeBack(tester);
+    expect(find.byType(ConversationScreen), findsNothing, reason: 'it was asked for once');
+  });
+
+  testWidgets('anything else is shown in its details', (tester) async {
+    requested = 61;
+    await pumpApp(tester);
+    expect(find.byType(NotificationDetailSheet), findsOneWidget);
+    expect(find.byType(ConversationScreen), findsNothing);
+  });
+
+  testWidgets('one that has been deleted since opens nothing', (tester) async {
+    requested = 999;
+    await pumpApp(tester);
+    expect(find.byType(NotificationDetailSheet), findsNothing);
+    expect(find.byType(ConversationScreen), findsNothing);
+    expect(loads, lessThanOrEqualTo(5));
+  });
+
+  testWidgets('with the vault locked it waits for the PIN, unread', (tester) async {
+    requested = 20;
+    await pumpApp(tester, vault: _FakeVault(on: true));
+    expect(find.text('Vault locked'), findsOneWidget);
+    expect(requested, 20);
+    expect(markedRead, isEmpty);
+
+    for (final digit in '1234'.split('')) {
+      await tester.tap(find.text(digit));
+      await tester.pump();
+    }
+    await tester.tap(find.text('Unlock'));
+    await tester.pumpAndSettle();
+    expect(find.text('Vault locked'), findsNothing);
+    expect(find.text('Mesaj 20'), findsOneWidget);
+    expect(markedRead, contains(20));
+  });
+}
+
+/// A vault that any PIN opens.
+class _FakeVault extends VaultProvider {
+  _FakeVault({required this.on});
+
+  final bool on;
+
+  @override
+  bool get hasPin => on;
+
+  @override
+  bool get biometricEnabled => false;
+
+  @override
+  Duration? get lockoutRemaining => null;
+
+  @override
+  Future<PinCheck> verifyPin(String candidate) async => const PinCheck(PinCheckResult.ok);
+
+  @override
+  Future<void> syncVaultState(bool on) async {}
+}

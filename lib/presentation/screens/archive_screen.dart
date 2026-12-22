@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../domain/models/notification_model.dart';
@@ -8,9 +7,11 @@ import '../providers/app_registry.dart';
 import '../providers/notification_provider.dart';
 import '../providers/settings_provider.dart';
 import '../theme/app_tokens.dart';
+import '../util/copy_notification.dart';
 import '../widgets/app_icon_widget.dart';
 import '../widgets/app_search_field.dart';
 import '../widgets/date_header.dart';
+import '../widgets/mark_read_button.dart';
 import '../widgets/notification_card.dart';
 import '../widgets/notification_detail_sheet.dart';
 import '../widgets/recent_codes_widget.dart';
@@ -78,16 +79,6 @@ class _ArchiveScreenState extends State<ArchiveScreen> with AutomaticKeepAliveCl
     return items;
   }
 
-  void _copyNotification(NotificationModel notification) {
-    final l10n = AppLocalizations.of(context)!;
-    final text = '${notification.title ?? ''}\n${notification.content ?? ''}';
-    Clipboard.setData(ClipboardData(text: text.trim()));
-    HapticFeedback.selectionClick();
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(l10n.copiedToClipboard), duration: const Duration(seconds: 2)));
-  }
-
   Future<void> _pickDateRange(NotificationProvider provider) async {
     final now = DateTime.now();
     final picked = await showDateRangePicker(
@@ -125,6 +116,7 @@ class _ArchiveScreenState extends State<ArchiveScreen> with AutomaticKeepAliveCl
             SliverAppBar.large(
               title: Text(l10n.navNotifications),
               actions: [
+                MarkReadButton(shown: provider.notifications),
                 IconButton(
                   tooltip: l10n.filterByDateRange,
                   icon: Icon(range != null ? Icons.date_range_rounded : Icons.date_range_outlined),
@@ -216,7 +208,7 @@ class _ArchiveScreenState extends State<ArchiveScreen> with AutomaticKeepAliveCl
               _NotificationList(
                 items: _buildGroupedList(provider.notifications),
                 onOpen: (n) => NotificationDetailSheet.show(context, n),
-                onCopy: _copyNotification,
+                onCopy: (n) => copyNotification(context, n),
                 onDelete: (n) =>
                     NotificationDetailSheet.deleteWithUndo(ScaffoldMessenger.of(context), provider, n.id, l10n),
               ),

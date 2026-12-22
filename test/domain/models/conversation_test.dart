@@ -203,6 +203,30 @@ void main() {
     expect(chat.messages.map((m) => m.id), [1, 2, 3]);
   });
 
+  group('searching a chat', () {
+    Conversation chat(List<NotificationModel> messages) => Conversation.group(messages).single;
+
+    test('goes by what was said, not by who the chat is with', () {
+      final c = chat([
+        n(1, at: 1, sender: 'Ayşe', content: 'Ayşe geldi mi?'),
+        n(2, at: 2, sender: 'Ayşe', content: 'AYŞE!'),
+        n(3, at: 3, sender: 'Ayşe', content: 'Tamam'),
+      ]);
+      expect(c.saying('ayse').map((m) => m.id), [1, 2]);
+      expect(c.latestSaying('ayse')!.id, 2);
+      expect(c.latestSaying('mehmet'), isNull);
+    });
+
+    test('in a group also goes by who said it', () {
+      final c = chat([
+        n(1, title: 'Aile: Annem', sender: 'Annem', at: 1, content: 'Neredesiniz'),
+        n(2, title: 'Aile: Babam', sender: 'Babam', at: 2, content: 'Yoldayız'),
+      ]);
+      expect(c.saying('annem').map((m) => m.id), [1]);
+      expect(c.saying('aile'), isEmpty);
+    });
+  });
+
   group('Conversation counts', () {
     final chat = Conversation.group([
       n(1, at: 1, read: true),

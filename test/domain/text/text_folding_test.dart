@@ -22,4 +22,49 @@ void main() {
     expect(foldText('Hello 🇹🇷 Привет 42'), 'hello 🇹🇷 привет 42');
     expect(foldText(''), '');
   });
+
+  group('findFolded', () {
+    List<String> found(String text, String query) =>
+        [for (final (from, to) in findFolded(text, foldText(query))) text.substring(from, to)];
+
+    test('points at every place, the way it was written', () {
+      expect(found('Işık açık mı? IŞIK kapalı.', 'isik'), ['Işık', 'IŞIK']);
+      expect(found('😂 Şifre', 'sifre'), ['Şifre']);
+      expect(found('aaaaa', 'aa'), ['aa', 'aa']);
+    });
+
+    test('points at nothing without a query, or where it is not', () {
+      expect(found('Merhaba', ''), isEmpty);
+      expect(found('Merhaba', 'selam'), isEmpty);
+    });
+
+    test('leaves a text alone whose accents are characters of their own', () {
+      // Folding drops them, so a place in the folded text is another one here.
+      expect(found('i\u0307yi günler', 'gunler'), isEmpty);
+    });
+  });
+
+  group('excerptAround', () {
+    const text = 'Dün akşam markete gittim, sonra eve geldim ve anahtarı masanın üstüne bıraktım';
+
+    test('starts a few words before what was found', () {
+      final excerpt = excerptAround(text, foldText('MASANIN'));
+      expect(excerpt, '…eve geldim ve anahtarı masanın üstüne bıraktım');
+    });
+
+    test('leaves a text alone in which that comes early, or not at all', () {
+      expect(excerptAround(text, foldText('markete')), text);
+      expect(excerptAround(text, foldText('zürafa')), text);
+      expect(excerptAround(text, ''), text);
+    });
+
+    test('is one line', () {
+      expect(excerptAround('bir\niki\tüç', ''), 'bir iki üç');
+    });
+
+    test('never starts inside an emoji', () {
+      expect(excerptAround('${'👨‍👩‍👧‍👦' * 10} masada', 'masada'), '…masada');
+      expect(excerptAround('${'😂' * 30}masada', 'masada'), '…masada');
+    });
+  });
 }

@@ -66,7 +66,11 @@ class NotificationModel {
 
   /// Title and text as search compares them (see [foldText]), worked out once:
   /// a search looks at every row of the archive on every letter typed.
-  late final String foldedText = foldText('${title ?? ''}\n${content ?? ''}');
+  late final String foldedText = '${foldText(title ?? '')}\n$foldedContent';
+
+  /// The text alone: a search in a chat goes by that, where every message has
+  /// the same title.
+  late final String foldedContent = foldText(content ?? '');
 
   /// Get tags as a list
   List<String> get tagList {

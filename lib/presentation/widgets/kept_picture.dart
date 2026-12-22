@@ -51,13 +51,18 @@ class KeptPicture extends StatelessWidget {
 class KeptPictureButton extends StatelessWidget {
   final KeptPicture picture;
 
-  const KeptPictureButton({super.key, required this.picture});
+  /// What the picture flies to the full screen by. A second place that shows the
+  /// same pictures needs tags of its own: the picture would fly there instead.
+  final String? heroTag;
+
+  const KeptPictureButton({super.key, required this.picture, this.heroTag});
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final n = picture.notification;
-    void open() => PhotoViewerScreen.open(context, n);
+    final tag = heroTag ?? 'photo-${n.id}';
+    void open() => PhotoViewerScreen.open(context, n, heroTag: tag);
     return Semantics(
       button: true,
       image: true,
@@ -66,7 +71,7 @@ class KeptPictureButton extends StatelessWidget {
       excludeSemantics: true,
       child: GestureDetector(
         onTap: open,
-        child: Hero(tag: PhotoViewerScreen.heroTag(n), child: picture),
+        child: Hero(tag: tag, child: picture),
       ),
     );
   }

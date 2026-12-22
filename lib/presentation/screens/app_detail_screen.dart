@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../domain/models/app_info_model.dart';
 import '../../domain/models/notification_model.dart';
@@ -8,12 +7,14 @@ import '../providers/app_list_provider.dart';
 import '../providers/notification_provider.dart';
 import '../theme/app_tokens.dart';
 import '../util/chat_time.dart';
+import '../util/copy_notification.dart';
+import '../util/open_app.dart';
 import '../widgets/app_icon_widget.dart';
 import '../widgets/date_header.dart';
 import '../widgets/notification_card.dart';
 import '../widgets/notification_detail_sheet.dart';
 
-/// One app's notifications, with its counts and a snooze.
+/// One app's notifications, with its counts, and a pause.
 ///
 /// It reads the archive live instead of keeping a copy of its own: the copy
 /// went stale (a star or a read in the details did not show here), and its
@@ -32,15 +33,6 @@ class AppDetailScreen extends StatelessWidget {
     if (days < 7) return l10n.dateGroupThisWeek;
     if (days < 30) return l10n.dateGroupLast30Days;
     return l10n.dateGroupOlder;
-  }
-
-  void _copy(BuildContext context, NotificationModel n) {
-    final l10n = AppLocalizations.of(context)!;
-    Clipboard.setData(ClipboardData(text: '${n.title ?? ''}\n${n.content ?? ''}'.trim()));
-    HapticFeedback.selectionClick();
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(l10n.copiedToClipboard), duration: const Duration(seconds: 2)));
   }
 
   @override
@@ -73,16 +65,28 @@ class AppDetailScreen extends StatelessWidget {
           SliverAppBar.large(
             title: Row(
               children: [
-                Hero(
-                  tag: 'app_icon_$packageName',
-                  child: AppIconWidget(packageName: packageName, appName: appName, size: 32),
+                // A large app bar builds its title twice, once for each of its
+                // heights. The icon from the list flies to the open one.
+                Builder(
+                  builder: (context) => HeroMode(
+                    enabled: context.findAncestorWidgetOfExactType<NavigationToolbar>() == null,
+                    child: Hero(
+                      tag: 'app_icon_$packageName',
+                      child: AppIconWidget(packageName: packageName, appName: appName, size: 32),
+                    ),
+                  ),
                 ),
                 const SizedBox(width: Space.md),
                 Flexible(child: Text(appName, maxLines: 1, overflow: TextOverflow.ellipsis)),
               ],
             ),
             actions: [
-              _SnoozeMenu(packageName: packageName, appName: appName),
+              IconButton(
+                tooltip: l10n.openAppAction(appName),
+                onPressed: () => openApp(context, packageName),
+                icon: const Icon(Icons.open_in_new_rounded),
+              ),
+              _PauseMenu(packageName: packageName, appName: appName),
               const SizedBox(width: Space.sm),
             ],
           ),
@@ -127,7 +131,7 @@ class AppDetailScreen extends StatelessWidget {
                   notification: n,
                   index: index,
                   onTap: () => NotificationDetailSheet.show(context, n),
-                  onLongPress: () => _copy(context, n),
+                  onLongPress: () => copyNotification(context, n),
                   onDismissed: () =>
                       NotificationDetailSheet.deleteWithUndo(ScaffoldMessenger.of(context), provider, n.id, l10n),
                 );
@@ -177,12 +181,13 @@ class _Count extends StatelessWidget {
   }
 }
 
-/// Pause one app for a while without switching it off for good.
-class _SnoozeMenu extends StatelessWidget {
+/// Stops saving one app's notifications for a while, without switching it off
+/// for good. The phone still shows them: this is no mute.
+class _PauseMenu extends StatelessWidget {
   final String packageName;
   final String appName;
 
-  const _SnoozeMenu({required this.packageName, required this.appName});
+  const _PauseMenu({required this.packageName, required this.appName});
 
   @override
   Widget build(BuildContext context) {
@@ -192,13 +197,14 @@ class _SnoozeMenu extends StatelessWidget {
     for (final a in appList.allApps) {
       if (a.packageName == packageName) current = a;
     }
-    final snoozed = current?.isSnoozed ?? false;
+    final paused = current?.isSnoozed ?? false;
     final messenger = ScaffoldMessenger.of(context);
+    final locale = Localizations.localeOf(context).toString();
 
     return PopupMenuButton<int>(
-      tooltip: snoozed ? l10n.snoozedLabel : l10n.snoozeTooltip,
-      icon: Icon(snoozed ? Icons.snooze_rounded : Icons.notifications_paused_outlined),
-      style: snoozed ? IconButton.styleFrom(backgroundColor: context.tokens.recalledContainer) : null,
+      tooltip: paused ? l10n.pausedUntil(pauseEnd(current!.snoozedUntil!, locale)) : l10n.snoozeTooltip,
+      icon: Icon(paused ? Icons.pause_circle_rounded : Icons.pause_circle_outline_rounded),
+      style: paused ? IconButton.styleFrom(backgroundColor: context.tokens.recalledContainer) : null,
       onSelected: (minutes) {
         if (minutes == -1) {
           appList.unsnoozeApp(packageName);
@@ -209,10 +215,17 @@ class _SnoozeMenu extends StatelessWidget {
         }
       },
       itemBuilder: (context) => [
+        PopupMenuItem(
+          enabled: false,
+          child: Text(
+            paused ? l10n.pausedUntil(pauseEnd(current!.snoozedUntil!, locale)) : l10n.pauseExplained,
+            style: context.text.bodySmall?.copyWith(color: context.colors.onSurfaceVariant),
+          ),
+        ),
         PopupMenuItem(value: 60, child: Text(l10n.snooze1Hour)),
         PopupMenuItem(value: 480, child: Text(l10n.snooze8Hours)),
         PopupMenuItem(value: 1440, child: Text(l10n.snooze24Hours)),
-        if (snoozed) PopupMenuItem(value: -1, child: Text(l10n.cancelSnooze)),
+        if (paused) PopupMenuItem(value: -1, child: Text(l10n.cancelSnooze)),
       ],
     );
   }

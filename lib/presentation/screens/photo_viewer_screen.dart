@@ -15,14 +15,14 @@ import '../../l10n/generated/app_localizations.dart';
 class PhotoViewerScreen extends StatefulWidget {
   final NotificationModel notification;
 
-  const PhotoViewerScreen({super.key, required this.notification});
-
   /// Hero tag shared with the thumbnail that opens the viewer.
-  static String heroTag(NotificationModel n) => 'photo-${n.id}';
+  final String heroTag;
+
+  const PhotoViewerScreen({super.key, required this.notification, required this.heroTag});
 
   /// Opens the viewer with a fade, so the Hero flight reads as the photo
   /// lifting out of the sheet rather than a new page sliding in.
-  static Future<void> open(BuildContext context, NotificationModel notification) {
+  static Future<void> open(BuildContext context, NotificationModel notification, {required String heroTag}) {
     HapticFeedback.selectionClick();
     return Navigator.of(context).push(
       PageRouteBuilder<void>(
@@ -30,7 +30,8 @@ class PhotoViewerScreen extends StatefulWidget {
         barrierColor: Colors.black,
         transitionDuration: const Duration(milliseconds: 280),
         reverseTransitionDuration: const Duration(milliseconds: 220),
-        pageBuilder: (context, animation, secondaryAnimation) => PhotoViewerScreen(notification: notification),
+        pageBuilder: (context, animation, secondaryAnimation) =>
+            PhotoViewerScreen(notification: notification, heroTag: heroTag),
         transitionsBuilder: (context, animation, secondaryAnimation, child) =>
             FadeTransition(opacity: animation, child: child),
       ),
@@ -123,7 +124,7 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen>
                 maxScale: 5,
                 child: Center(
                   child: Hero(
-                    tag: PhotoViewerScreen.heroTag(n),
+                    tag: widget.heroTag,
                     child: Image.file(
                       File(n.imagePath!),
                       fit: BoxFit.contain,

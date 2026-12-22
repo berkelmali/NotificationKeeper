@@ -48,6 +48,16 @@ void main() {
     return vault;
   }
 
+  test('locks after half a minute away, or after what was chosen', () async {
+    final vault = await loaded();
+    expect(vault.relockAfter, const Duration(seconds: 30));
+    expect(VaultProvider.relockChoices, contains(vault.relockAfter));
+
+    await vault.setRelockAfter(Duration.zero);
+    expect(vault.relockAfter, Duration.zero);
+    expect((await loaded()).relockAfter, Duration.zero, reason: 'also the next time the app starts');
+  });
+
   test('fingerprint unlock is never on without a PIN', () async {
     final vault = await loaded();
     await vault.enableBiometric();

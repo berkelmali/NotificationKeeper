@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../domain/models/notification_model.dart';
 import '../theme/app_tokens.dart';
 import '../providers/notification_provider.dart';
+import '../screens/conversation_screen.dart';
+import '../util/copy_notification.dart';
 import '../util/message_label.dart';
+import '../util/open_app.dart';
 import 'app_icon_widget.dart';
 import 'kept_picture.dart';
 import 'tag_chips.dart';
@@ -17,14 +19,26 @@ class NotificationDetailSheet extends StatelessWidget {
   final VoidCallback? onStarToggle;
   final VoidCallback? onDelete;
 
-  const NotificationDetailSheet({super.key, required this.notification, this.onStarToggle, this.onDelete});
+  /// Shows a message where it was said; null when it is no message, or its chat
+  /// is what is open already.
+  final VoidCallback? onShowInChat;
+
+  const NotificationDetailSheet({
+    super.key,
+    required this.notification,
+    this.onStarToggle,
+    this.onDelete,
+    this.onShowInChat,
+  });
 
   /// Opens a notification's details from anywhere - the archive or a chat -
-  /// with the same star, copy, tag and delete actions, and a real undo.
-  static Future<void> show(BuildContext context, NotificationModel notification) {
+  /// with the same star, copy, tag and delete actions, and a real undo. From
+  /// anywhere but the chat itself ([inChat]) it also leads to the message there.
+  static Future<void> show(BuildContext context, NotificationModel notification, {bool inChat = false}) {
     final provider = context.read<NotificationProvider>();
     final l10n = AppLocalizations.of(context)!;
     final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
     provider.markAsRead(notification.id);
     return showModalBottomSheet<void>(
       context: context,
@@ -35,10 +49,17 @@ class NotificationDetailSheet extends StatelessWidget {
         child: Consumer<NotificationProvider>(
           builder: (context, p, _) {
             final updated = p.allNotifications.where((n) => n.id == notification.id).firstOrNull;
+            final chat = inChat ? null : p.chatWith(notification.id);
             return NotificationDetailSheet(
               notification: updated ?? notification,
               onStarToggle: () => p.toggleStar(notification.id),
               onDelete: () => deleteWithUndo(messenger, p, notification.id, l10n),
+              onShowInChat: chat == null
+                  ? null
+                  : () {
+                      navigator.pop();
+                      ConversationScreen.open(navigator.context, chat, messageId: notification.id);
+                    },
             );
           },
         ),
@@ -137,6 +158,12 @@ class NotificationDetailSheet extends StatelessWidget {
                               ),
                             ],
                           ),
+                        ),
+                        const SizedBox(width: Space.sm),
+                        IconButton(
+                          tooltip: l10n.openAppAction(appName),
+                          onPressed: () => openApp(context, n.packageName),
+                          icon: const Icon(Icons.open_in_new_rounded),
                         ),
                       ],
                     ),
@@ -247,6 +274,17 @@ class NotificationDetailSheet extends StatelessWidget {
                           Provider.of<NotificationProvider>(context, listen: false).removeTag(n.id, tag),
                     ),
                     const SizedBox(height: Space.xl),
+                    if (onShowInChat != null) ...[
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: onShowInChat,
+                          icon: const Icon(Icons.forum_outlined),
+                          label: Text(l10n.showInChatAction),
+                        ),
+                      ),
+                      const SizedBox(height: Space.sm),
+                    ],
                     // Star and copy are everyday actions; delete is set apart
                     // and drawn in the error colour, so it is never the thing a
                     // thumb hits by accident.
@@ -262,15 +300,7 @@ class NotificationDetailSheet extends StatelessWidget {
                         const SizedBox(width: Space.sm),
                         Expanded(
                           child: FilledButton.tonalIcon(
-                            onPressed: () {
-                              Clipboard.setData(ClipboardData(text: '${n.title ?? ''}\n${n.content ?? ''}'.trim()));
-                              HapticFeedback.selectionClick();
-                              ScaffoldMessenger.of(context)
-                                ..hideCurrentSnackBar()
-                                ..showSnackBar(
-                                  SnackBar(content: Text(l10n.copiedToClipboard), duration: const Duration(seconds: 2)),
-                                );
-                            },
+                            onPressed: () => copyNotification(context, n),
                             icon: const Icon(Icons.content_copy_rounded),
                             label: Text(l10n.copyAction),
                           ),

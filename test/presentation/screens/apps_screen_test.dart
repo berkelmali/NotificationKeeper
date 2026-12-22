@@ -9,6 +9,7 @@ import 'package:app/presentation/providers/notification_provider.dart';
 import 'package:app/presentation/providers/stats_provider.dart';
 import 'package:app/presentation/screens/apps_screen.dart';
 import 'package:app/presentation/theme/app_theme.dart';
+import 'package:app/presentation/util/chat_time.dart';
 import 'package:app/presentation/widgets/activity_card.dart';
 import 'package:app/presentation/widgets/noise_pop_card.dart';
 
@@ -19,6 +20,7 @@ void main() {
   const channel = MethodChannel('com.example.notification_keeper/notifications');
 
   late int kept;
+  late DateTime? pausedUntil;
 
   Map<String, Object?> notification(int id) => {
         'id': id,
@@ -35,6 +37,7 @@ void main() {
 
   setUp(() {
     kept = 2;
+    pausedUntil = null;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
       switch (call.method) {
         case 'getAllNotifications':
@@ -48,7 +51,10 @@ void main() {
           };
         case 'getMonitoredApps':
           return [
-            app('com.whatsapp', 'WhatsApp', monitored: true, count: 2),
+            {
+              ...app('com.whatsapp', 'WhatsApp', monitored: true, count: 2),
+              'snoozedUntil': pausedUntil?.millisecondsSinceEpoch,
+            },
             app('com.saat', 'Saat'),
             app('com.sarj', 'Şarj'),
           ];
@@ -108,6 +114,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(l10n.appsNotificationCount(4)), findsOneWidget);
     notifications.undoDelete(1);
+  });
+
+  testWidgets('says of an app that is paused that nothing is being saved, and until when', (tester) async {
+    pausedUntil = DateTime.now().add(const Duration(days: 1));
+    await pump(tester);
+    expect(find.text(l10n.pausedUntil(pauseEnd(pausedUntil!, 'tr'))), findsOneWidget);
+    expect(find.text(l10n.appsNotificationCount(2)), findsNothing);
+
+    await tester.tap(find.text('WhatsApp'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(l10n.pausedUntil(pauseEnd(pausedUntil!, 'tr'))));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.cancelSnooze), findsOneWidget);
   });
 
   testWidgets('makes room for what a search finds, and stays in the field', (tester) async {

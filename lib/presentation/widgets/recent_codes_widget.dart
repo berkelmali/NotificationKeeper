@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../data/services/sensitive_clipboard.dart';
 import '../../domain/models/notification_model.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../providers/app_registry.dart';
@@ -89,7 +90,7 @@ class _CodeChipState extends State<_CodeChip> {
   bool _masked = false;
 
   Future<void> _copy() async {
-    await Clipboard.setData(ClipboardData(text: widget.code));
+    await SensitiveClipboard.copy(widget.code);
     HapticFeedback.selectionClick();
     if (!mounted) return;
     ScaffoldMessenger.of(context)

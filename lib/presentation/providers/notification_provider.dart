@@ -57,6 +57,9 @@ class NotificationProvider extends ChangeNotifier {
   /// The archive's messages gathered chat by chat, the latest first.
   List<Conversation> get conversations => _conversations ??= Conversation.group(_allNotifications);
 
+  /// The chat that has the message with this [id], or null when it is not one.
+  Conversation? chatWith(int id) => conversations.where((c) => c.messages.any((m) => m.id == id)).firstOrNull;
+
   /// Get unique app names from notifications
   List<String> get uniqueApps {
     final apps = _allNotifications.map((n) => n.packageName).toSet().toList();

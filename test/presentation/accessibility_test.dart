@@ -13,6 +13,7 @@ import 'package:app/presentation/providers/stats_provider.dart';
 import 'package:app/presentation/providers/vault_provider.dart';
 import 'package:app/presentation/screens/apps_screen.dart';
 import 'package:app/presentation/screens/archive_screen.dart';
+import 'package:app/presentation/screens/chat_photos_screen.dart';
 import 'package:app/presentation/screens/conversation_screen.dart';
 import 'package:app/presentation/screens/conversations_screen.dart';
 import 'package:app/presentation/screens/settings_screen.dart';
@@ -190,6 +191,9 @@ void main() {
     'A chat with a deleted message': () => const ConversationScreen(packageName: 'com.whatsapp', title: 'Mehmet'),
     'A group with an emoji, a deletion and a photo': () =>
         const ConversationScreen(packageName: 'com.whatsapp', title: 'Aile'),
+    'A chat opened at one message': () =>
+        const ConversationScreen(packageName: 'com.whatsapp', title: 'Mehmet', messageId: 2),
+    'The photos of a chat': () => const ChatPhotosScreen(packageName: 'com.whatsapp', title: 'Aile'),
     'Notifications': () => const ArchiveScreen(),
     'Apps': () => const AppsScreen(),
     'Statistics': () => const StatisticsScreen(),
@@ -199,8 +203,35 @@ void main() {
         ),
   };
 
+  final l10n = lookupAppLocalizations(const Locale('tr'));
+
   for (final brightness in Brightness.values) {
     group('${brightness.name} theme', () {
+      testWidgets('What a search in a chat found passes the same checks', (tester) async {
+        await pumpScreen(tester, const ConversationScreen(packageName: 'com.whatsapp', title: 'Aile'), brightness);
+        await tester.tap(find.byTooltip(l10n.chatSearchAction));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), 'an');
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.chatSearchCount(2)), findsOneWidget);
+        await audit(tester);
+      });
+
+      testWidgets('What a search in the chat list found passes the same checks', (tester) async {
+        await pumpScreen(tester, const ConversationsScreen(), brightness);
+        await tester.enterText(find.byType(TextField), 'me');
+        await tester.pumpAndSettle();
+        await audit(tester);
+      });
+
+      testWidgets('The details of a message pass the same checks', (tester) async {
+        await pumpScreen(tester, const ArchiveScreen(), brightness);
+        await tester.tap(find.text('Akşam sekizde buluşuyor muyuz?'));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.showInChatAction), findsOneWidget);
+        await meetsAllGuidelines(tester);
+      });
+
       for (final entry in screens.entries) {
         testWidgets('${entry.key} passes contrast, touch-target and label checks', (tester) async {
           await pumpScreen(tester, entry.value(), brightness);

@@ -55,6 +55,37 @@ class VaultProvider extends ChangeNotifier {
   bool _enrollmentTrip = false;
 
   static const _kBiometric = 'vaultBiometricEnabled';
+  static const _kRelockSeconds = 'vaultRelockSeconds';
+
+  /// Not zero: glancing at another app to type a captured code, or picking a
+  /// backup file, briefly backgrounds this one, and a PIN on every return
+  /// would make the app hostile to its own core use case.
+  static const Duration defaultRelockAfter = Duration(seconds: 30);
+
+  /// What there is to choose from. Zero is for who wants the PIN every time.
+  static const List<Duration> relockChoices = [
+    Duration.zero,
+    defaultRelockAfter,
+    Duration(minutes: 1),
+    Duration(minutes: 5),
+  ];
+
+  /// Whether the lock is over the app right now. The lock itself
+  /// (VaultLockScreen) keeps this up to date, and closes when it is set.
+  final ValueNotifier<bool> locked = ValueNotifier(false);
+
+  void lockNow() => locked.value = true;
+
+  /// How long the app may be out of sight before the vault locks again.
+  Duration get relockAfter {
+    final seconds = _prefs?.getInt(_kRelockSeconds);
+    return seconds == null ? defaultRelockAfter : Duration(seconds: seconds);
+  }
+
+  Future<void> setRelockAfter(Duration after) async {
+    await _prefs?.setInt(_kRelockSeconds, after.inSeconds);
+    notifyListeners();
+  }
 
   bool get isLoaded => _service != null;
   bool get hasPin => _service?.hasPin ?? false;

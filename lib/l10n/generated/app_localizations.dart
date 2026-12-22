@@ -368,40 +368,34 @@ abstract class AppLocalizations {
   /// **'Filter by date range'**
   String get filterByDateRange;
 
-  /// No description provided for @snoozedLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Snoozed'**
-  String get snoozedLabel;
-
   /// No description provided for @snoozeTooltip.
   ///
   /// In en, this message translates to:
-  /// **'Snooze this app'**
+  /// **'Pause saving'**
   String get snoozeTooltip;
 
   /// No description provided for @snooze1Hour.
   ///
   /// In en, this message translates to:
-  /// **'Snooze for 1 hour'**
+  /// **'Pause for 1 hour'**
   String get snooze1Hour;
 
   /// No description provided for @snooze8Hours.
   ///
   /// In en, this message translates to:
-  /// **'Snooze for 8 hours'**
+  /// **'Pause for 8 hours'**
   String get snooze8Hours;
 
   /// No description provided for @snooze24Hours.
   ///
   /// In en, this message translates to:
-  /// **'Snooze for 24 hours'**
+  /// **'Pause for 24 hours'**
   String get snooze24Hours;
 
   /// No description provided for @cancelSnooze.
   ///
   /// In en, this message translates to:
-  /// **'Cancel snooze'**
+  /// **'Resume saving'**
   String get cancelSnooze;
 
   /// No description provided for @statStarred.
@@ -419,13 +413,13 @@ abstract class AppLocalizations {
   /// No description provided for @appUnsnoozed.
   ///
   /// In en, this message translates to:
-  /// **'{appName} unsnoozed'**
+  /// **'{appName} is being saved again'**
   String appUnsnoozed(String appName);
 
   /// No description provided for @appSnoozed.
   ///
   /// In en, this message translates to:
-  /// **'{appName} snoozed'**
+  /// **'{appName} is paused. Until then nothing from it is saved.'**
   String appSnoozed(String appName);
 
   /// No description provided for @settingsTitle.
@@ -2071,6 +2065,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count} h'**
   String durationHours(int count);
+
+  /// No description provided for @chatSearchAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Search in this chat'**
+  String get chatSearchAction;
+
+  /// No description provided for @chatSearchCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 message found} other{{count} messages found}}'**
+  String chatSearchCount(int count);
+
+  /// No description provided for @chatSearchNone.
+  ///
+  /// In en, this message translates to:
+  /// **'\"{query}\" is not in this chat'**
+  String chatSearchNone(String query);
+
+  /// No description provided for @chatPhotoCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 photo} other{{count} photos}}'**
+  String chatPhotoCount(int count);
+
+  /// No description provided for @chatShareAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Share as text'**
+  String get chatShareAction;
+
+  /// No description provided for @chatShareFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The chat could not be shared'**
+  String get chatShareFailed;
+
+  /// No description provided for @showInChatAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Show in chat'**
+  String get showInChatAction;
+
+  /// No description provided for @openAppAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Open {app}'**
+  String openAppAction(String app);
+
+  /// No description provided for @appNotOpened.
+  ///
+  /// In en, this message translates to:
+  /// **'{app} could not be opened. It may no longer be on this phone.'**
+  String appNotOpened(String app);
+
+  /// No description provided for @markAllReadAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark all as read'**
+  String get markAllReadAction;
+
+  /// No description provided for @markedReadCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 marked as read} other{{count} marked as read}}'**
+  String markedReadCount(int count);
+
+  /// No description provided for @pausedUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused until {time}'**
+  String pausedUntil(String time);
+
+  /// No description provided for @pauseExplained.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing from it is saved while it is paused.'**
+  String get pauseExplained;
+
+  /// No description provided for @vaultRelockTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock after leaving the app'**
+  String get vaultRelockTitle;
+
+  /// No description provided for @vaultRelockAtOnce.
+  ///
+  /// In en, this message translates to:
+  /// **'At once'**
+  String get vaultRelockAtOnce;
+
+  /// No description provided for @vaultRelockSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'After {count} seconds'**
+  String vaultRelockSeconds(int count);
+
+  /// No description provided for @vaultRelockMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{After 1 minute} other{After {count} minutes}}'**
+  String vaultRelockMinutes(int count);
+
+  /// No description provided for @vaultLockNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock now'**
+  String get vaultLockNow;
 }
 
 class _AppLocalizationsDelegate

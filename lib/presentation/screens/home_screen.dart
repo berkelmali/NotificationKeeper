@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'conversation_screen.dart';
 import 'conversations_screen.dart';
 import 'archive_screen.dart';
 import 'apps_screen.dart';
@@ -12,11 +13,14 @@ import '../widgets/listener_down_banner.dart';
 import '../providers/app_list_provider.dart';
 import '../providers/listener_status_provider.dart';
 import '../../domain/models/conversation.dart';
+import '../../domain/models/notification_model.dart';
 import '../../data/repositories/notification_repository.dart';
 import '../../data/services/notification_events.dart';
 import '../providers/notification_provider.dart';
 import '../providers/stats_provider.dart';
 import '../providers/settings_provider.dart';
+import '../providers/vault_provider.dart';
+import '../widgets/notification_detail_sheet.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -39,6 +43,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver, Si
   bool _isLoading = true;
   StreamSubscription<String>? _liveUpdates;
   Timer? _refreshTimer;
+  late final ValueNotifier<bool> _vaultLocked = context.read<VaultProvider>().locked;
 
   /// Chats · Notifications · Apps · Settings. Built once, so each tab keeps
   /// its scroll position and filters while another is open.
@@ -56,12 +61,14 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver, Si
     _tabCurve = CurvedAnimation(parent: _tabFade, curve: Curves.easeOutCubic);
     _tabScale = Tween<double>(begin: 0.985, end: 1).animate(_tabCurve);
     WidgetsBinding.instance.addObserver(this);
+    _vaultLocked.addListener(_openRequested);
     _checkPermission();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _vaultLocked.removeListener(_openRequested);
     _liveUpdates?.cancel();
     _refreshTimer?.cancel();
     _tabCurve.dispose();
@@ -122,9 +129,36 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver, Si
         _hasPermission = enabled;
         _isLoading = false;
       });
-      if (enabled) _loadOnce();
+      if (enabled) {
+        _loadOnce();
+        _openRequested();
+      }
     }
     return enabled;
+  }
+
+  /// Shows the notification an alert or a widget row was tapped for: a message
+  /// in its chat, anything else in its details. With the vault locked it waits
+  /// for the PIN, or the message would be marked read before anybody saw it.
+  Future<void> _openRequested() async {
+    if (!mounted || !_hasPermission || _vaultLocked.value) return;
+    final id = await _repo.takeOpenRequest();
+    if (id == null || !mounted) return;
+    final archive = context.read<NotificationProvider>();
+    NotificationModel? row() => archive.allNotifications.where((n) => n.id == id).firstOrNull;
+    // The tap can be ahead of the list, and another reload ahead of this one.
+    for (var tries = 0; tries < 3 && row() == null; tries++) {
+      await archive.fetchNotifications(silent: true);
+      if (!mounted) return;
+    }
+    final notification = row();
+    if (notification == null) return; // Deleted since.
+    final chat = archive.chatWith(id);
+    if (chat != null) {
+      ConversationScreen.open(context, chat, messageId: id);
+    } else {
+      NotificationDetailSheet.show(context, notification);
+    }
   }
 
   bool _loaded = false;

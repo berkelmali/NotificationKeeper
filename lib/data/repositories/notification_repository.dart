@@ -111,6 +111,29 @@ class NotificationRepository {
     }
   }
 
+  /// Opens an app. False when it is no longer on this phone.
+  Future<bool> openApp(String packageName) async {
+    try {
+      return await platform.invokeMethod<bool>('openApp', {'packageName': packageName}) ?? false;
+    } on PlatformException catch (e) {
+      debugPrint("Failed to open $packageName: '${e.message}'.");
+      return false;
+    }
+  }
+
+  /// The notification an alert or a widget row was tapped for, if one was. It is
+  /// handed out once.
+  Future<int?> takeOpenRequest() async {
+    try {
+      return await platform.invokeMethod<int>('takeOpenRequest');
+    } on PlatformException catch (e) {
+      debugPrint("Failed to read what to open: '${e.message}'.");
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
   /// Opens Android's notification settings for one app.
   Future<bool> openAppNotificationSettings(String packageName) async {
     try {

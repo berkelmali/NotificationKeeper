@@ -1,4 +1,5 @@
 import '../apps/known_apps.dart';
+import '../text/text_folding.dart';
 import 'notification_model.dart';
 
 /// One chat: every message notification an app posted under one conversation
@@ -30,6 +31,21 @@ class Conversation {
   int get unreadCount => messages.where((m) => !m.isRead).length;
   int get recalledCount => messages.where((m) => m.isRecalled).length;
   int get photoCount => messages.where((m) => m.hasImage).length;
+
+  /// The messages [query] (see [foldText]) is in: in what they say or, where
+  /// several people write, in who said it.
+  Iterable<NotificationModel> saying(String query) => messages.where((m) => _says(m, query));
+
+  /// The latest of them, or null when there is none.
+  NotificationModel? latestSaying(String query) {
+    for (final m in messages.reversed) {
+      if (_says(m, query)) return m;
+    }
+    return null;
+  }
+
+  bool _says(NotificationModel m, String query) =>
+      m.foldedContent.contains(query) || isGroup && foldText(m.messagingUser ?? '').contains(query);
 
   String get key => keyFor(packageName, title);
 
