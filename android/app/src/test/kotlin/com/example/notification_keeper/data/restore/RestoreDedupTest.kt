@@ -45,7 +45,11 @@ class RestoreDedupTest {
             earlierText = EditHistory.add(EditHistory.add(null, "Sekizde"), "Dokuzda"),
         )
         val backup = listOf("Sekizde", "Dokuzda", "Yarın").map { key("com.whatsapp", 1_000, "Ayşe", it) }
-        assertEquals(listOf(backup.last()), newOnly(backup, existing = RestoreDedup.beforeEdits(row)))
+        fun added(row: NotificationEntity) = newOnly(backup, existing = RestoreDedup.beforeEdits(listOf(row), backup))
+        assertEquals(listOf(backup.last()), added(row))
+        assertEquals("Signal gives it a new time", listOf(backup.last()), added(row.copy(timestamp = 4_000)))
+        assertEquals("said again an hour later", backup, added(row.copy(timestamp = 3_600_000)))
+        assertEquals("somebody else", backup, added(row.copy(title = "Can")))
     }
 
     @Test
