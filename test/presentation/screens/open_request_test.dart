@@ -125,6 +125,9 @@ void main() {
     expect(find.byType(ConversationScreen), findsOneWidget);
     final at = tester.getCenter(find.text('Mesaj 20')).dy / (2400 / 2.75);
     expect(at, inInclusiveRange(0.35, 0.7));
+    expect(loads, 1, reason: 'the first reading of the archive has it');
+    expect(markedRead, contains(20));
+    expect(markedRead, isNot(contains(60)), reason: 'nobody has seen the end of the chat yet');
   });
 
   testWidgets('and when the app comes back to it, over what was open', (tester) async {
@@ -145,6 +148,20 @@ void main() {
     expect(find.byType(ConversationScreen), findsNothing, reason: 'it was asked for once');
   });
 
+  testWidgets('one alert after the other leaves only the last one open', (tester) async {
+    await pumpApp(tester);
+    for (final id in [20, 61, 30, 20, 61, 40]) {
+      requested = id;
+      await comeBack(tester);
+    }
+    expect(find.text('Mesaj 40'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(ConversationScreen, skipOffstage: false), findsNothing);
+    expect(find.byType(NotificationDetailSheet, skipOffstage: false), findsNothing);
+    expect(find.byType(NavigationBar), findsOneWidget);
+  });
+
   testWidgets('anything else is shown in its details', (tester) async {
     requested = 61;
     await pumpApp(tester);
@@ -157,7 +174,28 @@ void main() {
     await pumpApp(tester);
     expect(find.byType(NotificationDetailSheet), findsNothing);
     expect(find.byType(ConversationScreen), findsNothing);
-    expect(loads, lessThanOrEqualTo(5));
+    expect(loads, lessThanOrEqualTo(2));
+  });
+
+  testWidgets('after "forgot PIN", the new PIN comes first', (tester) async {
+    const unlockPrompt = MethodChannel('plugins.flutter.io/local_auth');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(unlockPrompt, (_) async => true);
+    addTearDown(() => messenger.setMockMethodCallHandler(unlockPrompt, null));
+
+    requested = 20;
+    await pumpApp(tester, vault: _FakeVault(on: true));
+    await tester.tap(find.text('Forgot PIN?'));
+    await tester.pumpAndSettle();
+    expect(find.text('Vault locked'), findsNothing);
+    expect(find.text('Choose a new PIN'), findsOneWidget);
+    expect(find.byType(ConversationScreen, skipOffstage: false), findsNothing);
+
+    // Leaving it as it was is fine too.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Choose a new PIN'), findsNothing);
+    expect(find.text('Mesaj 20'), findsOneWidget);
   });
 
   testWidgets('with the vault locked it waits for the PIN, unread', (tester) async {
@@ -192,7 +230,7 @@ class _FakeVault extends VaultProvider {
   bool get biometricEnabled => false;
 
   @override
-  Duration? get lockoutRemaining => null;
+  Future<Duration?> lockoutRemaining() async => null;
 
   @override
   Future<PinCheck> verifyPin(String candidate) async => const PinCheck(PinCheckResult.ok);

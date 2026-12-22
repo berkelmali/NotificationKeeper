@@ -113,7 +113,8 @@ class NotificationProvider extends ChangeNotifier {
   /// Reloads the archive. [silent] skips the loading state, for background
   /// refreshes (live updates, returning to the app) where flashing the
   /// skeleton over a list the user is reading would be worse than a short wait.
-  Future<void> fetchNotifications({bool silent = false}) async {
+  /// False when a newer reload overtook this one, and has yet to fill the list.
+  Future<bool> fetchNotifications({bool silent = false}) async {
     final generation = ++_fetchGeneration;
     if (!silent) {
       _isLoading = true;
@@ -130,7 +131,7 @@ class NotificationProvider extends ChangeNotifier {
         debugPrint("Shred pass skipped: $e");
       }
       final rows = await _repository.getAllNotifications();
-      if (generation != _fetchGeneration) return; // a newer reload is under way
+      if (generation != _fetchGeneration) return false; // a newer reload is under way
       // Rows the user just deleted stay hidden while their undo window runs.
       _allNotifications = rows.where((n) => !_pendingDeletes.containsKey(n.id)).toList();
       _archiveChanged();
@@ -142,6 +143,7 @@ class NotificationProvider extends ChangeNotifier {
         notifyListeners();
       }
     }
+    return generation == _fetchGeneration;
   }
 
   void search(String query) {

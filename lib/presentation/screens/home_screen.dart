@@ -43,7 +43,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver, Si
   bool _isLoading = true;
   StreamSubscription<String>? _liveUpdates;
   Timer? _refreshTimer;
-  late final ValueNotifier<bool> _vaultLocked = context.read<VaultProvider>().locked;
+  late final ValueNotifier<bool> _vaultInFront = context.read<VaultProvider>().inFront;
 
   /// Chats · Notifications · Apps · Settings. Built once, so each tab keeps
   /// its scroll position and filters while another is open.
@@ -61,14 +61,14 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver, Si
     _tabCurve = CurvedAnimation(parent: _tabFade, curve: Curves.easeOutCubic);
     _tabScale = Tween<double>(begin: 0.985, end: 1).animate(_tabCurve);
     WidgetsBinding.instance.addObserver(this);
-    _vaultLocked.addListener(_openRequested);
+    _vaultInFront.addListener(_openRequested);
     _checkPermission();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _vaultLocked.removeListener(_openRequested);
+    _vaultInFront.removeListener(_openRequested);
     _liveUpdates?.cancel();
     _refreshTimer?.cancel();
     _tabCurve.dispose();
@@ -137,43 +137,56 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver, Si
     return enabled;
   }
 
+  /// The notification an alert or a widget row was tapped for, until it is shown.
+  int? _requested;
+
   /// Shows the notification an alert or a widget row was tapped for: a message
   /// in its chat, anything else in its details. With the vault locked it waits
   /// for the PIN, or the message would be marked read before anybody saw it.
+  ///
+  /// It takes the place of whatever was open, as with any app's notifications:
+  /// Back leads to the tabs, not through every alert of the day.
   Future<void> _openRequested() async {
-    if (!mounted || !_hasPermission || _vaultLocked.value) return;
-    final id = await _repo.takeOpenRequest();
+    if (!mounted || !_hasPermission || _vaultInFront.value) return;
+    final id = _requested = await _repo.takeOpenRequest() ?? _requested;
     if (id == null || !mounted) return;
     final archive = context.read<NotificationProvider>();
     NotificationModel? row() => archive.allNotifications.where((n) => n.id == id).firstOrNull;
-    // The tap can be ahead of the list, and another reload ahead of this one.
-    for (var tries = 0; tries < 3 && row() == null; tries++) {
-      await archive.fetchNotifications(silent: true);
-      if (!mounted) return;
+    await _firstLoad;
+    // The tap can be ahead of the list. A reload that another one overtook says
+    // nothing about what the archive has.
+    for (var tries = 0; tries < 10 && row() == null; tries++) {
+      if (await archive.fetchNotifications(silent: true)) break;
     }
+    // Locked while it loaded: it is shown after the PIN.
+    if (!mounted || _requested != id || _vaultInFront.value) return;
+    _requested = null;
     final notification = row();
     if (notification == null) return; // Deleted since.
     final chat = archive.chatWith(id);
+    final navigator = Navigator.of(context);
     if (chat != null) {
-      ConversationScreen.open(context, chat, messageId: id);
+      navigator.pushAndRemoveUntil(ConversationScreen.route(chat, messageId: id), (route) => route.isFirst);
     } else {
+      navigator.popUntil((route) => route.isFirst);
       NotificationDetailSheet.show(context, notification);
     }
   }
 
-  bool _loaded = false;
+  Future<void>? _firstLoad;
   bool _alertPermissionAsked = false;
 
   /// The first load of the archive and today's numbers, once access is
   /// granted. Every tab reads from these providers, so it happens here rather
   /// than in whichever screen happens to be built first.
   void _loadOnce() {
-    if (_loaded) return;
-    _loaded = true;
+    if (_firstLoad != null) return;
     final stats = context.read<StatsProvider>();
     final notifications = context.read<NotificationProvider>();
     stats.fetchStats();
-    notifications.fetchNotifications().then((_) => stats.computeHourlyFromNotifications(notifications.allNotifications));
+    _firstLoad = notifications
+        .fetchNotifications()
+        .then((_) => stats.computeHourlyFromNotifications(notifications.allNotifications));
   }
 
   void _onItemTapped(int index) {
