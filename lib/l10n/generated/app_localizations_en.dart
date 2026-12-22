@@ -179,7 +179,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String appSnoozed(String appName) {
-    return '$appName is paused. Until then nothing from it is saved.';
+    return '$appName is paused. Nothing from it is saved meanwhile.';
   }
 
   @override
@@ -1331,4 +1331,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ownReplyLabel => 'Your reply from the notification';
+
+  @override
+  String get chatToLatest => 'Go to the latest message';
 }

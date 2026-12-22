@@ -182,7 +182,8 @@ class _Count extends StatelessWidget {
 }
 
 /// Stops saving one app's notifications for a while, without switching it off
-/// for good. The phone still shows them: this is no mute.
+/// for good. The phone still shows them: this is no mute. Nothing is saved of an
+/// app that is switched off, so there is nothing to pause.
 class _PauseMenu extends StatelessWidget {
   final String packageName;
   final String appName;
@@ -197,12 +198,13 @@ class _PauseMenu extends StatelessWidget {
     for (final a in appList.allApps) {
       if (a.packageName == packageName) current = a;
     }
-    final paused = current?.isSnoozed ?? false;
+    if (current == null || !current.isMonitored) return const SizedBox.shrink();
+    final paused = current.isSnoozed;
     final messenger = ScaffoldMessenger.of(context);
     final locale = Localizations.localeOf(context).toString();
 
     return PopupMenuButton<int>(
-      tooltip: paused ? l10n.pausedUntil(pauseEnd(current!.snoozedUntil!, locale)) : l10n.snoozeTooltip,
+      tooltip: paused ? l10n.pausedUntil(pauseEnd(current.snoozedUntil!, locale)) : l10n.snoozeTooltip,
       icon: Icon(paused ? Icons.pause_circle_rounded : Icons.pause_circle_outline_rounded),
       style: paused ? IconButton.styleFrom(backgroundColor: context.tokens.recalledContainer) : null,
       onSelected: (minutes) {

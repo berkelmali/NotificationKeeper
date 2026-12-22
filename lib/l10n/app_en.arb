@@ -64,7 +64,7 @@
   "@appUnsnoozed": {
     "placeholders": { "appName": { "type": "String" } }
   },
-  "appSnoozed": "{appName} is paused. Until then nothing from it is saved.",
+  "appSnoozed": "{appName} is paused. Nothing from it is saved meanwhile.",
   "@appSnoozed": {
     "placeholders": { "appName": { "type": "String" } }
   },
@@ -490,5 +490,6 @@
   "editedVersion": "Edit {number}",
   "@editedVersion": {"placeholders":{"number":{"type":"int"}}},
   "editedBefore": "Before the edit",
-  "ownReplyLabel": "Your reply from the notification"
+  "ownReplyLabel": "Your reply from the notification",
+  "chatToLatest": "Go to the latest message"
 }

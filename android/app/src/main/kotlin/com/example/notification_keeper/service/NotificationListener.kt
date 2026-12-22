@@ -13,6 +13,7 @@ import android.content.pm.PackageManager
 import android.content.res.Resources
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Telephony
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -31,6 +32,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import android.util.Log
 import java.util.Calendar
+import java.util.concurrent.ConcurrentHashMap
 
 class NotificationListener : NotificationListenerService() {
     // Supervised, so one capture that fails cannot stop every later one.
@@ -162,15 +164,14 @@ class NotificationListener : NotificationListenerService() {
         val quietNow = isQuietHoursActive()
 
         // 1. Check if app is monitored
-        val isMonitored = database.appPreferenceDao().isMonitored(packageName) ?: false
-        if (!isMonitored) return 0
+        val app = database.appPreferenceDao().get(packageName)
+        if (app == null || !app.isMonitored) return 0
 
         // New feature: per-app temporary snooze (separate from Quiet Hours, which is global)
-        val snoozedUntil = database.appPreferenceDao().getSnoozedUntil(packageName)
-        if (snoozedUntil != null && snoozedUntil > System.currentTimeMillis()) {
-            Log.d(TAG, "$packageName is snoozed until $snoozedUntil, skipping")
-            return 0
-        }
+        // It goes by when this was posted, and what it holds is remembered: it is
+        // still in the shade when the pause is over, and then stays out as well.
+        // What is kept already is still marked when its sender deletes it.
+        val paused = app.isPausedAt(sbn.postTime)
 
         // 2. Extract Data
         val items = itemsOf(sbn)
@@ -204,7 +205,7 @@ class NotificationListener : NotificationListenerService() {
             deleted = if (outdated) Deleted() else deletedSince(sbn, key, items)
             val editedFrom = if (outdated) emptyMap() else memory.edited(key, ids)
 
-            for (item in items) {
+            for (item in if (paused) emptyList() else items) {
                 if (item.isCaption || item.id in deleted.notices) continue
                 val isNew = item.id in fresh
                 val photoIsNew = keepPhotos && item.hasPicture &&
@@ -270,7 +271,7 @@ class NotificationListener : NotificationListenerService() {
         if (deleted.rows.isNotEmpty() || deleted.maybe.isNotEmpty()) {
             announceRecall(
                 deleted.maybe + deleted.rows, packageName,
-                certain = deleted.rows.isNotEmpty(), alert = live && !quietNow
+                certain = deleted.rows.isNotEmpty(), alert = live && !quietNow && !paused
             )
         }
         if (edited > 0) {
@@ -537,7 +538,7 @@ class NotificationListener : NotificationListenerService() {
      *
      * Apps also cancel their own notifications for innocent reasons (you read the
      * chat on your laptop, the app cleans up), so this is a heuristic, not proof.
-     * Four guards keep the false-positive rate sane, and the UI is worded as
+     * Five guards keep the false-positive rate sane, and the UI is worded as
      * "may have been deleted" rather than stating it as fact:
      *   1. the notification must have been withdrawn within [RECALL_WINDOW_MS] of
      *      being posted - a recall is near-instant, reading a chat usually isn't;
@@ -545,7 +546,9 @@ class NotificationListener : NotificationListenerService() {
      *      because that's the only place "unsend" exists;
      *   3. it must hold one message: several going at once is a chat being read;
      *   4. it must not be from the phone's SMS app: an SMS cannot be taken back,
-     *      and one with a code in it is opened within the minute as a rule.
+     *      and one with a code in it is opened within the minute as a rule;
+     *   5. this app must not have just sent the user to that one, where the chat
+     *      is read next.
      */
     override fun onNotificationRemoved(
         sbn: StatusBarNotification,
@@ -561,6 +564,7 @@ class NotificationListener : NotificationListenerService() {
         if (withdrawnAt - sbn.postTime > RECALL_WINDOW_MS) return
         if ((sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
         if (isSmsApp(sbn.packageName)) return
+        if (wasJustOpened(sbn.packageName)) return
         // The archive has no copy of what Android hid, so there is none to point to.
         if (isHiddenByAndroid(sbn.notification)) return
 
@@ -1017,6 +1021,17 @@ class NotificationListener : NotificationListenerService() {
         /** The listener Android is delivering to right now, if any. */
         @Volatile
         private var instance: NotificationListener? = null
+
+        /** When this app last sent the user to another one, by package. */
+        private val opened = ConcurrentHashMap<String, Long>()
+
+        /** The user goes to [packageName] from here: what it clears away next was read, not deleted. */
+        fun onAppOpened(packageName: String) {
+            opened[packageName] = SystemClock.elapsedRealtime()
+        }
+
+        private fun wasJustOpened(packageName: String): Boolean =
+            opened[packageName]?.let { SystemClock.elapsedRealtime() - it < RECALL_WINDOW_MS } ?: false
 
         /**
          * Takes what is in the shade and not archived yet, if Android is

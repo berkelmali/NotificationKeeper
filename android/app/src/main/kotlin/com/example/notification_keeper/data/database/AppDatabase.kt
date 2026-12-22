@@ -94,6 +94,7 @@ abstract class AppDatabase : RoomDatabase() {
                     "CREATE INDEX IF NOT EXISTS index_notifications_packageName_timestamp " +
                         "ON notifications (packageName, timestamp)"
                 )
+                db.execSQL("ALTER TABLE app_preferences ADD COLUMN snoozedFrom INTEGER DEFAULT NULL")
                 restoreShreddedNames(db)
             }
         }

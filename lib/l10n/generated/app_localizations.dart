@@ -419,7 +419,7 @@ abstract class AppLocalizations {
   /// No description provided for @appSnoozed.
   ///
   /// In en, this message translates to:
-  /// **'{appName} is paused. Until then nothing from it is saved.'**
+  /// **'{appName} is paused. Nothing from it is saved meanwhile.'**
   String appSnoozed(String appName);
 
   /// No description provided for @settingsTitle.
@@ -2233,6 +2233,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your reply from the notification'**
   String get ownReplyLabel;
+
+  /// No description provided for @chatToLatest.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to the latest message'**
+  String get chatToLatest;
 }
 
 class _AppLocalizationsDelegate

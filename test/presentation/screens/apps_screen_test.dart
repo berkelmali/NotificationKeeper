@@ -129,6 +129,22 @@ void main() {
     expect(find.text(l10n.cancelSnooze), findsOneWidget);
   });
 
+  testWidgets('offers to pause only what is being saved', (tester) async {
+    await pump(tester);
+    await tester.tap(find.text('WhatsApp'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip(l10n.snoozeTooltip), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(Switch).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('WhatsApp'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip(l10n.openAppAction('WhatsApp')), findsOneWidget);
+    expect(find.byTooltip(l10n.snoozeTooltip), findsNothing);
+  });
+
   testWidgets('makes room for what a search finds, and stays in the field', (tester) async {
     await pump(tester);
     expect(find.byType(ActivityCard), findsOneWidget);

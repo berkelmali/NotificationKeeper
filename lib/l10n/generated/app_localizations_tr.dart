@@ -1263,4 +1263,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get ownReplyLabel => 'Bildirimden yazdığın yanıt';
+
+  @override
+  String get chatToLatest => 'Son mesaja git';
 }

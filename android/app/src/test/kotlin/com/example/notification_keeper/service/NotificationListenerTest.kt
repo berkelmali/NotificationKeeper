@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.app.Person
 import android.content.Context
 import android.os.UserHandle
+import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import com.example.notification_keeper.data.database.AppDatabase
 import com.example.notification_keeper.data.entity.AppPreferenceEntity
@@ -56,6 +57,10 @@ class NotificationListenerTest {
 
     /** A chat is posted, as one notification with [lines] in it. */
     private fun post(vararg lines: Line, chat: String = "Ayşe", group: String? = null, at: Long = lines.last().at + 100) {
+        runBlocking { listener.capture(sbn(lines, chat, group, at), live = true) }
+    }
+
+    private fun sbn(lines: Array<out Line>, chat: String, group: String?, at: Long): StatusBarNotification {
         val style = Notification.MessagingStyle(Person.Builder().setName("Siz").build()).setConversationTitle(group)
         for (line in lines) {
             style.addMessage(line.text, T0 + line.at, line.by?.let { Person.Builder().setName(it).build() })
@@ -67,10 +72,9 @@ class NotificationListenerTest {
             .setStyle(style)
             .build()
         @Suppress("DEPRECATION")
-        val sbn = StatusBarNotification(
+        return StatusBarNotification(
             CHAT_APP, CHAT_APP, 1, group ?: chat, 10123, 0, 0, notification, UserHandle.getUserHandleForUid(10123), T0 + at
         )
-        runBlocking { listener.capture(sbn, live = true) }
     }
 
     @Test
@@ -211,6 +215,73 @@ class NotificationListenerTest {
         post(Line(0, "Ayşe", "Selam"), Line(1_000, "Ayşe", "Dokuzda"), at = 9_000)
         assertEquals(listOf("Selam", "Dokuzda"), texts)
         assertEquals("Sekizde", rows.last().earlierText)
+    }
+
+    private val apps get() = AppDatabase.getDatabase(context).appPreferenceDao()
+
+    @Test
+    fun `what came during a pause stays out after it`() {
+        post(Line(0, "Ayşe", "Selam"))
+        runBlocking { apps.pause(CHAT_APP, T0 + 10_000, until = T0 + 60_000) }
+        post(Line(0, "Ayşe", "Selam"), Line(20_000, "Ayşe", "Özel bir şey"))
+        // Android hands over what is still showing when the app is opened again.
+        post(Line(0, "Ayşe", "Selam"), Line(20_000, "Ayşe", "Özel bir şey"), at = 20_100)
+        assertEquals(listOf("Selam"), texts)
+        post(Line(0, "Ayşe", "Selam"), Line(20_000, "Ayşe", "Özel bir şey"), Line(70_000, "Ayşe", "Neyse"))
+        assertEquals(listOf("Selam", "Neyse"), texts)
+    }
+
+    @Test
+    fun `a pause the listener slept through holds just the same`() {
+        runBlocking {
+            apps.pause(CHAT_APP, T0 + 10_000, until = T0 + 60_000)
+            // Ended early, by hand.
+            apps.resume(CHAT_APP, T0 + 30_000)
+        }
+        post(Line(20_000, "Ayşe", "Özel bir şey"), at = 20_100)
+        assertEquals("posted before it was ended", emptyList<String>(), texts)
+        post(Line(5_000, "Mehmet", "Duraklatmadan önce"), chat = "Mehmet", at = 5_100)
+        post(Line(40_000, "Can", "Bitirildikten sonra"), chat = "Can", at = 40_100)
+        assertEquals(listOf("Duraklatmadan önce", "Bitirildikten sonra"), texts)
+    }
+
+    @Test
+    fun `during a pause, what was kept before is still marked when it is deleted`() {
+        post(Line(0, "Ayşe", "bir"), Line(1_000, "Ayşe", "iki"))
+        runBlocking { apps.pause(CHAT_APP, T0 + 2_000, until = T0 + 60_000) }
+        post(Line(0, "Ayşe", "bir"), at = 5_000)
+        assertEquals(listOf(false, true), rows.map { it.recalledAt != null })
+        assertEquals("it is quiet about it", 0, alerts.size)
+    }
+
+    @Test
+    fun `pausing an app does not switch it on, and a pause can be made longer`() = runBlocking {
+        apps.pause("com.example.off", now = 1_000, until = 5_000)
+        assertFalse(apps.get("com.example.off")!!.isMonitored)
+        apps.pause("com.example.off", now = 3_000, until = 9_000)
+        val app = apps.get("com.example.off")!!
+        assertEquals(listOf(false, true, true, false), listOf(999L, 1_000L, 8_999L, 9_000L).map { app.isPausedAt(it) })
+        // A new one once the last is over leaves the time between them alone.
+        apps.pause("com.example.off", now = 20_000, until = 30_000)
+        assertFalse(apps.get("com.example.off")!!.isPausedAt(15_000))
+    }
+
+    @Test
+    fun `a chat read in its app right after going there was not deleted`() {
+        val now = System.currentTimeMillis()
+        fun withdrawn(chat: String): Boolean {
+            val sbn = sbn(arrayOf(Line(now - T0, chat, "Selam")), chat, null, now - T0)
+            runBlocking { listener.capture(sbn, live = true) }
+            listener.onNotificationRemoved(sbn, null, NotificationListenerService.REASON_APP_CANCEL)
+            for (i in 1..40) {
+                if (rows.last { it.title == chat }.recalledAt != null) return true
+                Thread.sleep(25)
+            }
+            return false
+        }
+        assertTrue(withdrawn("Ayşe"))
+        NotificationListener.onAppOpened(CHAT_APP)
+        assertFalse(withdrawn("Mehmet"))
     }
 
     private companion object {

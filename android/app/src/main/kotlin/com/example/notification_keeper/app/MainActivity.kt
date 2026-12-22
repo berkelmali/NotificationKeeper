@@ -556,11 +556,14 @@ class MainActivity: FlutterFragmentActivity() {
                 }
                 // The app a notification came from, to answer there.
                 "openApp" -> {
-                    val launch = call.argument<String>("packageName")
-                        ?.let { packageManager.getLaunchIntentForPackage(it) }
+                    val app = call.argument<String>("packageName")
+                    val launch = app?.let { packageManager.getLaunchIntentForPackage(it) }
                     result.success(
                         try {
-                            launch?.let { startActivity(it) } != null
+                            launch?.let {
+                                NotificationListener.onAppOpened(app)
+                                startActivity(it)
+                            } != null
                         } catch (e: Exception) {
                             false
                         }
@@ -617,17 +620,9 @@ class MainActivity: FlutterFragmentActivity() {
                     if (packageName != null && minutes != null) {
                         scope.launch(Dispatchers.IO) {
                             try {
-                                val db = AppDatabase.getDatabase(applicationContext)
-                                val until = System.currentTimeMillis() + (minutes * 60_000L)
-                                val existing = db.appPreferenceDao().isMonitored(packageName)
-                                if (existing == null) {
-                                    // No row yet for this app - create one, default to monitored=true
-                                    db.appPreferenceDao().insert(
-                                        AppPreferenceEntity(packageName, true, until)
-                                    )
-                                } else {
-                                    db.appPreferenceDao().setSnoozedUntil(packageName, until)
-                                }
+                                val now = System.currentTimeMillis()
+                                AppDatabase.getDatabase(applicationContext).appPreferenceDao()
+                                    .pause(packageName, now, until = now + minutes * 60_000L)
                                 withContext(Dispatchers.Main) { result.success(true) }
                             } catch (e: Exception) {
                                 withContext(Dispatchers.Main) { result.error("DB_ERROR", e.message, null) }
@@ -642,8 +637,8 @@ class MainActivity: FlutterFragmentActivity() {
                     if (packageName != null) {
                         scope.launch(Dispatchers.IO) {
                             try {
-                                val db = AppDatabase.getDatabase(applicationContext)
-                                db.appPreferenceDao().setSnoozedUntil(packageName, null)
+                                AppDatabase.getDatabase(applicationContext).appPreferenceDao()
+                                    .resume(packageName, System.currentTimeMillis())
                                 withContext(Dispatchers.Main) { result.success(true) }
                             } catch (e: Exception) {
                                 withContext(Dispatchers.Main) { result.error("DB_ERROR", e.message, null) }

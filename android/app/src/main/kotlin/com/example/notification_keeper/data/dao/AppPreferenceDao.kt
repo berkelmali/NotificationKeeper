@@ -29,16 +29,22 @@ interface AppPreferenceDao {
     @Query("SELECT * FROM app_preferences")
     suspend fun getAll(): List<AppPreferenceEntity>
     
-    @Query("SELECT isMonitored FROM app_preferences WHERE packageName = :packageName")
-    suspend fun isMonitored(packageName: String): Boolean?
+    @Query("SELECT * FROM app_preferences WHERE packageName = :packageName")
+    suspend fun get(packageName: String): AppPreferenceEntity?
 
     @Query("DELETE FROM app_preferences WHERE packageName = :packageName")
     suspend fun delete(packageName: String)
 
-    // New feature: per-app temporary snooze
-    @Query("SELECT snoozedUntil FROM app_preferences WHERE packageName = :packageName")
-    suspend fun getSnoozedUntil(packageName: String): Long?
+    /** Saves nothing of one app from [now] until [until]. A pause that is still running goes on. */
+    @Transaction
+    suspend fun pause(packageName: String, now: Long, until: Long) {
+        // Pausing an app does not switch it on.
+        val app = get(packageName) ?: AppPreferenceEntity(packageName, isMonitored = false)
+        val from = if (app.isPausedAt(now)) app.snoozedFrom else now
+        insert(app.copy(snoozedFrom = from, snoozedUntil = until))
+    }
 
-    @Query("UPDATE app_preferences SET snoozedUntil = :until WHERE packageName = :packageName")
-    suspend fun setSnoozedUntil(packageName: String, until: Long?)
+    /** Ends a pause at [now]. What was posted during it still counts as paused. */
+    @Query("UPDATE app_preferences SET snoozedUntil = :now WHERE packageName = :packageName AND snoozedUntil > :now")
+    suspend fun resume(packageName: String, now: Long)
 }

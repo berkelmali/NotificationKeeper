@@ -384,5 +384,6 @@
   "editedOriginal": "Orijinali",
   "editedVersion": "{number}. düzenleme",
   "editedBefore": "Düzenlenmeden önce",
-  "ownReplyLabel": "Bildirimden yazdığın yanıt"
+  "ownReplyLabel": "Bildirimden yazdığın yanıt",
+  "chatToLatest": "Son mesaja git"
 }

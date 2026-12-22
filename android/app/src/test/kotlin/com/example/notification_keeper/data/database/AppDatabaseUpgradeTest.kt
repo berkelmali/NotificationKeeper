@@ -68,7 +68,7 @@ class AppDatabaseUpgradeTest {
         assertNull(row.imagePath)
         assertNull(row.recalledAt)
         assertNull(row.earlierText)
-        runBlocking { assertEquals(true, opened!!.appPreferenceDao().isMonitored("com.whatsapp")) }
+        runBlocking { assertEquals(true, opened!!.appPreferenceDao().get("com.whatsapp")?.isMonitored) }
     }
 
     @Test
