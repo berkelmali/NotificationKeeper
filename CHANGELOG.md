@@ -1280,3 +1280,144 @@ açıkken ise uyarılar hiçbir şey göstermiyor.
   yapıştırılınca doğru çıktı. Gerçek bir telefonda böyle bir eşitleme yok
 - Android 12 ve öncesindeki "Kod kopyalandı" yazısı denenmedi; emülatör
   Android 16
+
+# Faz 18 — Sürüm 2.0.6: Sohbetler, fotoğraflar ve silinen mesajlar
+
+Fotoğraf, emoji ve silinen mesaj yolunu baştan sona denetledim. Android'in ve
+açık kaynaklı mesajlaşma uygulamalarının (Telegram, Signal) bildirimi nasıl
+kurduğuna kaynak kodlarından baktım. En büyük hata grup sohbetlerindeydi:
+Gerçek bir telefonda tek bir grup, içinde yazan kişi sayısı kadar sohbete
+bölünüyordu.
+
+## A. Grup sohbetleri
+
+- Android bir grubun bildirimine son yazanın adını ekliyor: "Aile: Ayşe",
+  sonra "Aile: Mehmet". WhatsApp araya okunmamış sayısını da koyuyor: "Aile
+  (3 mesaj): Ayşe". Sohbetler başlığa göre gruplandığı için her kişi ve her
+  sayı ayrı bir sohbet oluyordu. Artık hepsi tek "Aile" sohbetinde; her
+  mesajın üstünde yazanın adı var. Önceden saklananlar da birleşiyor, veri
+  değişmiyor: Yalnızca başlıklar doğru okunuyor
+- Yalnızca mesaj sayan sayı başlıktan çıkarılıyor. "Mezunlar (2019)", "Satış
+  (2)" ya da "Veliler (2. sınıf)" ile "Veliler (3. sınıf)" birbirine karışmıyor
+- Açık duran sohbete gelen mesaj da okundu sayılıyor. Sohbeti açmak, mesaj
+  sayısı kadar değil, tek bir yazma yapıyor
+
+## B. Fotoğraf, çıkartma ve emoji
+
+- Geç yüklenen fotoğraf da saklanıyor. Mesajlaşma uygulamaları çoğu zaman önce
+  "📷 Fotoğraf" yazısını gönderiyor, fotoğraf inince bildirimi yeniliyor. Bu
+  yenileme tekrar sayıldığı için fotoğraf hiç alınmıyordu
+- Yazısız gelen fotoğraf ve çıkartma, arkasından başka mesaj gelince
+  kayboluyordu; artık kendi mesajı var
+- Birlikte gönderilen fotoğrafların hepsi saklanıyor. Mesajlaşma uygulamaları
+  zamanı saniyeyle tuttuğu için albümdeki fotoğrafların yazısı da saati de aynı
+  oluyor; ilki dışındakiler tekrar sanılıp atılıyordu. İki gruba aynı anda
+  iletilen bir mesaj da bu yüzden yalnızca birinde görünüyordu
+- Telegram fotoğrafın altındaki yazıyı iki kez gönderiyor; artık bir kez
+  saklanıyor. O an okunamayan bir fotoğraf sonraki bildirimde yeniden deneniyor
+- Saydam yeri olmayan PNG'ler artık JPEG olarak saklanıyor; fotoğraflar çok
+  daha az yer kaplıyor. PNG kalan her resim gerçekten bir çıkartma
+- Çıkartmalar kırpılmadan ve balonsuz görünüyor. Fotoğrafın altına yazılan
+  yazı her zaman gösteriliyor; yalnızca "📷 Fotoğraf" gibi hazır yazılar
+  tekrar edilmiyor
+- Tek başına gelen bir, iki ya da üç emoji büyük çiziliyor
+- Dosyası bulunamayan fotoğrafın yerinde kırık resim işareti var; önceden
+  mesaj boş görünüyordu
+- Ana ekran widget'ı bir emojiyi ortasından kesmiyor (aile, bayrak, ten rengi)
+
+## C. Silinen mesajlar
+
+- Yerine "Bu mesaj silindi" yazılan mesaj yakalanıyor (Signal; WhatsApp için
+  açık kaynaklı WhatsDeleted uygulamasının bulgusuna dayanıyor). Asıl mesaj
+  "Gönderen sildi" diye işaretleniyor, yerine gelen yazı saklanmıyor. Birinin
+  kendisi "Mesaj silindi" yazarsa bu, her mesaj gibi saklanıyor
+- Birkaç mesajdan biri silinince sohbet onsuz yeniden gönderiliyor (Telegram).
+  Eksilen mesaj artık işaretleniyor
+- Yanlış alarm azaldı. Sohbetin başından ya da topluca kaybolan mesajlar başka
+  yerde okunmuştur. SMS geri alınamaz, bu yüzden telefonun SMS uygulaması
+  sayılmıyor. Android, kalkan bir sohbet bildirimini mesajları çıkarılmış
+  olarak bildiriyor; kaç mesaj tuttuğu artık son gönderiminden hatırlanıyor
+- Aynı anda gelen iki bildirimden eskisi sonra işlenirse, yenisindeki mesaj
+  silinmiş gibi görünürdü. Artık hangi gönderimin daha yeni olduğu biliniyor
+- Uyarı yalnızca kanıt varken "sildi" diyor. Tek işaret bildirimin kaybolması
+  ise "silinmiş olabilir" diyor
+- Silinen mesajda ne kadar dayandığı yazıyor: "Gönderen 14 sn sonra sildi"
+
+## D. Android'in gizledikleri ve gürültü
+
+- Android 15 ve sonrası, doğrulama kodu içeren mesajları bizim gibi
+  uygulamalardan gizliyor ve yerine "Hassas bildirim içerikleri gizlendi"
+  yazıyor. Android 16 yalnızca SMS uygulamasına bakıyor, Android 15'in ilk
+  sürümü bütün sohbet uygulamalarına bakıyordu. Böyle bir bildirim artık bir
+  kez saklanıyor, ayrıntısında da nedeni ve çaresi yazıyor: Android'in
+  bildirim ayarlarında "Gelişmiş bildirimler"i kapatmak. Telefon yeniden
+  başlayınca SMS uygulaması bildirimlerini yeniden gönderiyor; bu da artık
+  yeni bir kayıt oluşturmuyor
+- Bu ayar kodları bildirim erişimi olan bütün uygulamalara açıyor. Yalnızca bu
+  uygulamaya izin veren adb komutu README'de, "Known limits" bölümünde
+- Duraklatılan müzik saklanmıyor. İndirme gibi ilerleme bildirimleri her yüzde
+  için değil, günde bir kez saklanıyor
+
+## E. Arama, hız ve küçük düzeltmeler
+
+- Silinen bir bildirim için çıkan "GERİ AL" düğmesi, süresi dolduktan sonra da
+  ekranda kalıyordu ve basınca hiçbir şey olmuyordu. Artık silme kesinleşmeden
+  kapanıyor; ekran okuyucu açıkken daha uzun kalıyor
+- Süresi dolan kod silinirken başlıktaki gönderen numarası da siliniyordu:
+  2273'ten ve 3636'dan gelen kodlar "••••" adlı tek bir sohbette toplanıyordu.
+  Artık yalnızca kod siliniyor, kimden geldiği kalıyor
+- Dışa aktarılan dosyalar, yedekler ve paylaşılan fotoğraflar uygulamanın
+  önbelleğinde şifresiz kalıyordu; "Tümünü sil" de onlara dokunmuyordu. Artık
+  bir saat sonra, "Tümünü sil" deyince hemen siliniyorlar
+- Uygulamalar sekmesindeki sayılar uygulama yeniden açılana kadar eski
+  kalıyordu; artık arşivle birlikte değişiyor. Kapatılan uygulama listede
+  hemen yer değiştirmiyor, yanlış dokunuş kolayca geri alınıyor. Arama
+  sonuçları da artık klavyenin arkasında kalmıyor
+- Aramalar Türkçe harf aramıyor: "isik" "IŞIK"ı, "hala" "hâlâ"yı buluyor
+  (Sohbetler, Bildirimler, Uygulamalar ve ilk kurulum)
+- Sohbet listesi, uygulama çipleri ve etiketler yalnızca arşiv değişince
+  hesaplanıyor; önceden aramaya yazılan her harfte baştan hesaplanıyordu
+- Haftalık sayılar bütün satırları belleğe almadan sayılıyor. Uygulamaların
+  hepsini açıp kapatmak tek adımda kaydediliyor, kaydedilemezse geri alınıyor
+- CSV Excel'de Türkçe harflerle ve emojilerle açılıyor
+- Açık temada durum çubuğu simgeleri koyu; önceden beyaz üstüne beyazdı
+- Otomatik temizlikten ve geri yüklemeden sonra widget yenileniyor
+- Test simülatörüne 16 yeni eylem eklendi: grup, geç gelen fotoğraf, albüm,
+  çıkartma, araya giren silme, başka yerde okuma, ilerleme çubuğu ve diğerleri
+
+## F. Doğrulama
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
+| `flutter test` | **296 geçti** (önce 246) |
+| Kotlin birim testleri | **109/109 geçti** (önce 46) |
+| `flutter build apk --release` | Başarılı, 59,1 MB; internet izni yok |
+| Android 16 emülatörü: art arda 40 mesaj | Hepsi saklandı, hiçbiri yanlışlıkla "silindi" olmadı. İncelemeden önceki derleme 8 mesajın 4'ünü silinmiş saymıştı |
+| Albüm, altyazılı fotoğraf, iki gruba iletilen mesaj | 3/3 fotoğraf, bir kez saklanan altyazı, 2/2 grup. Önceki derlemede 1/3, iki kez, 1/2 |
+| Geç gelen fotoğraf, çıkartma, büyük emoji | Fotoğraf mesajına eklendi, çıkartma kırpılmadı, emoji büyük |
+| Yerine "silindi" yazılan ve aradan silinen mesaj | İkisi de işaretlendi; başka yerde okunan sohbette hiçbir mesaj işaretlenmedi |
+| GERİ AL | 6. saniyede kapandı; 1,5. saniyede basınca mesaj kalıcı olarak döndü |
+| Telefonu yeniden başlatma | Yeniden gönderilen 22 bildirimden yeni kayıt oluşmadı; önceki derleme her seferinde bir "gizlendi" kaydı ekliyordu |
+| Uygulamalar sekmesi | Sayı yeni bildirimle 1'den 2'ye çıktı, kapatılan uygulama yerinde kaldı, arama sonucu klavyenin üstünde |
+| Kod imhası | 5 dakika sonra 2273 ve 3636'dan gelen kodlar "••••••" ve "••••" oldu, iki sohbet de adıyla ayrı kaldı. Kodu başlığında taşıyan bildirimin başlığı da silindi |
+| CSV dışa aktarma | Paylaşım ekranı `notifications_export.csv` ile açıldı |
+
+## G. Hâlâ açık bırakılanlar
+
+- WhatsApp kapalı kaynak: Silinen mesajda ne yaptığını açık kaynaklı bir
+  uygulamanın bulgusundan biliyorum, WhatsApp'ın kendisinde denemedim
+- Gerçek bir Xiaomi'de denenmedi. Bazı telefonlarda "Gelişmiş bildirimler"
+  ayarı olmayabilir; o zaman yalnızca README'deki adb komutu kalıyor
+- Android 15'in ilk sürümünün kodları nasıl gizlediği yalnızca kaynağından
+  biliniyor; emülatör Android 16
+- Bildirimden verdiğim yanıt, birebir sohbette karşı tarafın mesajı gibi
+  görünebiliyor. Ayırmak için veritabanına yeni bir sütun gerekiyor
+- Tepkiler (❤️ gibi) düz yazı olarak geliyor. Düzenlenen mesajın iki hâli de
+  saklanıyor ama birbirine bağlanmıyor
+- Albümdeki fotoğraflardan biri silinirse işaretlenmiyor: Hepsinin yazısı ve
+  saati aynı, hangisinin gittiği bilinemiyor
+- Başka yerde tek tek okunup bir dakika içinde kapanan bir sohbette son
+  mesaja "silinmiş olabilir" denebiliyor
+- Önbellek temizliği yalnızca birim testlerle sınandı. Widget satırlarına
+  dokunma ve Android 12 ile öncesi cihazda denenmedi
