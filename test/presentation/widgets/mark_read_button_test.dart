@@ -83,4 +83,36 @@ void main() {
     expect(written.last.$1, unorderedEquals([1, 4]));
     expect(find.byTooltip('Mark all as read'), findsOneWidget);
   });
+  testWidgets('leaves time to get to the button with a screen reader', (tester) async {
+    for (final (screenReader, seconds) in [(false, 5), (true, 20)]) {
+      final provider = NotificationProvider();
+      addTearDown(provider.dispose);
+      await tester.runAsync(() => provider.fetchNotifications());
+      await tester.pumpWidget(ChangeNotifierProvider.value(
+        key: UniqueKey(),
+        value: provider,
+        child: MediaQuery(
+          data: MediaQueryData(accessibleNavigation: screenReader),
+          child: MaterialApp(
+            locale: const Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Builder(
+              builder: (context) => Scaffold(
+                appBar: AppBar(
+                  actions: [MarkReadButton(shown: context.watch<NotificationProvider>().allNotifications)],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Mark all as read'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<SnackBar>(find.byType(SnackBar)).duration, Duration(seconds: seconds));
+      await tester.pump(Duration(seconds: seconds + 1));
+      await tester.pumpAndSettle();
+    }
+  });
 }

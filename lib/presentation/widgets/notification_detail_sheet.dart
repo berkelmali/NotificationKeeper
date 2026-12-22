@@ -8,6 +8,7 @@ import '../screens/conversation_screen.dart';
 import '../util/copy_notification.dart';
 import '../util/message_label.dart';
 import '../util/open_app.dart';
+import '../util/undo_message.dart';
 import 'app_icon_widget.dart';
 import 'kept_picture.dart';
 import 'tag_chips.dart';
@@ -75,21 +76,14 @@ class NotificationDetailSheet extends StatelessWidget {
     int id,
     AppLocalizations l10n,
   ) {
-    // With a screen reader it takes longer to get to the button.
-    final window = MediaQuery.accessibleNavigationOf(messenger.context)
-        ? const Duration(seconds: 20)
-        : NotificationProvider.undoWindow;
+    final window = undoWindow(messenger.context);
     provider.deleteWithUndo(id, window: window);
-    messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(l10n.notificationDeleted),
-        duration: window - const Duration(seconds: 1),
-        // Flutter leaves a snackbar with a button open until it is swiped away.
-        // Once the delete is final this button would no longer do anything.
-        persist: false,
-        action: SnackBarAction(label: l10n.undoAction, onPressed: () => provider.undoDelete(id)),
-      ),
+    showUndo(
+      messenger,
+      l10n.notificationDeleted,
+      () => provider.undoDelete(id),
+      // The delete becomes final a moment after the button has gone.
+      time: window - const Duration(seconds: 1),
     );
   }
 

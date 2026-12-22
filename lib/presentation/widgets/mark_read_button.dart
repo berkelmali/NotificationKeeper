@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../domain/models/notification_model.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../providers/notification_provider.dart';
+import '../util/undo_message.dart';
 
 /// Marks everything on show as read, with a way back. Only what a search or a
 /// filter leaves on show is meant, and the button is only there while some of
@@ -13,19 +14,13 @@ class MarkReadButton extends StatelessWidget {
   const MarkReadButton({super.key, required this.shown});
 
   void _markRead(BuildContext context, List<int> ids) {
-    final l10n = AppLocalizations.of(context)!;
     final provider = context.read<NotificationProvider>();
     provider.setRead(ids, true);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(l10n.markedReadCount(ids.length)),
-          duration: const Duration(seconds: 5),
-          persist: false,
-          action: SnackBarAction(label: l10n.undoAction, onPressed: () => provider.setRead(ids, false)),
-        ),
-      );
+    showUndo(
+      ScaffoldMessenger.of(context),
+      AppLocalizations.of(context)!.markedReadCount(ids.length),
+      () => provider.setRead(ids, false),
+    );
   }
 
   @override
