@@ -222,6 +222,13 @@ void main() {
     expect(find.text('Choose a new PIN'), findsOneWidget);
     expect(find.byType(ConversationScreen, skipOffstage: false), findsNothing);
 
+    // Or does not, a second time.
+    vault.lockNow();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Forgot PIN?'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose a new PIN', skipOffstage: false), findsOneWidget);
+
     // Leaving it as it was is fine too.
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();

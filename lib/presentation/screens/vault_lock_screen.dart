@@ -221,7 +221,8 @@ class _VaultLockScreenState extends State<VaultLockScreen> with WidgetsBindingOb
   }
 
   /// [first] is what the owner has to deal with before anything else. An alert
-  /// they came from waits for it, also when the vault locks again meanwhile.
+  /// they came from waits for it, also when the vault locks again meanwhile. Then
+  /// it is still open, and not opened once more.
   Future<void> _unlock({Future<void> Function()? first}) async {
     HapticFeedback.mediumImpact();
     _lockoutTicker?.cancel();
@@ -233,7 +234,7 @@ class _VaultLockScreenState extends State<VaultLockScreen> with WidgetsBindingOb
     });
     _lockState.value = false;
     _letGoBack();
-    if (first != null) _first = first().whenComplete(() => _first = null);
+    if (first != null) _first ??= first().whenComplete(() => _first = null);
     await _first;
     if (mounted && !_locked) _inFront.value = false;
   }
