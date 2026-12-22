@@ -49,7 +49,11 @@ import '../repositories/notification_repository.dart';
 class BackupService {
   final NotificationRepository repository;
 
-  BackupService(this.repository);
+  /// How many hash rounds a new backup's keys cost. A file says how many it was
+  /// written with, so tests can write theirs with few.
+  final int _iterations;
+
+  BackupService(this.repository, {@visibleForTesting int iterations = _pbkdf2Iterations}) : _iterations = iterations;
 
   static const String _plainHeader = 'NKPLAIN1:';
 
@@ -177,7 +181,7 @@ class BackupService {
     String fileContent;
     if (passphrase != null && passphrase.isNotEmpty) {
       final salt = _randomBytes(_saltLength);
-      final keys = _deriveKeys(passphrase, salt, _pbkdf2Iterations);
+      final keys = _deriveKeys(passphrase, salt, _iterations);
       // The IV used to be IV.fromLength(16) - a block of zero bytes, not a
       // random IV. With a deterministic key that made AES-CBC deterministic:
       // the same archive encrypted twice produced byte-identical files, and two
@@ -187,7 +191,7 @@ class BackupService {
       final iv = enc.IV.fromSecureRandom(16);
       final encrypter = enc.Encrypter(enc.AES(keys.aes, mode: enc.AESMode.cbc));
       final encrypted = encrypter.encrypt(jsonString, iv: iv);
-      final signed = '$_encHeader$_pbkdf2Iterations:'
+      final signed = '$_encHeader$_iterations:'
           '${base64Encode(salt)}:${iv.base64}:${encrypted.base64}';
       fileContent = '$signed:${base64Encode(_mac(keys.mac, signed))}';
     } else {
