@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.example.notification_keeper.data.database.AppDatabase
+import com.example.notification_keeper.service.NotificationEvents
+import com.example.notification_keeper.widget.NotificationWidgetProvider
 import java.io.File
 import java.util.concurrent.TimeUnit
 
@@ -20,6 +22,9 @@ class RetentionWorker(appContext: Context, workerParams: WorkerParameters) :
 
     override suspend fun doWork(): Result {
         return try {
+            // Whatever the cleanup is set to: these were never meant to stay.
+            ExportCleanup.run(applicationContext.cacheDir, System.currentTimeMillis())
+
             val prefs = applicationContext.getSharedPreferences("notification_keeper_prefs", Context.MODE_PRIVATE)
             // 0 = "keep forever" (retention disabled)
             val retentionDays = prefs.getInt("retention_days", 0)
@@ -43,7 +48,12 @@ class RetentionWorker(appContext: Context, workerParams: WorkerParameters) :
                 }
             }
 
-            db.notificationDao().deleteOlderThan(cutoffTimestamp)
+            // What is gone from the archive must not stay on the home screen, nor
+            // in a list somebody has open.
+            if (db.notificationDao().deleteOlderThan(cutoffTimestamp) > 0) {
+                NotificationEvents.emit(NotificationEvents.UPDATED)
+                NotificationWidgetProvider.requestUpdate(applicationContext)
+            }
 
             Result.success()
         } catch (e: Exception) {

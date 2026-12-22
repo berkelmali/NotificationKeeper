@@ -36,5 +36,22 @@ class CodeShredderTest {
     fun `nothing to shred is nothing`() {
         assertNull(redact(null))
         assertEquals("", redact(""))
+        assertNull(CodeShredder.redactTitle(null, "482913"))
+    }
+
+    @Test
+    fun `the sender in the title stays, so its messages stay one chat`() {
+        assertEquals("555-0712", CodeShredder.redactTitle("555-0712", "482913"))
+        assertEquals("2273", CodeShredder.redactTitle("2273", "482913"))
+        assertEquals("+90 532 123 45 67", CodeShredder.redactTitle("+90 532 123 45 67", "4829"))
+    }
+
+    @Test
+    fun `a title with the code in it is wiped`() {
+        assertEquals("•••••• is your code", CodeShredder.redactTitle("482913 is your code", "482913"))
+        assertEquals("••• •••", CodeShredder.redactTitle("482 913", "482913"))
+        // Another code than the one found in the text is no less a secret.
+        assertEquals("Kodunuz ••••", CodeShredder.redactTitle("Kodunuz 7310", "482913"))
+        assertEquals("Kodunuz ••••", CodeShredder.redactTitle("Kodunuz 7310", null))
     }
 }

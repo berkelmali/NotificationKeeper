@@ -3,6 +3,7 @@ package com.example.notification_keeper.data.dao
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Transaction
 import com.example.notification_keeper.data.entity.NotificationEntity
 import com.example.notification_keeper.data.restore.NotificationKey
 
@@ -12,9 +13,10 @@ interface NotificationDao {
     suspend fun insert(notification: NotificationEntity): Long
 
     // Photo vault: the picture is attached after the row exists, so a slow or
-    // failing image read can never lose the message itself.
-    @Query("UPDATE notifications SET imagePath = :path WHERE id = :id")
-    suspend fun updateImagePath(id: Long, path: String)
+    // failing image read can never lose the message itself. Returns 0 when there
+    // is no such row (any more), or it has a picture already.
+    @Query("UPDATE notifications SET imagePath = :path WHERE id = :id AND imagePath IS NULL")
+    suspend fun attachImage(id: Long, path: String): Int
 
     // New feature: bulk insert, used when restoring from a backup file
     @Insert
@@ -40,11 +42,18 @@ interface NotificationDao {
     @Query("SELECT * FROM notifications WHERE packageName = :packageName AND title IS :title AND content IS :content AND timestamp > :timestampLimit LIMIT 1")
     suspend fun findDuplicate(packageName: String, title: String?, content: String?, timestampLimit: Long): NotificationEntity?
 
-    // The same message is already kept: same app, same moment, and the same text -
-    // or a text shredded since (a used code must not come back). Ignores the title,
-    // which chat apps change as messages pile up ("Ayşe" -> "Ayşe (2 messages)").
-    @Query("SELECT id FROM notifications WHERE packageName = :packageName AND timestamp = :timestamp AND (content IS :content OR codeShredded = 1) LIMIT 1")
-    suspend fun findSameMoment(packageName: String, timestamp: Long, content: String?): Long?
+    // Everything an app said at one moment, in the order it was kept; two people
+    // can write in the same second, and chat apps keep time no finer than that.
+    @Query("SELECT * FROM notifications WHERE packageName = :packageName AND timestamp = :timestamp ORDER BY id")
+    suspend fun getAtMoment(packageName: String, timestamp: Long): List<NotificationEntity>
+
+    // The notification a picture that loaded late belongs to: the same title and
+    // text, posted a moment ago without one.
+    @Query(
+        "SELECT * FROM notifications WHERE packageName = :packageName AND title IS :title " +
+        "AND content IS :content AND timestamp > :since AND imagePath IS NULL ORDER BY timestamp DESC LIMIT 1"
+    )
+    suspend fun findWithoutPicture(packageName: String, title: String?, content: String?, since: Long): NotificationEntity?
 
     @Query("SELECT COUNT(*) FROM notifications")
     suspend fun getCount(): Int
@@ -58,8 +67,8 @@ interface NotificationDao {
     @Query("SELECT packageName, COUNT(*) as count FROM notifications GROUP BY packageName ORDER BY count DESC")
     suspend fun getCountByApp(): List<AppNotificationCount>
 
-    @Query("SELECT * FROM notifications WHERE timestamp BETWEEN :start AND :end ORDER BY timestamp DESC")
-    suspend fun getBetween(start: Long, end: Long): List<NotificationEntity>
+    @Query("SELECT COUNT(*) FROM notifications WHERE timestamp BETWEEN :start AND :end")
+    suspend fun countBetween(start: Long, end: Long): Int
 
     @Query("DELETE FROM notifications WHERE id = :id")
     suspend fun deleteById(id: Long)
@@ -68,7 +77,7 @@ interface NotificationDao {
     // rows alone. The image query below must match, or a starred notification
     // would keep its text and lose its photo.
     @Query("DELETE FROM notifications WHERE timestamp < :timestamp AND isStarred = 0")
-    suspend fun deleteOlderThan(timestamp: Long)
+    suspend fun deleteOlderThan(timestamp: Long): Int
 
     // New feature: needed so RetentionWorker can delete orphaned image files
     // for notifications it's about to remove (see imagePath on NotificationEntity)
@@ -90,8 +99,15 @@ interface NotificationDao {
     @Query("UPDATE notifications SET isStarred = :isStarred WHERE id = :id")
     suspend fun updateStarred(id: Long, isStarred: Boolean)
 
-    @Query("UPDATE notifications SET isRead = :isRead WHERE id = :id")
-    suspend fun updateRead(id: Long, isRead: Boolean)
+    @Query("UPDATE notifications SET isRead = :isRead WHERE id IN (:ids)")
+    suspend fun updateRead(ids: List<Long>, isRead: Boolean)
+
+    // One message, a whole chat or the whole archive, in one step. In parts,
+    // because SQLite takes at most 999 values in a statement before Android 12.
+    @Transaction
+    suspend fun setRead(ids: List<Long>, isRead: Boolean) {
+        for (part in ids.chunked(500)) updateRead(part, isRead)
+    }
 
     // Feature 3: Update tags
     @Query("UPDATE notifications SET tags = :tags WHERE id = :id")

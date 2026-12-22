@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.example.notification_keeper.data.database.AppDatabase
+import com.example.notification_keeper.service.CodeExtractor
 import com.example.notification_keeper.service.NotificationEvents
 import com.example.notification_keeper.widget.NotificationWidgetProvider
 
@@ -17,11 +18,11 @@ import com.example.notification_keeper.widget.NotificationWidgetProvider
  *
  * So the user can pick a shred window (off / 5 min / 15 min / 1 hour / 1 day).
  * Once a captured code is older than that window, this pass destroys the digits
- * in place: `extractedCode` is nulled and every code-shaped run in the title and
- * body (4-8 digits, or a 3+3 code split by a space or a dash) is replaced with
- * bullets. The row itself survives, so the archive still
- * records "a verification code arrived from this app at this time" — the
- * history stays intact, only the secret is gone.
+ * in place: `extractedCode` is nulled and every code-shaped run in the body (4-8
+ * digits, or a 3+3 code split by a space or a dash) is replaced with bullets, and
+ * in the title too when the code stands there. The row itself survives, so the
+ * archive still records "a verification code arrived from this sender at this
+ * time" — the history stays intact, only the secret is gone.
  *
  * Deliberately irreversible: it is an UPDATE over the real row, not a display
  * filter, so the code is gone from the database file, from CSV/JSON exports and
@@ -46,6 +47,18 @@ object CodeShredder {
         value?.replace(codeShape) { match -> match.value.replace(digit, "•") }
 
     /**
+     * The title of a row whose [code] is shredded. It is usually just who sent
+     * the message, and that stays: with the digits of the numbers gone, the codes
+     * of all of them ended up in one chat called "••••". Only a title with a code
+     * in it is wiped.
+     */
+    fun redactTitle(title: String?, code: String?): String? {
+        if (title == null) return null
+        val holdsCode = codeShape.findAll(title).any { it.value.filter(Char::isDigit) == code }
+        return if (holdsCode || CodeExtractor.extract(null, title) != null) redact(title) else title
+    }
+
+    /**
      * Shreds every captured code older than the configured window.
      * Returns how many rows were wiped (0 when the feature is off).
      */
@@ -60,7 +73,7 @@ object CodeShredder {
 
         var shredded = 0
         for (entity in dao.getShreddableCodes(cutoff)) {
-            dao.shredCode(entity.id, redact(entity.title), redact(entity.content))
+            dao.shredCode(entity.id, redactTitle(entity.title, entity.extractedCode), redact(entity.content))
             shredded++
         }
         if (shredded > 0) {

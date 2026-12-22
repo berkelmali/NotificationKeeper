@@ -19,4 +19,10 @@
     <string name="recall_alert_title">Silinen mesaj saklandı</string>
     <string name="recall_alert_body">%1$s bir mesajı sildi — mesaj arşivinizde duruyor</string>
     <string name="recall_alert_body_generic">Bir mesaj silindi — mesaj arşivinizde duruyor</string>
+    <!-- Yalnızca bildirim kaybolduysa: sohbet başka yerde okununca da kaybolur -->
+    <string name="recall_maybe_title">Bir mesaj silinmiş olabilir</string>
+    <string name="recall_maybe_body">Gönderen: %1$s — mesaj arşivinizde duruyor</string>
+    <string name="recall_maybe_body_generic">Mesaj arşivinizde duruyor</string>
+    <!-- Metnini Android'in gizlediği bildirimle saklanır (Android 15 ve sonrası) -->
+    <string name="hidden_by_android">Bu metni Android gizledi: 15. sürümden beri doğrulama kodu içeren mesajları diğer uygulamalara göstermiyor. Burada görmek için, telefonunuzda varsa, Android\'in bildirim ayarlarında “Gelişmiş bildirimler”i kapatın.</string>
 </resources>

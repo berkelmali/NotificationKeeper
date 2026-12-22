@@ -10,6 +10,7 @@ import android.widget.RemoteViews
 import com.example.notification_keeper.app.MainActivity
 import com.example.notification_keeper.app.R
 import com.example.notification_keeper.data.database.AppDatabase
+import com.example.notification_keeper.service.TextClip
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -86,7 +87,7 @@ class NotificationWidgetProvider : AppWidgetProvider() {
                         if (t.isNotBlank()) "$t: ${n.content ?: ""}" else (n.content ?: "")
                     }
                     freshViews.setViewVisibility(rowIds[i], android.view.View.VISIBLE)
-                    freshViews.setTextViewText(rowIds[i], snippet.take(60))
+                    freshViews.setTextViewText(rowIds[i], TextClip.clip(snippet, MAX_ROW_LENGTH))
                 } else {
                     freshViews.setViewVisibility(rowIds[i], android.view.View.GONE)
                 }
@@ -99,6 +100,9 @@ class NotificationWidgetProvider : AppWidgetProvider() {
     companion object {
         /** Set by MainActivity while the vault is on; the widget then hides its rows. */
         const val PREF_VAULT_ON = "vault_on"
+
+        /** Longer than a row is wide; what does not fit ends in "…" on its own. */
+        private const val MAX_ROW_LENGTH = 120
 
         /**
          * Called from NotificationListener.kt right after a new notification is

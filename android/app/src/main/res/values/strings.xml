@@ -31,4 +31,10 @@
     <string name="recall_alert_title">Deleted message saved</string>
     <string name="recall_alert_body">%1$s deleted a message — it is still in your archive</string>
     <string name="recall_alert_body_generic">A message was deleted — it is still in your archive</string>
+    <!-- When the notification only went away, which a chat read elsewhere does too -->
+    <string name="recall_maybe_title">A message may have been deleted</string>
+    <string name="recall_maybe_body">From %1$s — it is still in your archive</string>
+    <string name="recall_maybe_body_generic">It is still in your archive</string>
+    <!-- Kept with a notification whose text Android took out (Android 15 and later) -->
+    <string name="hidden_by_android">Android hid this text: since version 15 it keeps messages with a verification code from other apps. To see them here, turn off “Enhanced notifications” in Android\'s notification settings, if your phone has it.</string>
 </resources>

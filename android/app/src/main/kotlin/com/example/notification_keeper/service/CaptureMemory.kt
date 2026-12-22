@@ -11,6 +11,10 @@ package com.example.notification_keeper.service
  *  - A message the user deleted from the archive is not brought back by the
  *    next re-post, or by the catch-up when the listener connects again.
  *
+ * It is also what shows that a message was deleted: a chat posted again without
+ * a message it had before ([takenBack]), or with a notice in its place
+ * ([replacedBy]).
+ *
  * Only the latest post of each notification is remembered, and only for the
  * [capacity] most recently seen notifications, so this stays small. It is plain
  * Kotlin so it can be tested without a phone; the listener saves [encode] with
@@ -18,30 +22,197 @@ package com.example.notification_keeper.service
  */
 class CaptureMemory(private val capacity: Int = DEFAULT_CAPACITY) {
 
-    private val seen = object : LinkedHashMap<String, Set<String>>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Set<String>>?) =
-            size > capacity
+    /** The latest post taken from one notification. */
+    private class Post(
+        /** What it held, in the order it came in: a chat's oldest first. */
+        val ids: Set<String>,
+        /** When Android posted it; 0 when that is not known, as after a restart. */
+        val time: Long,
+        /** Not seen going away since. */
+        var showing: Boolean = time > 0,
+    )
+
+    private val seen = object : LinkedHashMap<String, Post>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Post>?) = size > capacity
     }
 
     /** Whether [id] was in the latest post of notification [key]. */
-    fun has(key: String, id: String): Boolean = seen[key]?.contains(id) == true
+    fun has(key: String, id: String): Boolean = seen[key]?.ids?.contains(id) == true
+
+    /**
+     * Whether notification [key] was posted again after [postTime] and that post
+     * was taken already. Posts are worked through side by side, so an older one
+     * can come in second, and compared with the newer one it would seem that
+     * messages were deleted. A time that lies ahead of [now] is from before the
+     * clock was set back, and says nothing.
+     */
+    fun isOutdated(key: String, postTime: Long, now: Long): Boolean {
+        val latest = seen[key]?.time ?: return false
+        return latest > postTime && latest <= now
+    }
+
+    /**
+     * What notification [key] held as posted at [postTime], in order, without
+     * its pictures. Empty unless that is the latest post taken from it: what an
+     * earlier or a later one held says nothing about this one.
+     */
+    fun held(key: String, postTime: Long): List<String> =
+        seen[key]?.takeIf { it.time == postTime }?.ids.orEmpty().filter { Moment.of(it) != null }
+
+    /** Notification [key], as posted at [postTime], is no longer showing. */
+    fun removed(key: String, postTime: Long) {
+        seen[key]?.let { if (it.time <= postTime) it.showing = false }
+    }
 
     /** The [ids] that were not in the latest post of notification [key], in order. */
     fun unseen(key: String, ids: List<String>): List<String> {
-        val before = seen[key] ?: return ids.distinct()
+        val before = seen[key]?.ids ?: return ids.distinct()
         return ids.filter { it !in before }.distinct()
     }
 
-    /** Remembers [ids] as notification [key]'s latest post. Returns whether that changed anything. */
-    fun remember(key: String, ids: Collection<String>): Boolean {
-        val latest = ids.toSet()
-        if (seen[key] == latest) return false
-        seen[key] = latest
+    /**
+     * The messages of notification [key]'s latest post that were deleted by the
+     * time it was posted again with [ids].
+     *
+     * An app that deletes a message posts the chat again without it. Messages
+     * also leave a chat for innocent reasons, but always from the top: read on
+     * another device, or pushed out as the list grows. So a message only counts
+     * when an older one is still there. One that came back at the same moment
+     * with another text was edited, and one that came back with the same text at
+     * another moment belongs to an app that stamps its messages on every post.
+     * Of several that look the same - the photos of an album - it takes all of
+     * them to be gone, or nobody could say which one was deleted.
+     */
+    fun takenBack(key: String, ids: List<String>): List<String> {
+        val before = seen[key]?.ids ?: return emptyList()
+        // What was taken as a message of its own before 2.0.6 may be known as a caption now.
+        val now = ids.toSet() + ids.filter { it.startsWith(CAPTION) }.map { it.drop(1) }
+        val still = now.mapNotNull { Moment.of(it) }
+        val added = ids.filter { it !in before }.mapNotNull { Moment.of(it) }
+        var olderStillThere = false
+        return before.filter { id ->
+            val message = Moment.of(id)
+            when {
+                message == null || !message.isChat -> false
+                id in now -> {
+                    olderStillThere = true
+                    false
+                }
+                else -> olderStillThere && still.none { it.looksLike(message) } &&
+                    added.none { it.time == message.time || it.textHash == message.textHash }
+            }
+        }
+    }
+
+    /**
+     * Which message each of the deletion [notices] in [ids] took the place of,
+     * now that notification [key] was posted again with [ids]: the one that is
+     * gone and had the same moment. Without the notices for which that cannot
+     * be told, and those that were there before.
+     */
+    fun replacedBy(key: String, notices: List<String>, ids: List<String>): Map<String, String> {
+        val before = seen[key]?.ids ?: return emptyMap()
+        val now = ids.toSet()
+        val still = now.mapNotNull { Moment.of(it) }
+        val gone = before.filter { old ->
+            val was = Moment.of(old)
+            was != null && old !in now && still.none { it.looksLike(was) }
+        }
+        val result = mutableMapOf<String, String>()
+        notices.filter { it !in before }.groupBy { Moment.of(it)?.time }.forEach { (time, atMoment) ->
+            val replaced = gone.filter { Moment.of(it)?.time == time }
+            if (time != null && replaced.size == atMoment.size) result += atMoment.zip(replaced)
+        }
+        return result
+    }
+
+    /**
+     * The message that the deletion notice [id] probably stands for, although it
+     * has a moment of its own: the only one that is gone since the latest post,
+     * under the same title, while the notification never went away. Once it has
+     * gone away, what comes next is a new notification, and a line that reads
+     * like a notice may be what somebody wrote.
+     */
+    fun probablyReplacedBy(key: String, id: String, ids: List<String>): String? {
+        val post = seen[key]?.takeIf { it.showing && id !in it.ids } ?: return null
+        val notice = Moment.of(id) ?: return null
+        val now = ids.toSet()
+        return post.ids.filter { old ->
+            val was = Moment.of(old)
+            was != null && old !in now && was.titleHash == notice.titleHash
+        }.singleOrNull()
+    }
+
+    /**
+     * Whether the latest post of notification [key] said what [id] says, and had
+     * no picture: then a picture that comes with [id] is the one it was still
+     * waiting for, and not another event reported in the same words.
+     */
+    fun lackedPicture(key: String, id: String): Boolean {
+        val now = Moment.of(id) ?: return false
+        val before = seen[key]?.ids ?: return false
+        return before.none { it.startsWith(PICTURE) } && before.mapNotNull { Moment.of(it) }
+            .any { it.titleHash == now.titleHash && it.textHash == now.textHash }
+    }
+
+    /**
+     * Remembers [ids] as what notification [key] held when posted at [postTime],
+     * and [keep] of what it held before. Returns whether that changed anything
+     * worth saving.
+     */
+    fun remember(key: String, ids: Collection<String>, postTime: Long = 0, keep: Int = 0): Boolean {
+        val before = seen[key]?.ids.orEmpty()
+        val latest = ids.toSet() + before.take(keep)
+        val isNew = key !in seen
+        seen[key] = Post(latest, postTime)
+        return isNew || latest != before
+    }
+
+    /**
+     * Forgets that [id] was taken from notification [key], so that the next post
+     * gives it once more. Returns whether it was remembered.
+     */
+    fun forget(key: String, id: String): Boolean {
+        val post = seen[key]?.takeIf { id in it.ids } ?: return false
+        seen[key] = Post(post.ids - id, post.time, post.showing)
         return true
     }
 
     fun encode(): String =
-        seen.entries.joinToString(ENTRY) { (key, ids) -> key + FIELD + ids.joinToString(ITEM) }
+        seen.entries.joinToString(ENTRY) { (key, post) -> key + FIELD + post.ids.joinToString(ITEM) }
+
+    /** The parts of a [messageId] or [plainId]. */
+    class Moment private constructor(
+        val time: Long,
+        val titleHash: Int?,
+        val textHash: Int,
+        /** Its place among the messages of the same moment and text, from 1. */
+        val nth: Int,
+    ) {
+        /** One message of a chat, rather than a whole notification. */
+        val isChat: Boolean get() = titleHash == null
+
+        fun looksLike(other: Moment): Boolean =
+            time == other.time && titleHash == other.titleHash && textHash == other.textHash
+
+        companion object {
+            /** Null for any other id, such as a [pictureId]. */
+            fun of(id: String): Moment? {
+                val nth = id.substringAfter(NTH, "1").toIntOrNull() ?: return null
+                val parts = id.substringBefore(NTH).drop(1).split(':')
+                val time = parts.first().toLongOrNull() ?: return null
+                return when {
+                    id.startsWith(MESSAGE) && parts.size == 2 ->
+                        parts[1].toIntOrNull()?.let { Moment(time, null, it, nth) }
+                    id.startsWith(PLAIN) && parts.size == 3 -> {
+                        val title = parts[1].toIntOrNull() ?: return null
+                        parts[2].toIntOrNull()?.let { Moment(time, title, it, nth) }
+                    }
+                    else -> null
+                }
+            }
+        }
+    }
 
     companion object {
         const val DEFAULT_CAPACITY = 300
@@ -50,23 +221,58 @@ class CaptureMemory(private val capacity: Int = DEFAULT_CAPACITY) {
         private const val FIELD = "\u0002"
         private const val ITEM = "\u0001"
 
+        private const val MESSAGE = 'm'
+        private const val PLAIN = 'p'
+        private const val PICTURE = 'i'
+        private const val CAPTION = 'c'
+        private const val NTH = '#'
+
+        private const val DAY_MS = 86_400_000L
+        private val DIGITS = Regex("\\d+")
+
         /** Reads back [encode]. Anything unreadable is skipped, never fatal. */
         fun decode(text: String?, capacity: Int = DEFAULT_CAPACITY): CaptureMemory {
             val memory = CaptureMemory(capacity)
             text?.split(ENTRY)?.forEach { line ->
                 val parts = line.split(FIELD, limit = 2)
                 if (parts.size == 2 && parts[0].isNotEmpty()) {
-                    memory.seen[parts[0]] = if (parts[1].isEmpty()) emptySet() else parts[1].split(ITEM).toSet()
+                    memory.remember(parts[0], if (parts[1].isEmpty()) emptyList() else parts[1].split(ITEM))
                 }
             }
             return memory
         }
 
-        /** A chat message: its own time and its text. */
-        fun messageId(time: Long, text: String?): String = "m$time:${text.hashCode()}"
+        /**
+         * A chat message: its own time and its text. Chat apps keep time in
+         * whole seconds, so the photos of an album have both in common: [nth]
+         * tells those apart.
+         */
+        fun messageId(time: Long, text: String?, nth: Int = 1): String =
+            "$MESSAGE$time:${text.hashCode()}" + if (nth > 1) "$NTH$nth" else ""
 
         /** Any other notification: when it was posted, and what it said. */
         fun plainId(postTime: Long, title: String?, text: String?): String =
-            "p$postTime:${title.hashCode()}:${text.hashCode()}"
+            "$PLAIN$postTime:${title.hashCode()}:${text.hashCode()}"
+
+        /**
+         * A notification with a progress bar: the day and its wording, without
+         * the numbers in it. It is posted again for every percent, and what it
+         * says is worth keeping once a day, not a hundred times.
+         */
+        fun progressId(postTime: Long, title: String?, text: String?): String =
+            plainId(postTime / DAY_MS, title?.replace(DIGITS, ""), text?.replace(DIGITS, ""))
+
+        /**
+         * The picture of [id]. Remembered on its own, because apps post a photo
+         * message first and add the photo once it has loaded - and so that a
+         * photo the user deleted is not taken again.
+         */
+        fun pictureId(id: String): String = "$PICTURE$id"
+
+        /**
+         * [messageId], when it only repeats what the picture before it says
+         * already: part of that message, not one of its own.
+         */
+        fun captionId(messageId: String): String = "$CAPTION$messageId"
     }
 }

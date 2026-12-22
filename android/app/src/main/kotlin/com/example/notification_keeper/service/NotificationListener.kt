@@ -1,5 +1,6 @@
 package com.example.notification_keeper.service
 
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -9,17 +10,23 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Resources
 import android.os.Build
 import android.os.Bundle
+import android.provider.Telephony
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationCompat
 import com.example.notification_keeper.app.MainActivity
 import com.example.notification_keeper.app.R
+import com.example.notification_keeper.apps.AppCatalog
 import com.example.notification_keeper.data.database.AppDatabase
 import com.example.notification_keeper.data.entity.NotificationEntity
+import com.example.notification_keeper.widget.NotificationWidgetProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -27,7 +34,8 @@ import android.util.Log
 import java.util.Calendar
 
 class NotificationListener : NotificationListenerService() {
-    private val serviceScope = CoroutineScope(Dispatchers.IO)
+    // Supervised, so one capture that fails cannot stop every later one.
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var database: AppDatabase
     private val imageStore by lazy { NotificationImageStore(applicationContext) }
 
@@ -109,7 +117,19 @@ class NotificationListener : NotificationListenerService() {
         // individual notifications that arrive alongside it, so it is dropped
         // here. isGroupSummary stays on the entity for rows captured before
         // this fix.
-        return (flags and Notification.FLAG_GROUP_SUMMARY) == 0
+        if ((flags and Notification.FLAG_GROUP_SUMMARY) != 0) return false
+
+        // A paused player is no longer "ongoing", so that it can be swiped away:
+        // without this, every song paused became a notification in the archive.
+        return !sbn.notification.extras.containsKey(Notification.EXTRA_MEDIA_SESSION)
+    }
+
+    /** A download, an upload, an order on its way: posted again as it moves along. */
+    private fun showsProgress(notification: Notification): Boolean {
+        val extras = notification.extras
+        return notification.category == Notification.CATEGORY_PROGRESS ||
+            extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0) > 0 ||
+            extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false)
     }
 
     /**
@@ -124,6 +144,9 @@ class NotificationListener : NotificationListenerService() {
      * is lost to a burst - Android passes on only some of the re-posts when an
      * app updates a notification several times a second - or to a stretch when
      * Android was not delivering at all.
+     *
+     * The same comparison tells what a re-post without a new message is about:
+     * a photo that has loaded since, or a message its sender deleted.
      */
     private suspend fun capture(sbn: StatusBarNotification, live: Boolean): Int {
         val packageName = sbn.packageName
@@ -151,47 +174,60 @@ class NotificationListener : NotificationListenerService() {
         }
 
         // 2. Extract Data
-        val extras = notification.extras
-        val (title, text) = extractTitleAndText(notification)
-        val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()
-        val messages = chatMessages(notification, text, sbn.postTime)
+        val items = itemsOf(sbn)
+        if (items.isEmpty()) return 0
 
+        // Kept apart from what is remembered of the chat itself: a post Android
+        // hid says nothing about which of its messages are still there. Its row
+        // says who hid the text, or it would look like this app's doing.
+        val hidden = isHiddenByAndroid(notification)
+        val key = if (hidden) sbn.key + HIDDEN_KEY else sbn.key
+        val subText = if (hidden) getString(R.string.hidden_by_android)
+        else notification.extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()
+        val ids = items.map { it.id }
         val keywords = priorityKeywords()
+        val keepPhotos = photoCaptureEnabled()
         val saved = mutableListOf<Saved>()
+        val latePhotos = mutableListOf<Saved>()
+        val deleted: Deleted
         captureLock.withLock {
-            val items = if (messages.isNotEmpty()) {
-                val fresh = memory.unseen(sbn.key, messages.map { it.id }).toSet()
-                messages.filter { it.id in fresh && worthStoring(it, title) }
-            } else {
-                // Validate essential data
-                if (title.isNullOrBlank() && text.isNullOrBlank()) return 0
-                val whole = Item(
-                    id = CaptureMemory.plainId(sbn.postTime, title, text),
-                    text = text,
-                    time = sbn.postTime,
-                    ownTime = false,
-                    sender = null,
-                    bundle = null,
-                    newest = true,
-                )
-                // Catching up must not bring back what the user deleted since.
-                if (!live && memory.has(sbn.key, whole.id)) return 0
-                listOf(whole)
-            }
+            // 3. Only what the last post of this notification did not have yet.
+            // That includes a photo of a message it did have: apps post a photo
+            // message at once and add the photo when it has loaded.
+            val fresh = memory.unseen(key, ids).toSet()
+            val photoIds = if (!keepPhotos) emptyList()
+            else items.filter { it.hasPicture }.map { CaptureMemory.pictureId(it.id) }
+            val freshPhotos = memory.unseen(key, photoIds).toSet()
+            // An older post than the last one taken can still hold a message the
+            // newer one no longer had. What it lacks says nothing.
+            val outdated = memory.isOutdated(key, sbn.postTime, System.currentTimeMillis())
+            deleted = if (outdated) Deleted() else deletedSince(sbn, key, items)
 
             for (item in items) {
-                // 3. Deduplicate
-                if (isAlreadyKept(packageName, title, item)) continue
+                if (item.isCaption || item.id in deleted.notices) continue
+                val isNew = item.id in fresh
+                val photoIsNew = keepPhotos && item.hasPicture &&
+                    if (item.bundle == null) isNew else CaptureMemory.pictureId(item.id) in freshPhotos
+                if (isNew && !worthStoring(item) || !isNew && !photoIsNew) continue
 
-                // 4. One-time code + Keyword Radar
-                val combinedContent = "${title.orEmpty()} ${item.text.orEmpty()}"
-                val extractedCode = CodeExtractor.extract(title, item.text)
+                // 4. Deduplicate
+                val kept = keptRow(packageName, key, item, keepPhotos)
+                if (kept != null) {
+                    if (photoIsNew && kept.imagePath == null) latePhotos += Saved(kept.id, kept, item)
+                    continue
+                }
+                // The user deleted this message; its photo has nowhere to go.
+                if (!isNew) continue
+
+                // 5. One-time code + Keyword Radar
+                val combinedContent = "${item.title.orEmpty()} ${item.text.orEmpty()}"
+                val extractedCode = CodeExtractor.extract(item.title, item.text)
                 val isPriorityFlagged = KeywordMatcher.matches(combinedContent, keywords)
 
-                // 5. Create Entity
+                // 6. Create Entity
                 val entity = NotificationEntity(
                     packageName = packageName,
-                    title = title,
+                    title = item.title,
                     content = item.text,
                     subText = subText,
                     timestamp = item.time,
@@ -203,25 +239,40 @@ class NotificationListener : NotificationListenerService() {
                     // labelled with the reader instead of the sender. The real sender
                     // lives on the MessagingStyle message; fall back to the old
                     // value only when there is no sender to read.
-                    messagingUser = item.sender ?: extras.getString(Notification.EXTRA_SELF_DISPLAY_NAME),
+                    messagingUser = item.sender ?: ownName(notification),
                     isOtp = extractedCode != null,
                     extractedCode = extractedCode,
                     isPriorityFlagged = isPriorityFlagged
                 )
 
-                // 6. Store. The text goes in first, on its own: a picture must never
+                // 7. Store. The text goes in first, on its own: a picture must never
                 // be able to cost us the message. Reading a photo means a binder call
                 // into the sender app's provider, and that can be slow or stall.
                 saved += Saved(database.notificationDao().insert(entity), entity, item)
             }
 
-            val taken = if (messages.isNotEmpty()) messages.map { it.id } else items.map { it.id }
-            if (memory.remember(sbn.key, taken)) saveMemory()
+            for (row in deleted.rows + deleted.maybe) {
+                database.notificationDao().markRecalled(row.id, maxOf(sbn.postTime, row.timestamp))
+            }
+            if (!outdated) {
+                val lines = if (showsProgress(notification)) PROGRESS_LINES else 0
+                if (memory.remember(key, ids + photoIds, sbn.postTime, keep = lines)) saveMemory()
+            }
         }
-        if (saved.isEmpty()) return 0
+        if (deleted.rows.isNotEmpty() || deleted.maybe.isNotEmpty()) {
+            announceRecall(
+                deleted.maybe + deleted.rows, packageName,
+                certain = deleted.rows.isNotEmpty(), alert = live && !quietNow
+            )
+        }
+        if (saved.isEmpty() && latePhotos.isEmpty()) return 0
 
-        NotificationEvents.emit(NotificationEvents.POSTED)
-        Log.d(TAG, "Saved ${saved.size} from $packageName (${if (live) "live" else "catch-up"})")
+        if (saved.isNotEmpty()) NotificationEvents.emit(NotificationEvents.POSTED)
+        Log.d(
+            TAG,
+            "Saved ${saved.size} from $packageName (${if (live) "live" else "catch-up"})" +
+                if (latePhotos.isEmpty()) "" else ", ${latePhotos.size} photo(s) came late"
+        )
 
         // Photo vault: keep a private copy of any picture the notification
         // carries, including WhatsApp/Telegram photo messages, so it survives
@@ -230,16 +281,28 @@ class NotificationListener : NotificationListenerService() {
         // moment the notification is withdrawn. After the duplicate check, so
         // re-posts no longer leave an orphaned file behind each time. An earlier
         // message of a chat gets only its own photo, never the newest one's.
-        if (photoCaptureEnabled()) {
-            for (row in saved) {
+        if (keepPhotos) {
+            for (row in saved + latePhotos) {
                 val path = if (row.item.newest) imageStore.capture(notification, row.item.bundle)
                 else imageStore.captureMessagePhoto(row.item.bundle)
-                path?.let {
-                    database.notificationDao().updateImagePath(row.id, it)
+                if (path == null) {
+                    if (row.item.bundle != null && row.item.hasPicture) {
+                        // It could not be read, or not yet: try again with the next post.
+                        captureLock.withLock {
+                            if (memory.forget(key, CaptureMemory.pictureId(row.item.id))) saveMemory()
+                        }
+                    }
+                    continue
+                }
+                if (database.notificationDao().attachImage(row.id, path) > 0) {
                     NotificationEvents.emit(NotificationEvents.UPDATED)
+                } else {
+                    // Deleted from the archive while the photo was being read.
+                    imageStore.delete(path)
                 }
             }
         }
+        if (saved.isEmpty()) return 0
 
         // Counted here rather than at the top so the dashboard's "captured
         // quietly" number reflects what was actually archived while an alert
@@ -247,30 +310,117 @@ class NotificationListener : NotificationListenerService() {
         if (quietNow && live) repeat(saved.size) { incrementQuietHoursCapturedToday() }
 
         // New feature: refresh the home screen widget with the latest capture
-        com.example.notification_keeper.widget.NotificationWidgetProvider.requestUpdate(applicationContext)
+        NotificationWidgetProvider.requestUpdate(applicationContext)
 
         // New feature: instant alert for captured codes / priority matches.
         // Suppressed during Quiet Hours - the capture above still happened -
         // and when catching up, when the news is old.
         if (live && !quietNow) {
             saved.lastOrNull { it.entity.isOtp || it.entity.isPriorityFlagged }?.entity?.let { row ->
-                postInstantAlert(row.isOtp, row.isPriorityFlagged, title, row.extractedCode, packageName)
+                postInstantAlert(row.isOtp, row.isPriorityFlagged, row.title, row.extractedCode, packageName)
             }
         }
         return saved.size
     }
 
     /**
-     * Whether the archive already has [item]: the same moment and text (or a
-     * code shredded since) - for a chat message its own time, whatever the
-     * chat's title says by now - or, as before, the same title and text posted
-     * within the last two seconds.
+     * The archive row that already holds [item], if any: the same chat, moment
+     * and text (see [ArchiveMatch]) or, for a notification that is not a chat,
+     * the same title and text posted within the last two seconds. An app that
+     * posts first and adds the picture once it has loaded gets longer than that,
+     * but only for the same notification [key].
      */
-    private suspend fun isAlreadyKept(packageName: String, title: String?, item: Item): Boolean {
+    private suspend fun keptRow(
+        packageName: String,
+        key: String,
+        item: Item,
+        keepPhotos: Boolean,
+    ): NotificationEntity? {
         val dao = database.notificationDao()
-        if (dao.findSameMoment(packageName, item.time, item.text) != null) return true
-        if (item.ownTime) return false
-        return dao.findDuplicate(packageName, title, item.text, item.time - 2000) != null
+        val sameMoment = dao.getAtMoment(packageName, item.time)
+        // All that is known of a message Android hid is when it was sent: the
+        // row of that moment is this message, with its text or without.
+        if (item.isHidden && sameMoment.isNotEmpty()) return sameMoment.first()
+        ArchiveMatch.find(sameMoment, item.chat, item.text, item.nth)?.let { return it }
+        if (item.ownTime || item.nth > 1) return null
+        dao.findDuplicate(packageName, item.title, item.text, item.time - DUPLICATE_WINDOW_MS)?.let { return it }
+        if (!keepPhotos || !item.hasPicture || !memory.lackedPicture(key, item.id)) return null
+        return dao.findWithoutPicture(packageName, item.title, item.text, item.time - LATE_PICTURE_WINDOW_MS)
+    }
+
+    /** What a post shows was deleted since the one before it. */
+    private class Deleted(
+        /** The deleted messages, as the archive has them. */
+        val rows: List<NotificationEntity> = emptyList(),
+        /** A message that a notice seems to stand for. */
+        val maybe: List<NotificationEntity> = emptyList(),
+        /** The ids of "This message was deleted" lines in the place of [rows]. */
+        val notices: Set<String> = emptySet(),
+    )
+
+    /**
+     * What was deleted from this notification since its last post, going by
+     * [items], what it holds now: messages that are gone from the middle of the
+     * chat, and messages with a notice in their place (see [CaptureMemory]).
+     *
+     * A notice in the place of a message is not stored. Any other is kept like
+     * the text it may well be: somebody can write "Mesaj silindi".
+     */
+    private suspend fun deletedSince(sbn: StatusBarNotification, key: String, items: List<Item>): Deleted {
+        val ids = items.map { it.id }
+        val notices = items.filter { DeletionNotice.matches(it.text) }.map { it.id }
+        val replaced = memory.replacedBy(key, notices, ids)
+        var gone = memory.takenBack(key, ids)
+        // An SMS cannot be taken back; the SMS app itself deletes used codes.
+        if (gone.isNotEmpty() && isSmsApp(sbn.packageName)) gone = emptyList()
+        gone = (gone + replaced.values).distinct()
+        val maybe = if (gone.isNotEmpty()) null
+        else notices.firstNotNullOfOrNull { memory.probablyReplacedBy(key, it, ids) }
+        return Deleted(deletedRows(sbn, gone), deletedRows(sbn, listOfNotNull(maybe)), replaced.keys)
+    }
+
+    /** The rows of the messages remembered as [ids] that can be, and are not yet, marked as deleted. */
+    private suspend fun deletedRows(sbn: StatusBarNotification, ids: List<String>): List<NotificationEntity> =
+        ids.mapNotNull { rowOf(sbn, it) }
+            .filter { it.recalledAt == null && isSomeonesMessage(it, sbn.notification) }
+
+    /** The archive row of what [CaptureMemory] remembers of [sbn] as [id], unless the user deleted it. */
+    private suspend fun rowOf(sbn: StatusBarNotification, id: String): NotificationEntity? {
+        val moment = CaptureMemory.Moment.of(id) ?: return null
+        val rows = database.notificationDao().getAtMoment(sbn.packageName, moment.time)
+        return ArchiveMatch.find(rows, chatOf(sbn.notification), moment)
+    }
+
+    private fun isSmsApp(packageName: String): Boolean =
+        packageName == Telephony.Sms.getDefaultSmsPackage(applicationContext)
+
+    /** Only a message somebody else wrote can be deleted by its sender. */
+    private fun isSomeonesMessage(row: NotificationEntity, notification: Notification): Boolean {
+        if (row.category != Notification.CATEGORY_MESSAGE && row.messagingUser == null) return false
+        val self = ownName(notification)
+        return self == null || row.messagingUser != self
+    }
+
+    /** What the messaging app calls the phone's owner ("You", "Siz", their name). */
+    private fun ownName(notification: Notification): String? =
+        notification.extras.getCharSequence(Notification.EXTRA_SELF_DISPLAY_NAME)?.toString()
+            ?.takeIf { it.isNotBlank() }
+
+    /**
+     * [rows] were just marked as deleted by their sender: tells the app, the
+     * widget and the user. [certain] is false when the only sign is that the
+     * whole notification went away, which reading the chat elsewhere does too.
+     */
+    private fun announceRecall(
+        rows: List<NotificationEntity>,
+        packageName: String,
+        certain: Boolean,
+        alert: Boolean,
+    ) {
+        Log.d(TAG, "Recall detected for $packageName (${rows.joinToString { "id=${it.id}" }})")
+        NotificationEvents.emit(NotificationEvents.RECALLED)
+        NotificationWidgetProvider.requestUpdate(applicationContext)
+        if (alert) postRecallAlert(rows.last().messagingUser ?: rows.last().title, packageName, certain)
     }
 
     /**
@@ -308,9 +458,11 @@ class NotificationListener : NotificationListenerService() {
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
-        // We do not delete from archive when notification is removed.
-        // (Pre-API-26 devices land here; they get no removal reason, so the
-        // Recall Radar below simply never fires for them.)
+        // We do not delete from archive when notification is removed. It is only
+        // noted that it went away: what is posted next under its key is news.
+        // (Pre-API-26 devices land here directly; they get no removal reason, so
+        // the Recall Radar below simply never fires for them.)
+        serviceScope.launch { captureLock.withLock { memory.removed(sbn.key, sbn.postTime) } }
     }
 
     /**
@@ -320,17 +472,22 @@ class NotificationListener : NotificationListenerService() {
      * about *why*. When the user swipes it away we get REASON_CANCEL / _CLICK;
      * when the posting app pulls it back itself we get REASON_APP_CANCEL - which
      * is exactly what a messaging app does the instant a sender deletes ("unsends")
-     * a message that was already delivered. That message text is already safe in
-     * our archive; all that's missing is the fact that someone tried to take it back.
+     * the only message in it. That message text is already safe in our archive;
+     * all that's missing is the fact that someone tried to take it back. (One of
+     * several messages is noticed when the chat is posted again without it, see
+     * [deletedSince].)
      *
      * Apps also cancel their own notifications for innocent reasons (you read the
      * chat on your laptop, the app cleans up), so this is a heuristic, not proof.
-     * Two guards keep the false-positive rate sane, and the UI is worded as
+     * Four guards keep the false-positive rate sane, and the UI is worded as
      * "may have been deleted" rather than stating it as fact:
      *   1. the notification must have been withdrawn within [RECALL_WINDOW_MS] of
      *      being posted - a recall is near-instant, reading a chat usually isn't;
      *   2. it must look like a conversation (message category or a known sender),
-     *      because that's the only place "unsend" exists.
+     *      because that's the only place "unsend" exists;
+     *   3. it must hold one message: several going at once is a chat being read;
+     *   4. it must not be from the phone's SMS app: an SMS cannot be taken back,
+     *      and one with a code in it is opened within the minute as a rule.
      */
     override fun onNotificationRemoved(
         sbn: StatusBarNotification,
@@ -344,55 +501,69 @@ class NotificationListener : NotificationListenerService() {
 
         val withdrawnAt = System.currentTimeMillis()
         if (withdrawnAt - sbn.postTime > RECALL_WINDOW_MS) return
-
-        val notification = sbn.notification
-        if ((notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
+        if ((sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
+        if (isSmsApp(sbn.packageName)) return
+        // The archive has no copy of what Android hid, so there is none to point to.
+        if (isHiddenByAndroid(sbn.notification)) return
 
         serviceScope.launch {
             try {
-                val (title, text) = extractTitleAndText(notification)
-                if (title.isNullOrBlank() && text.isNullOrBlank()) return@launch
-
-                val stored = database.notificationDao()
-                    .findLatestMatch(sbn.packageName, title, text) ?: return@launch
-                if (stored.recalledAt != null) return@launch
-
-                // Only conversations can be "unsent" - skip transactional noise.
-                val looksLikeConversation =
-                    stored.category == Notification.CATEGORY_MESSAGE || stored.messagingUser != null
-                if (!looksLikeConversation) return@launch
-
-                database.notificationDao().markRecalled(stored.id, withdrawnAt)
-                NotificationEvents.emit(NotificationEvents.RECALLED)
-                Log.d("NotificationListener", "Recall detected for ${sbn.packageName} (id=${stored.id})")
-
-                com.example.notification_keeper.widget.NotificationWidgetProvider
-                    .requestUpdate(applicationContext)
-
-                if (!isQuietHoursActive()) {
-                    postRecallAlert(stored.messagingUser ?: title, sbn.packageName)
+                var row = captureLock.withLock { withdrawnRow(sbn) }
+                if (row == null) {
+                    // A phone coming back online can get a message and its deletion
+                    // together: the message may still be on its way into the archive.
+                    delay(RECALL_RETRY_MS)
+                    row = captureLock.withLock { withdrawnRow(sbn) }
                 }
+                if (row == null || row.recalledAt != null || !isSomeonesMessage(row, sbn.notification)) return@launch
+
+                database.notificationDao().markRecalled(row.id, withdrawnAt)
+                announceRecall(listOf(row), sbn.packageName, certain = false, alert = !isQuietHoursActive())
             } catch (e: Exception) {
-                Log.e("NotificationListener", "Error processing removal", e)
+                Log.e(TAG, "Error processing removal", e)
             }
         }
     }
 
     /**
-     * Shared title/body extraction, used both when a notification arrives and
-     * when it is withdrawn - the two must agree exactly, or the Recall Radar
-     * would fail to find the row it stored moments earlier.
+     * The archive row of a notification its app withdrew, if it held a single
+     * message.
+     *
+     * Android leaves a chat's messages out of the notification it reports as
+     * removed, so what it held is what this very post is remembered to have
+     * held. One that was not taken (the app is snoozed) is not remembered.
+     */
+    private suspend fun withdrawnRow(sbn: StatusBarNotification): NotificationEntity? {
+        val id = memory.held(sbn.key, sbn.postTime).singleOrNull() ?: return null
+        rowOf(sbn, id)?.let { return it }
+        if (CaptureMemory.Moment.of(id)?.isChat == true) return null
+
+        // Posted again with the same words since it was stored.
+        val (title, text) = extractTitleAndText(sbn.notification)
+        return database.notificationDao().findLatestMatch(sbn.packageName, title, text)
+            // Not one that said the same thing an hour ago.
+            ?.takeIf { it.timestamp >= sbn.postTime - LATE_PICTURE_WINDOW_MS }
+    }
+
+    /**
+     * Shared title/body extraction, used both when a notification arrives and,
+     * for one that is not a chat, when it is withdrawn - the two must agree
+     * exactly, or the Recall Radar would fail to find the row it stored moments
+     * earlier.
      *
      * Merged from base.apk: MessagingStyle notifications (WhatsApp, Telegram,
      * Signal, ...) are handled by grabbing the actual last message rather than a
      * possibly stale summary line.
+     *
+     * Read as CharSequence: an app that styles its text (WhatsApp draws its own
+     * emoji) would otherwise come out as null.
      */
     private fun extractTitleAndText(notification: Notification): Pair<String?, String?> {
         val extras = notification.extras
-        val title = extras.getString(Notification.EXTRA_TITLE)
+        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
         var text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
 
-        lastMessageBundle(notification)?.getCharSequence("text")?.toString()?.let { msgText ->
+        lastMessageBundle(notification)?.getCharSequence(MESSAGE_KEY_TEXT)?.toString()?.let { msgText ->
             if (msgText.isNotBlank()) text = msgText
         }
 
@@ -400,7 +571,7 @@ class NotificationListener : NotificationListenerService() {
             text = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
         }
         if (text.isNullOrBlank()) {
-            text = extras.getString(Notification.EXTRA_SUMMARY_TEXT)
+            text = extras.getCharSequence(Notification.EXTRA_SUMMARY_TEXT)?.toString()
         }
         return title to text
     }
@@ -414,30 +585,133 @@ class NotificationListener : NotificationListenerService() {
         return messages.last() as? Bundle
     }
 
+    /** What [sbn] holds: the messages of its chat, oldest first, or itself as one item. */
+    private fun itemsOf(sbn: StatusBarNotification): List<Item> {
+        if (isHiddenByAndroid(sbn.notification)) return listOf(hiddenNotification(sbn))
+        return chatMessages(sbn.notification, sbn.postTime)
+            .ifEmpty { listOfNotNull(wholeNotification(sbn.notification, sbn.postTime)) }
+    }
+
+    /**
+     * Whether Android took the text out before handing [notification] over. From
+     * Android 15 on it does that to a message with a verification code in it, for
+     * every listener it does not trust: what arrives says "Sensitive notification
+     * content hidden" in the phone's language. Android 16 only looks at the SMS
+     * app; the first Android 15 looked at every chat app.
+     */
+    private fun isHiddenByAndroid(notification: Notification): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return false
+        val system = Resources.getSystem()
+        @SuppressLint("DiscouragedApi") // not public, and there is no other way to know
+        val id = system.getIdentifier("redacted_notification_message", "string", "android")
+        if (id == 0) return false
+        return notification.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() == system.getString(id)
+    }
+
+    /**
+     * One notification Android hid (see [isHiddenByAndroid]), under its app's
+     * name. It comes as a chat message stamped with the moment it is read, so
+     * taken as a message it would be a new one at every catch-up. The time the
+     * app gave the notification is still there, and stays the same when the app
+     * posts it again, as the SMS app does after a restart of the phone.
+     */
+    private fun hiddenNotification(sbn: StatusBarNotification): Item {
+        val text = sbn.notification.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+        val app = AppCatalog(applicationContext).label(sbn.packageName)
+        val sent = sbn.notification.`when`.takeIf { it in 1..sbn.postTime }
+        val time = sent ?: sbn.postTime
+        return Item(
+            id = CaptureMemory.plainId(time, null, text),
+            chat = app,
+            title = app,
+            text = text,
+            time = time,
+            ownTime = sent != null,
+            sender = null,
+            bundle = null,
+            hasPicture = false,
+            newest = true,
+            isHidden = true,
+        )
+    }
+
+    /** A notification that is not a chat, as one item; null when it says nothing. */
+    private fun wholeNotification(notification: Notification, postTime: Long): Item? {
+        val (title, text) = extractTitleAndText(notification)
+        if (title.isNullOrBlank() && text.isNullOrBlank()) return null
+        return Item(
+            id = if (showsProgress(notification)) CaptureMemory.progressId(postTime, title, text)
+            else CaptureMemory.plainId(postTime, title, text),
+            chat = chatOf(notification),
+            title = title,
+            text = text,
+            time = postTime,
+            ownTime = false,
+            sender = null,
+            bundle = null,
+            hasPicture = imageStore.hasPicture(notification),
+            newest = true,
+        )
+    }
+
+    /** The chat, or for anything that is not one the title, that [notification] goes by. */
+    private fun chatOf(notification: Notification): String? =
+        namedConversation(notification) ?: ChatTitle.withoutCount(notification.extras.getCharSequence(Notification.EXTRA_TITLE))
+
+    /** The conversation's name, where the app gives one: for groups, as a rule. */
+    private fun namedConversation(notification: Notification): String? = ChatTitle.conversation(
+        notification.extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE),
+        bareCounts = Build.VERSION.SDK_INT < Build.VERSION_CODES.P,
+    )
+
     /**
      * Every message of a chat notification (MessagingStyle), oldest first;
      * empty for any other notification. The newest keeps the text the listener
-     * has always used for it ([newestText], with its fallbacks).
+     * has always used for it, with its fallbacks.
      */
-    private fun chatMessages(notification: Notification, newestText: String?, postTime: Long): List<Item> {
+    private fun chatMessages(notification: Notification, postTime: Long): List<Item> {
         val extras = notification.extras
         if (!extras.containsKey(Notification.EXTRA_MESSAGES)) return emptyList()
         val bundles = extras.getParcelableArray(Notification.EXTRA_MESSAGES)
             ?.mapNotNull { it as? Bundle }
             .orEmpty()
+        val (title, newestText) = extractTitleAndText(notification)
+        val conversation = namedConversation(notification)
+        val chat = chatOf(notification)
+        val alike = HashMap<String, Int>()
+        var previous: Item? = null
         return bundles.mapIndexed { index, bundle ->
             val newest = index == bundles.lastIndex
+            val hasPicture = imageStore.isPicture(bundle)
+            // A photo or sticker sent without a word is a message too.
             val ownText = bundle.getCharSequence(MESSAGE_KEY_TEXT)?.toString()
+                .let { if (it.isNullOrBlank() && hasPicture) ArchiveMatch.PICTURE_TEXT else it }
             val time = bundle.getLong(MESSAGE_KEY_TIME)
+            val sender = senderOf(bundle)
+            val messageId = CaptureMemory.messageId(time, ownText)
+            // Telegram gives a photo its caption as text, and then the caption
+            // once more as a message of its own.
+            val isCaption = !hasPicture && previous?.let {
+                it.hasPicture && it.ownTime && it.time == time && it.sender == sender &&
+                    ArchiveMatch.repeatsCaption(it.text, ownText)
+            } == true
+            val nth = if (isCaption) 1 else (alike[messageId] ?: 0) + 1
+            if (!isCaption) alike[messageId] = nth
             Item(
-                id = CaptureMemory.messageId(time, ownText),
-                text = if (newest) newestText else ownText,
+                id = if (isCaption) CaptureMemory.captionId(messageId)
+                else CaptureMemory.messageId(time, ownText, nth),
+                chat = chat,
+                title = ChatTitle.of(title, conversation, sender),
+                text = if (newest && ownText.isNullOrBlank()) newestText else ownText,
                 time = if (time > 0) time else postTime,
                 ownTime = time > 0,
-                sender = senderOf(bundle),
+                sender = sender,
                 bundle = bundle,
+                hasPicture = hasPicture,
                 newest = newest,
-            )
+                nth = nth,
+                isCaption = isCaption,
+            ).also { previous = it }
         }
     }
 
@@ -446,8 +720,8 @@ class NotificationListener : NotificationListenerService() {
      * has text and someone else wrote it (the device owner's own replies were
      * never the point of an archive).
      */
-    private fun worthStoring(message: Item, title: String?): Boolean =
-        if (message.newest) !(title.isNullOrBlank() && message.text.isNullOrBlank())
+    private fun worthStoring(message: Item): Boolean =
+        if (message.newest) !(message.title.isNullOrBlank() && message.text.isNullOrBlank())
         else !message.text.isNullOrBlank() && message.sender != null
 
     /**
@@ -467,13 +741,24 @@ class NotificationListener : NotificationListenerService() {
     /** What one archive row is made of: a chat message, or a whole notification. */
     private class Item(
         val id: String,
+        /** What the chat is called, whoever wrote this message in it. */
+        val chat: String?,
+        val title: String?,
         val text: String?,
         val time: Long,
         /** [time] is the message's own, not when the notification was posted. */
         val ownTime: Boolean,
         val sender: String?,
+        /** The chat message itself; null for a whole notification. */
         val bundle: Bundle?,
+        val hasPicture: Boolean,
         val newest: Boolean,
+        /** Its place among the chat's messages of the same moment and text, from 1. */
+        val nth: Int = 1,
+        /** It repeats the caption of the photo before it, and is not kept on its own. */
+        val isCaption: Boolean = false,
+        /** Android took its text out (see [isHiddenByAndroid]). */
+        val isHidden: Boolean = false,
     )
 
     private class Saved(val id: Long, val entity: NotificationEntity, val item: Item)
@@ -538,7 +823,7 @@ class NotificationListener : NotificationListenerService() {
     /** Whether the vault is on (set by MainActivity; the widget reads it too). */
     private fun vaultOn(): Boolean =
         applicationContext.getSharedPreferences(PREFS, MODE_PRIVATE)
-            .getBoolean(com.example.notification_keeper.widget.NotificationWidgetProvider.PREF_VAULT_ON, false)
+            .getBoolean(NotificationWidgetProvider.PREF_VAULT_ON, false)
 
     /** Photo vault switch, Settings > Photos. On by default. */
     private fun photoCaptureEnabled(): Boolean =
@@ -639,9 +924,10 @@ class NotificationListener : NotificationListenerService() {
     /**
      * New feature A: tells the user that something was taken back. The content
      * itself is deliberately not repeated here - the point is to send them to
-     * the archive, where the message survives.
+     * the archive, where the message survives. Unless it is [certain] that the
+     * sender deleted it, the alert says "may have been".
      */
-    private fun postRecallAlert(who: String?, sourcePackage: String) {
+    private fun postRecallAlert(who: String?, sourcePackage: String, certain: Boolean) {
         val prefs = applicationContext.getSharedPreferences("notification_keeper_prefs", MODE_PRIVATE)
         if (!prefs.getBoolean("instant_alerts_enabled", true)) return
 
@@ -657,12 +943,18 @@ class NotificationListener : NotificationListenerService() {
 
         val notification = NotificationCompat.Builder(applicationContext, ALERT_CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle(getString(R.string.recall_alert_title))
+            .setContentTitle(
+                getString(if (certain) R.string.recall_alert_title else R.string.recall_maybe_title)
+            )
             .setContentText(
                 // Who deleted it - unless the vault is on (see InstantAlertPlan).
                 when (val body = InstantAlertPlan.recall(who, vaultOn())) {
-                    is InstantAlertPlan.Body.Text -> getString(R.string.recall_alert_body, body.text)
-                    else -> getString(R.string.recall_alert_body_generic)
+                    is InstantAlertPlan.Body.Text -> getString(
+                        if (certain) R.string.recall_alert_body else R.string.recall_maybe_body, body.text
+                    )
+                    else -> getString(
+                        if (certain) R.string.recall_alert_body_generic else R.string.recall_maybe_body_generic
+                    )
                 }
             )
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -761,6 +1053,9 @@ class NotificationListener : NotificationListenerService() {
         private const val TAG = "NotificationListener"
         private const val PREFS = "notification_keeper_prefs"
 
+        /** Added to a notification's key for the posts of it that Android hid. */
+        private const val HIDDEN_KEY = "|hidden"
+
         /** What was already taken from each notification (CaptureMemory.encode). */
         private const val PREF_CAPTURE_MEMORY = "capture_memory"
 
@@ -782,5 +1077,20 @@ class NotificationListener : NotificationListenerService() {
         // Deleting a message you just sent happens in seconds; an app clearing a
         // notification because you read the chat elsewhere usually takes longer.
         private const val RECALL_WINDOW_MS = 60_000L
+
+        /** How long a withdrawn message gets to reach the archive before it is looked up again. */
+        private const val RECALL_RETRY_MS = 1_500L
+
+        /** The same title and text again within this time is the same notification. */
+        private const val DUPLICATE_WINDOW_MS = 2_000L
+
+        /** ... and within this time when it comes back with the picture it lacked. */
+        private const val LATE_PICTURE_WINDOW_MS = 30_000L
+
+        /**
+         * How many wordings of one progress bar are remembered. It goes back and
+         * forth between a few ("MB/s", "KB/s"), and each is kept once.
+         */
+        private const val PROGRESS_LINES = 20
     }
 }
