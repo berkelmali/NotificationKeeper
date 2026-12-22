@@ -267,6 +267,30 @@ class NotificationListenerTest {
     }
 
     @Test
+    fun `what was written during a pause stays out, whenever it is posted`() {
+        post(Line(0, "Ayşe", "Selam"))
+        runBlocking { apps.pause(CHAT_APP, T0 + 10_000, until = T0 + 60_000) }
+        // Nothing reached the listener until the pause was over.
+        post(Line(0, "Ayşe", "Selam"), Line(20_000, "Ayşe", "Özel bir şey"), Line(70_000, "Ayşe", "Neyse"))
+        post(Line(0, "Ayşe", "Selam"), Line(20_000, "Ayşe", "Özel bir şey!"), Line(70_000, "Ayşe", "Neyse"), at = 80_000)
+        assertEquals(listOf("Selam", "Neyse"), texts)
+        assertTrue(rows.all { it.recalledAt == null })
+    }
+
+    @Test
+    fun `a message edited during a pause is still the same one`() {
+        post(Line(0, "Ayşe", "bir"), Line(1_000, "Ayşe", "iki"), Line(2_000, "Ayşe", "üç"))
+        runBlocking { apps.pause(CHAT_APP, T0 + 10_000, until = T0 + 60_000) }
+        post(Line(0, "Ayşe", "bir"), Line(1_000, "Ayşe", "iki!"), Line(2_000, "Ayşe", "üç!"), at = 20_000)
+        assertEquals("nothing is saved meanwhile", listOf("bir", "iki", "üç"), texts)
+        post(Line(0, "Ayşe", "bir"), Line(2_000, "Ayşe", "üç!"), at = 30_000)
+        assertEquals(listOf(false, true, false), rows.map { it.recalledAt != null })
+        post(Line(0, "Ayşe", "bir"), Line(2_000, "Ayşe", "üç!"), Line(70_000, "Ayşe", "dört"))
+        assertEquals(listOf("bir", "iki", "üç!", "dört"), texts)
+        assertEquals("üç", rows[2].earlierText)
+    }
+
+    @Test
     fun `during a pause, what was kept before is still marked when it is deleted`() {
         post(Line(0, "Ayşe", "bir"), Line(1_000, "Ayşe", "iki"))
         runBlocking { apps.pause(CHAT_APP, T0 + 2_000, until = T0 + 60_000) }
@@ -281,10 +305,12 @@ class NotificationListenerTest {
         assertFalse(apps.get("com.example.off")!!.isMonitored)
         apps.pause("com.example.off", now = 3_000, until = 9_000)
         val app = apps.get("com.example.off")!!
-        assertEquals(listOf(false, true, true, false), listOf(999L, 1_000L, 8_999L, 9_000L).map { app.isPausedAt(it) })
+        val now = 5_000L
+        assertEquals(listOf(false, true, true, false), listOf(999L, 1_000L, 8_999L, 9_000L).map { app.isPausedAt(it, now) })
+        assertTrue("the clock was set back", app.isPausedAt(500, now = 500))
         // A new one once the last is over leaves the time between them alone.
         apps.pause("com.example.off", now = 20_000, until = 30_000)
-        assertFalse(apps.get("com.example.off")!!.isPausedAt(15_000))
+        assertFalse(apps.get("com.example.off")!!.isPausedAt(15_000, now = 21_000))
     }
 
     @Test

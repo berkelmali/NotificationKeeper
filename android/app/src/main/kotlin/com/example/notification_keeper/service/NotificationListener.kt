@@ -171,7 +171,8 @@ class NotificationListener : NotificationListenerService() {
         // It goes by when this was posted, and what it holds is remembered: it is
         // still in the shade when the pause is over, and then stays out as well.
         // What is kept already is still marked when its sender deletes it.
-        val paused = app.isPausedAt(sbn.postTime)
+        val now = System.currentTimeMillis()
+        val paused = app.isPausedAt(sbn.postTime, now)
 
         // 2. Extract Data
         val items = itemsOf(sbn)
@@ -201,11 +202,13 @@ class NotificationListener : NotificationListenerService() {
             val freshPhotos = memory.unseen(key, photoIds).toSet()
             // An older post than the last one taken can still hold a message the
             // newer one no longer had. What it lacks says nothing.
-            val outdated = memory.isOutdated(key, sbn.postTime, System.currentTimeMillis())
+            val outdated = memory.isOutdated(key, sbn.postTime, now)
             deleted = if (outdated) Deleted() else deletedSince(sbn, key, items)
             val editedFrom = if (outdated) emptyMap() else memory.edited(key, ids)
 
-            for (item in if (paused) emptyList() else items) {
+            for (item in items) {
+                // A post after the pause can bring what was written during it.
+                if (paused || app.isPausedAt(item.time, now)) continue
                 if (item.isCaption || item.id in deleted.notices) continue
                 val isNew = item.id in fresh
                 val photoIsNew = keepPhotos && item.hasPicture &&
@@ -265,7 +268,12 @@ class NotificationListener : NotificationListenerService() {
             }
             if (!outdated) {
                 val lines = if (showsProgress(notification)) PROGRESS_LINES else 0
-                if (memory.remember(key, ids + photoIds, sbn.postTime, keep = lines)) saveMemory()
+                // An edit during a pause is not kept. The message goes on as what
+                // its row says, or its row would not be found when it is deleted.
+                val known = if (!paused) ids else ids.map { id ->
+                    editedFrom[id]?.takeIf { id !in deleted.notices } ?: id
+                }
+                if (memory.remember(key, known + photoIds, sbn.postTime, keep = lines)) saveMemory()
             }
         }
         if (deleted.rows.isNotEmpty() || deleted.maybe.isNotEmpty()) {
@@ -580,7 +588,8 @@ class NotificationListener : NotificationListenerService() {
                 if (row == null || row.recalledAt != null || !isSomeonesMessage(row, sbn.notification)) return@launch
 
                 database.notificationDao().markRecalled(row.id, withdrawnAt)
-                announceRecall(listOf(row), sbn.packageName, certain = false, alert = !isQuietHoursActive())
+                val paused = database.appPreferenceDao().get(sbn.packageName)?.isPausedAt(withdrawnAt, withdrawnAt) == true
+                announceRecall(listOf(row), sbn.packageName, certain = false, alert = !isQuietHoursActive() && !paused)
             } catch (e: Exception) {
                 Log.e(TAG, "Error processing removal", e)
             }

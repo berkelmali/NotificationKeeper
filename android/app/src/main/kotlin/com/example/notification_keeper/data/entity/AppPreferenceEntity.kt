@@ -15,9 +15,14 @@ data class AppPreferenceEntity(
     /** When that pause began; null for one from before this was noted. */
     val snoozedFrom: Long? = null,
 ) {
-    /** Whether nothing was to be saved of what the app posted at [time]. */
-    fun isPausedAt(time: Long): Boolean {
+    /**
+     * Whether nothing was to be saved of what the app posted at [time]. A pause
+     * that begins after [now] is from before the phone's clock was set back: it
+     * holds all the same.
+     */
+    fun isPausedAt(time: Long, now: Long): Boolean {
         val until = snoozedUntil ?: return false
-        return time < until && time >= (snoozedFrom ?: Long.MIN_VALUE)
+        val from = snoozedFrom?.takeIf { it <= now } ?: Long.MIN_VALUE
+        return time in from until until
     }
 }

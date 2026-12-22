@@ -40,7 +40,7 @@ interface AppPreferenceDao {
     suspend fun pause(packageName: String, now: Long, until: Long) {
         // Pausing an app does not switch it on.
         val app = get(packageName) ?: AppPreferenceEntity(packageName, isMonitored = false)
-        val from = if (app.isPausedAt(now)) app.snoozedFrom else now
+        val from = if (app.isPausedAt(now, now)) app.snoozedFrom else now
         insert(app.copy(snoozedFrom = from, snoozedUntil = until))
     }
 
