@@ -208,6 +208,26 @@ void main() {
     expect(markedRead, containsAll([for (var id = 21; id <= 28; id++) id]));
   });
 
+  testWidgets('when much of a short chat goes at once, the reader stays up there', (tester) async {
+    await open(tester, count: 22);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 2000));
+    await tester.pumpAndSettle();
+    for (var id = 23; id <= 32; id++) {
+      await arrives(tester, message(id, read: false));
+    }
+    expect(markedRead, isEmpty);
+    for (var id = 1; id <= 16; id++) {
+      notifications.deleteWithUndo(id);
+    }
+    await tester.pumpAndSettle();
+    expect(height(tester, 'Mesaj 17'), lessThan(0.3), reason: 'the first one left is at the top');
+    final seen = markedRead.isEmpty ? 22 : markedRead.cast<int>().reduce((a, b) => a > b ? a : b);
+    expect(height(tester, 'Mesaj $seen'), lessThan(1.05));
+    expect(seen, lessThan(32), reason: 'the end is out of sight');
+    expect(toLatest, findsOneWidget);
+    await notifications.flushPendingDeletes();
+  });
+
   testWidgets('of two messages that look the same, both are seen', (tester) async {
     await open(tester, count: 40);
     Map<String, Object?> same(int id) => {...message(id, text: 'Tamam', read: false), 'timestamp': 1700000000000 + 60000 * 41};

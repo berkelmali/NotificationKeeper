@@ -130,6 +130,10 @@ class _ConversationScreenState extends State<ConversationScreen> {
   bool _inFront = false;
   bool _marking = false;
 
+  /// The list starts afresh, but not where the reader is. It is only drawn once
+  /// it is there: what is drawn counts as seen.
+  bool _isMoving = false;
+
   /// Whether there is more of the chat below the screen.
   final _more = ValueNotifier(false);
 
@@ -224,6 +228,21 @@ class _ConversationScreenState extends State<ConversationScreen> {
       if (tries == 0 || position.pixels >= position.maxScrollExtent) return;
       position.jumpTo(math.min(position.pixels + position.viewportDimension, position.maxScrollExtent));
       _center(target, tries: tries - 1);
+    });
+  }
+
+  /// Starts the list further down when what is above its start no longer fills
+  /// the screen. The reader was up there, so that is where they stay.
+  void _refill() {
+    if (!mounted || !_scroll.hasClients || _scroll.position.maxScrollExtent > 0) return;
+    setState(() {
+      _listKey = Object();
+      _isMoving = true;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      setState(() => _isMoving = false);
     });
   }
 
@@ -394,7 +413,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
             onNotification: (n) => _onScrolled(n.metrics),
             child: NotificationListener<ScrollUpdateNotification>(
               onNotification: (n) => _onScrolled(n.metrics),
-              child: _list(chat, chat.messages, isWhole: true),
+              child: Offstage(offstage: _isMoving, child: _list(chat, chat.messages, isWhole: true)),
             ),
           ),
           PositionedDirectional(
@@ -496,10 +515,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
       _start = start > 0 ? (items[start] as NotificationModel).place : null;
     } else if (isWhole && start > 0 && items.length - start < screenful) {
       // Fewer rows can fill the screen too, until some of them are deleted.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || !_scroll.hasClients || _scroll.position.maxScrollExtent > 0) return;
-        setState(() => _listKey = Object());
-      });
+      WidgetsBinding.instance.addPostFrameCallback((_) => _refill());
     }
 
     // Clear of the gesture bar: Android draws apps edge to edge.
