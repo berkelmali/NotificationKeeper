@@ -56,7 +56,7 @@ Every action, driven the same way with `--es action <name>`:
 | `middle_delete` | Three messages, then the first and the last | Mark the middle one as deleted |
 | `read_elsewhere` | Four messages, then the last two, then none | Mark nothing: they were read, not deleted |
 | `edit` | Two messages, then the second with another text at the same time | Two messages, the second edited, with what it said before |
-| `edit_new_time` | The same, but the edited message has a new time | The same, and nothing marked as deleted |
+| `edit_new_time` | The same as Signal does it: the edited message has the time its first version reached the phone | The same, and nothing marked as deleted |
 | `reply` | A question, then the answer of the phone's owner | The answer on the other side of the chat, without an alert |
 | `progress` | A download, posted again for every tenth | One row, not eleven |
 | `media` | A paused music player | Keep nothing |

@@ -270,16 +270,17 @@ class MainActivity : Activity() {
             { unsend(id) })
     }
 
-    /** A message the sender corrects: Telegram keeps its time, Signal gives it a new one. */
+    /**
+     * A message the sender corrects. Telegram leaves its time alone. Signal goes
+     * from when it was sent to when its first version reached the phone.
+     */
     private fun edited(id: Int, sender: String, delayMs: Long, keepsTime: Boolean) {
-        val now = System.currentTimeMillis()
-        val first = message("Yarın geliyor musun?", now - 2000, sender)
+        val reached = System.currentTimeMillis()
+        val sent = reached - 1500
+        val first = message("Yarın geliyor musun?", sent - 2000, sender)
         steps(delayMs,
-            { post(id, sender, chat(first, message("Saat 8'de", now, sender))) },
-            {
-                val time = if (keepsTime) now else System.currentTimeMillis()
-                post(id, sender, chat(first, message("Saat 9'da", time, sender)))
-            })
+            { post(id, sender, chat(first, message("Saat 8'de", sent, sender))) },
+            { post(id, sender, chat(first, message("Saat 9'da", if (keepsTime) sent else reached, sender))) })
     }
 
     /** The phone's owner answers in the notification: chat apps post that without a sender. */
