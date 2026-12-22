@@ -27,6 +27,8 @@ import com.example.notification_keeper.data.restore.RestoreDedup
 import com.example.notification_keeper.service.NotificationImageStore
 import com.example.notification_keeper.service.NotificationEvents
 import com.example.notification_keeper.service.NotificationListener
+import com.example.notification_keeper.service.OpenRequest
+import com.example.notification_keeper.service.SensitiveClipboard
 import com.example.notification_keeper.vault.BiometricGuard
 import com.example.notification_keeper.widget.NotificationWidgetProvider
 import com.example.notification_keeper.worker.CodeShredWorker
@@ -50,10 +52,15 @@ class MainActivity: FlutterFragmentActivity() {
     // Supervised, so one call that fails cannot stop every later one.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
+    /** The notification an alert or a widget row was tapped for, until the app shows it. */
+    private var openRequest: Long? = null
+
     // Merged from base.apk: schedule the automatic retention/cleanup routine once per app start.
     // ExistingPeriodicWorkPolicy.KEEP means this is a no-op if it's already scheduled.
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Not when Android brings the app back to where it was left.
+        if (savedInstanceState == null) openRequest = OpenRequest.take(intent)
         NotificationListener.ensureEnabled(applicationContext)
 
         val retentionRequest = PeriodicWorkRequestBuilder<RetentionWorker>(24, TimeUnit.HOURS)
@@ -88,6 +95,11 @@ class MainActivity: FlutterFragmentActivity() {
                 // Non-fatal: the periodic worker will retry.
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        OpenRequest.take(intent)?.let { openRequest = it }
     }
 
     override fun onStart() {
@@ -534,6 +546,29 @@ class MainActivity: FlutterFragmentActivity() {
                         } catch (e: Exception) {
                             false
                         }
+                    )
+                }
+                "takeOpenRequest" -> {
+                    result.success(openRequest)
+                    openRequest = null
+                }
+                // The app a notification came from, to answer there.
+                "openApp" -> {
+                    val launch = call.argument<String>("packageName")
+                        ?.let { packageManager.getLaunchIntentForPackage(it) }
+                    result.success(
+                        try {
+                            launch?.let { startActivity(it) } != null
+                        } catch (e: Exception) {
+                            false
+                        }
+                    )
+                }
+                // Flutter's own clipboard has no way to mark a copy as sensitive.
+                "copySensitive" -> {
+                    val text = call.argument<String>("text")
+                    result.success(
+                        text != null && SensitiveClipboard.copy(this, getString(R.string.alert_code_title), text)
                     )
                 }
                 // The phone's own SMS app, whatever its brand - suggested at

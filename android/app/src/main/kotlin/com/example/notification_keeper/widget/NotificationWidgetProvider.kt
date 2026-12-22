@@ -1,15 +1,14 @@
 package com.example.notification_keeper.widget
 
-import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
-import com.example.notification_keeper.app.MainActivity
 import com.example.notification_keeper.app.R
 import com.example.notification_keeper.data.database.AppDatabase
+import com.example.notification_keeper.service.OpenRequest
 import com.example.notification_keeper.service.TextClip
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -46,19 +45,13 @@ class NotificationWidgetProvider : AppWidgetProvider() {
     }
 
     private suspend fun updateWidget(context: Context, appWidgetManager: AppWidgetManager, widgetId: Int) {
-        // Tapping anywhere on the widget - the title or any row - opens the app
-        val launchIntent = Intent(context, MainActivity::class.java)
-        val pendingIntent = PendingIntent.getActivity(
-            context, 0, launchIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
+        // The title opens the app; a row opens the notification it shows (below).
+        val openApp = OpenRequest.pendingIntent(context, 0, null)
         val freshViews = RemoteViews(context.packageName, R.layout.widget_notification_keeper)
-        freshViews.setOnClickPendingIntent(R.id.widget_title, pendingIntent)
+        freshViews.setOnClickPendingIntent(R.id.widget_title, openApp)
+        freshViews.setOnClickPendingIntent(R.id.widget_empty_state, openApp)
 
         val rowIds = intArrayOf(R.id.widget_row_1, R.id.widget_row_2, R.id.widget_row_3, R.id.widget_row_4)
-        for (id in rowIds) freshViews.setOnClickPendingIntent(id, pendingIntent)
-        freshViews.setOnClickPendingIntent(R.id.widget_empty_state, pendingIntent)
 
         // While the vault is on, the home screen shows that the archive
         // is locked - not what is in it.
@@ -88,6 +81,7 @@ class NotificationWidgetProvider : AppWidgetProvider() {
                     }
                     freshViews.setViewVisibility(rowIds[i], android.view.View.VISIBLE)
                     freshViews.setTextViewText(rowIds[i], TextClip.clip(snippet, MAX_ROW_LENGTH))
+                    freshViews.setOnClickPendingIntent(rowIds[i], OpenRequest.pendingIntent(context, i + 1, n.id))
                 } else {
                     freshViews.setViewVisibility(rowIds[i], android.view.View.GONE)
                 }

@@ -33,6 +33,7 @@ class ExportCleanupTest {
             file("notifications_export.csv", 90),
             file("notifications_export.json", 90),
             file("notification_keeper_backup_1700000000000.nkbackup", 90),
+            file("exports/Ayşe Yılmaz.txt", 90),
             file("share_plus/notifications_export.csv", 90),
             file("share_plus/3f2a.jpg", 90),
             file("file_picker/1700000000000/yedek.nkbackup", 90),

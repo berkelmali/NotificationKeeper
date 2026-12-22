@@ -17,7 +17,6 @@ import android.provider.Telephony
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationCompat
-import com.example.notification_keeper.app.MainActivity
 import com.example.notification_keeper.app.R
 import com.example.notification_keeper.apps.AppCatalog
 import com.example.notification_keeper.data.database.AppDatabase
@@ -316,8 +315,8 @@ class NotificationListener : NotificationListenerService() {
         // Suppressed during Quiet Hours - the capture above still happened -
         // and when catching up, when the news is old.
         if (live && !quietNow) {
-            saved.lastOrNull { it.entity.isOtp || it.entity.isPriorityFlagged }?.entity?.let { row ->
-                postInstantAlert(row.isOtp, row.isPriorityFlagged, row.title, row.extractedCode, packageName)
+            saved.lastOrNull { it.entity.isOtp || it.entity.isPriorityFlagged }?.let {
+                postInstantAlert(it.entity, it.id)
             }
         }
         return saved.size
@@ -420,7 +419,7 @@ class NotificationListener : NotificationListenerService() {
         Log.d(TAG, "Recall detected for $packageName (${rows.joinToString { "id=${it.id}" }})")
         NotificationEvents.emit(NotificationEvents.RECALLED)
         NotificationWidgetProvider.requestUpdate(applicationContext)
-        if (alert) postRecallAlert(rows.last().messagingUser ?: rows.last().title, packageName, certain)
+        if (alert) postRecallAlert(rows.last(), certain)
     }
 
     /**
@@ -847,25 +846,20 @@ class NotificationListener : NotificationListenerService() {
     /**
      * New feature: post a local notification immediately when a verification code or
      * a Keyword Radar match is captured, so the user doesn't have to open the app to
-     * notice. Opt-out via Settings > Instant Alerts (defaults to on).
+     * notice. Opt-out via Settings > Instant Alerts (defaults to on). Tapping it
+     * opens the notification itself, kept as [rowId].
      */
-    private fun postInstantAlert(
-        isOtp: Boolean,
-        isPriority: Boolean,
-        title: String?,
-        extractedCode: String?,
-        sourcePackage: String
-    ) {
+    private fun postInstantAlert(row: NotificationEntity, rowId: Long) {
         val prefs = applicationContext.getSharedPreferences("notification_keeper_prefs", MODE_PRIVATE)
         val alertsEnabled = prefs.getBoolean("instant_alerts_enabled", true)
         if (!alertsEnabled) return
 
         val alertTitle = getString(
-            if (isOtp) R.string.alert_code_title else R.string.alert_priority_title
+            if (row.isOtp) R.string.alert_code_title else R.string.alert_priority_title
         )
         // What it may say (see InstantAlertPlan): with the vault on, neither
         // the code nor the title, and no "Copy code" button.
-        val plan = InstantAlertPlan.capture(isOtp, title, extractedCode, vaultOn())
+        val plan = InstantAlertPlan.capture(row.isOtp, row.title, row.extractedCode, vaultOn())
         val alertText = when (val body = plan.body) {
             is InstantAlertPlan.Body.Code -> getString(R.string.alert_code_body, body.code)
             is InstantAlertPlan.Body.Text -> body.text
@@ -873,17 +867,7 @@ class NotificationListener : NotificationListenerService() {
             InstantAlertPlan.Body.Fallback -> getString(R.string.alert_fallback_body)
         }
         // Unique-ish ID per app so alerts from different apps don't overwrite each other
-        val notificationId = sourcePackage.hashCode()
-
-        val launchIntent = Intent(applicationContext, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        val pendingIntent = PendingIntent.getActivity(
-            applicationContext,
-            0,
-            launchIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val notificationId = row.packageName.hashCode()
 
         val builder = NotificationCompat.Builder(applicationContext, ALERT_CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
@@ -891,7 +875,7 @@ class NotificationListener : NotificationListenerService() {
             .setContentText(alertText)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
-            .setContentIntent(pendingIntent)
+            .setContentIntent(OpenRequest.pendingIntent(applicationContext, notificationId, rowId))
 
         // "Copy code": the code goes to the clipboard without opening the app.
         // The intent is explicit and immutable, and only reaches our own
@@ -924,22 +908,14 @@ class NotificationListener : NotificationListenerService() {
     /**
      * New feature A: tells the user that something was taken back. The content
      * itself is deliberately not repeated here - the point is to send them to
-     * the archive, where the message survives. Unless it is [certain] that the
-     * sender deleted it, the alert says "may have been".
+     * the archive, where the message survives: tapping the alert opens it.
+     * Unless it is [certain] that the sender deleted it, the alert says "may
+     * have been".
      */
-    private fun postRecallAlert(who: String?, sourcePackage: String, certain: Boolean) {
+    private fun postRecallAlert(row: NotificationEntity, certain: Boolean) {
         val prefs = applicationContext.getSharedPreferences("notification_keeper_prefs", MODE_PRIVATE)
         if (!prefs.getBoolean("instant_alerts_enabled", true)) return
-
-        val launchIntent = Intent(applicationContext, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        val pendingIntent = PendingIntent.getActivity(
-            applicationContext,
-            1,
-            launchIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val notificationId = "recall_${row.packageName}".hashCode()
 
         val notification = NotificationCompat.Builder(applicationContext, ALERT_CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
@@ -948,7 +924,7 @@ class NotificationListener : NotificationListenerService() {
             )
             .setContentText(
                 // Who deleted it - unless the vault is on (see InstantAlertPlan).
-                when (val body = InstantAlertPlan.recall(who, vaultOn())) {
+                when (val body = InstantAlertPlan.recall(row.messagingUser ?: row.title, vaultOn())) {
                     is InstantAlertPlan.Body.Text -> getString(
                         if (certain) R.string.recall_alert_body else R.string.recall_maybe_body, body.text
                     )
@@ -959,12 +935,12 @@ class NotificationListener : NotificationListenerService() {
             )
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
-            .setContentIntent(pendingIntent)
+            .setContentIntent(OpenRequest.pendingIntent(applicationContext, notificationId, row.id))
             .build()
 
         try {
             val manager = getSystemService(NotificationManager::class.java)
-            manager?.notify("recall_$sourcePackage".hashCode(), notification)
+            manager?.notify(notificationId, notification)
         } catch (e: SecurityException) {
             Log.w("NotificationListener", "Could not post recall alert: ${e.message}")
         }
