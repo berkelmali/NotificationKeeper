@@ -13,7 +13,8 @@ package com.example.notification_keeper.service
  *
  * It is also what shows that a message was deleted: a chat posted again without
  * a message it had before ([takenBack]), or with a notice in its place
- * ([replacedBy]).
+ * ([replacedBy]). And that one was edited: posted again with another text in its
+ * place ([edited]).
  *
  * Only the latest post of each notification is remembered, and only for the
  * [capacity] most recently seen notifications, so this stays small. It is plain
@@ -71,34 +72,85 @@ class CaptureMemory(private val capacity: Int = DEFAULT_CAPACITY) {
     }
 
     /**
+     * What each edited message in [ids] was before, now that notification [key]
+     * was posted again with them: its new id, and its old one.
+     *
+     * An edited message keeps its place, between the same two messages. Most apps
+     * leave its time alone too. Signal does not: there it becomes the moment the
+     * first version reached the phone. That is later than when it was sent, but
+     * earlier than the post that showed it, and no new message can be.
+     *
+     * Only while the notification never went away: after that, what comes next is
+     * a new one.
+     */
+    fun edited(key: String, ids: List<String>): Map<String, String> {
+        val post = seen[key]?.takeIf { it.showing || it.time == 0L } ?: return emptyMap()
+        val result = mutableMapOf<String, String>()
+        between(post.ids, ids.toSet()).zip(between(ids, post.ids)) { gone, added ->
+            for ((time, old) in gone.groupBy { it.moment.time }) {
+                val new = added.filter { it.moment.time == time }
+                if (time > 0 && old.size == new.size) old.zip(new) { was, now -> result[now.id] = was.id }
+            }
+            val old = gone.filter { it.id !in result.values }
+            val new = added.filter { it.id !in result && it.moment.time <= post.time }
+            if (old.size == new.size && old.zip(new).all { (was, now) -> was.moment.time in 1 until now.moment.time }) {
+                old.zip(new) { was, now -> result[now.id] = was.id }
+            }
+        }
+        return result
+    }
+
+    private class Message(val id: String, val moment: Moment)
+
+    /**
+     * The chat messages of [ids] that are not in [others], split up by those that
+     * are: what stands before the first of them, between it and the next one, and
+     * so on. The same part of two posts is the same place in the chat.
+     */
+    private fun between(ids: Collection<String>, others: Set<String>): List<List<Message>> {
+        val parts = mutableListOf(mutableListOf<Message>())
+        for (id in ids) {
+            val moment = Moment.of(id)?.takeIf { it.isChat } ?: continue
+            if (id in others) parts += mutableListOf<Message>() else parts.last() += Message(id, moment)
+        }
+        return parts
+    }
+
+    /**
      * The messages of notification [key]'s latest post that were deleted by the
      * time it was posted again with [ids].
      *
      * An app that deletes a message posts the chat again without it. Messages
      * also leave a chat for innocent reasons, but always from the top: read on
      * another device, or pushed out as the list grows. So a message only counts
-     * when an older one is still there. One that came back at the same moment
-     * with another text was edited, and one that came back with the same text at
-     * another moment belongs to an app that stamps its messages on every post.
-     * Of several that look the same - the photos of an album - it takes all of
-     * them to be gone, or nobody could say which one was deleted.
+     * when an older one is still there. One that came back with another text was
+     * [edited], and one that came back with the same text at another moment
+     * belongs to an app that stamps its messages on every post. Of several that
+     * look the same - the photos of an album - it takes all of them to be gone,
+     * or nobody could say which one was deleted.
      */
     fun takenBack(key: String, ids: List<String>): List<String> {
-        val before = seen[key]?.ids ?: return emptyList()
+        val post = seen[key] ?: return emptyList()
         // What was taken as a message of its own before 2.0.6 may be known as a caption now.
         val now = ids.toSet() + ids.filter { it.startsWith(CAPTION) }.map { it.drop(1) }
         val still = now.mapNotNull { Moment.of(it) }
-        val added = ids.filter { it !in before }.mapNotNull { Moment.of(it) }
+        val added = ids.filter { it !in post.ids }.mapNotNull { Moment.of(it) }
+        val edited = edited(key, ids).values.toSet()
+        // After a restart, a message that came into the place of another can be
+        // an edited one that has a new time (see [edited]), or a new one.
+        val unclear = if (post.time > 0) emptySet() else
+            between(post.ids, now).zip(between(ids, post.ids)) { gone, new -> if (new.isEmpty()) emptyList() else gone }
+                .flatten().mapTo(mutableSetOf()) { it.id }
         var olderStillThere = false
-        return before.filter { id ->
+        return post.ids.filter { id ->
             val message = Moment.of(id)
             when {
                 message == null || !message.isChat -> false
-                id in now -> {
+                id in now || id in edited -> {
                     olderStillThere = true
                     false
                 }
-                else -> olderStillThere && still.none { it.looksLike(message) } &&
+                else -> olderStillThere && id !in unclear && still.none { it.looksLike(message) } &&
                     added.none { it.time == message.time || it.textHash == message.textHash }
             }
         }

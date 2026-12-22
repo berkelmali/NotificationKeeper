@@ -1293,4 +1293,42 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get vaultLockNow => 'Lock now';
+
+  @override
+  String chatYou(String message) {
+    return 'You: $message';
+  }
+
+  @override
+  String chatOwnTime(String time) {
+    return 'You, $time';
+  }
+
+  @override
+  String get chatEdited => 'Edited · See original';
+
+  @override
+  String chatEditedFrom(String text) {
+    return 'edited, before: $text';
+  }
+
+  @override
+  String get editedBadge => 'Edited';
+
+  @override
+  String get editedTitle => 'Edited by sender';
+
+  @override
+  String get editedOriginal => 'Original';
+
+  @override
+  String editedVersion(int number) {
+    return 'Edit $number';
+  }
+
+  @override
+  String get editedBefore => 'Before the edit';
+
+  @override
+  String get ownReplyLabel => 'Your reply from the notification';
 }

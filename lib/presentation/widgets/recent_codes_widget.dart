@@ -17,7 +17,7 @@ class RecentCodesWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final codes = notifications.where((n) => n.isOtp && (n.extractedCode?.isNotEmpty ?? false)).toList();
+    final codes = notifications.where((n) => n.codeToCopy?.isNotEmpty ?? false).toList();
     if (codes.isEmpty) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context)!;
     final cs = context.colors;

@@ -30,6 +30,13 @@ class NotificationModel {
   /// has been destroyed because it outlived the user's shred window.
   final bool codeShredded;
 
+  /// The phone's owner wrote this one, answering from the notification.
+  final bool isOwn;
+
+  /// Every text the message had before its sender edited it, the first one
+  /// first, as the listener keeps them (EditHistory.kt); see [earlierTexts].
+  final String? earlierText;
+
   NotificationModel({
     required this.id,
     required this.packageName,
@@ -50,11 +57,29 @@ class NotificationModel {
     this.imagePath,
     this.recalledAt,
     this.codeShredded = false,
+    this.isOwn = false,
+    this.earlierText,
   });
 
   /// New feature A: whether this notification was withdrawn by the app that
   /// posted it — i.e. the sender most likely deleted the message.
   bool get isRecalled => recalledAt != null;
+
+  /// The code in it that is worth copying: not one that was shredded, or that
+  /// the owner sent to somebody.
+  String? get codeToCopy => isOtp && !codeShredded && !isOwn ? extractedCode : null;
+
+  /// What the message said before its sender edited it, the original first.
+  late final List<String> earlierTexts = earlierText?.split('\u001E') ?? const [];
+
+  bool get isEdited => earlierTexts.isNotEmpty;
+
+  /// The latest of [earlierTexts] with [query] (see [foldText]) in it, when what
+  /// the message says now does not have it.
+  String? earlierTextSaying(String query) {
+    if (query.isEmpty || !isEdited || foldText(content ?? '').contains(query)) return null;
+    return earlierTexts.reversed.where((t) => foldText(t).contains(query)).firstOrNull;
+  }
 
   /// Photo vault: whether a picture from this notification was kept.
   bool get hasImage => imagePath != null && imagePath!.isNotEmpty;
@@ -68,9 +93,9 @@ class NotificationModel {
   /// a search looks at every row of the archive on every letter typed.
   late final String foldedText = '${foldText(title ?? '')}\n$foldedContent';
 
-  /// The text alone: a search in a chat goes by that, where every message has
-  /// the same title.
-  late final String foldedContent = foldText(content ?? '');
+  /// The text alone, and what it was before it was edited: a search in a chat
+  /// goes by that, where every message has the same title.
+  late final String foldedContent = foldText([content ?? '', ...earlierTexts].join('\n'));
 
   /// Get tags as a list
   List<String> get tagList {
@@ -99,6 +124,8 @@ class NotificationModel {
       imagePath: map['imagePath'] as String?,
       recalledAt: (map['recalledAt'] as num?)?.toInt(),
       codeShredded: map['codeShredded'] == 1 || map['codeShredded'] == true,
+      isOwn: map['isOwn'] == true,
+      earlierText: map['earlierText'] as String?,
     );
   }
 
@@ -122,6 +149,8 @@ class NotificationModel {
     String? imagePath,
     int? recalledAt,
     bool? codeShredded,
+    bool? isOwn,
+    String? earlierText,
   }) {
     return NotificationModel(
       id: id ?? this.id,
@@ -143,6 +172,8 @@ class NotificationModel {
       imagePath: imagePath ?? this.imagePath,
       recalledAt: recalledAt ?? this.recalledAt,
       codeShredded: codeShredded ?? this.codeShredded,
+      isOwn: isOwn ?? this.isOwn,
+      earlierText: earlierText ?? this.earlierText,
     );
   }
 }

@@ -1225,4 +1225,42 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get vaultLockNow => 'Şimdi kilitle';
+
+  @override
+  String chatYou(String message) {
+    return 'Sen: $message';
+  }
+
+  @override
+  String chatOwnTime(String time) {
+    return 'Sen, $time';
+  }
+
+  @override
+  String get chatEdited => 'Düzenlendi · Orijinali gör';
+
+  @override
+  String chatEditedFrom(String text) {
+    return 'düzenlendi, önce: $text';
+  }
+
+  @override
+  String get editedBadge => 'Düzenlendi';
+
+  @override
+  String get editedTitle => 'Gönderen düzenledi';
+
+  @override
+  String get editedOriginal => 'Orijinali';
+
+  @override
+  String editedVersion(int number) {
+    return '$number. düzenleme';
+  }
+
+  @override
+  String get editedBefore => 'Düzenlenmeden önce';
+
+  @override
+  String get ownReplyLabel => 'Bildirimden yazdığın yanıt';
 }

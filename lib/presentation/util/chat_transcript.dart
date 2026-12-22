@@ -37,14 +37,16 @@ String chatTranscript(
 }
 
 String _line(NotificationModel m, Conversation chat, AppLocalizations l10n) {
-  final sender = m.messagingUser?.trim() ?? '';
+  final sender = chat.senderOf(m);
   final body = messageBody(m, l10n);
-  return [
-    if (chat.isGroup && sender.isNotEmpty) '$sender:',
+  final line = [
+    if (sender != null) '$sender:',
     if (m.hasImage) '[${m.hasSeeThroughImage ? l10n.chatSticker : l10n.chatPhoto}]',
     if (body.isNotEmpty) body,
+    if (m.isEdited) '(${l10n.chatEditedFrom(m.earlierTexts.join(' → '))})',
     if (m.isRecalled) '(${deletedLabel(m, l10n)})',
   ].join(' ');
+  return m.isOwn ? l10n.chatYou(line) : line;
 }
 
 /// What a file with [title]'s chat in it is called: the name without what file

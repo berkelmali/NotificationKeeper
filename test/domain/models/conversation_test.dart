@@ -14,6 +14,8 @@ NotificationModel n(
   bool summary = false,
   int? recalledAt,
   String? imagePath,
+  bool own = false,
+  String? earlier,
 }) =>
     NotificationModel(
       id: id,
@@ -27,6 +29,8 @@ NotificationModel n(
       isRead: read,
       recalledAt: recalledAt,
       imagePath: imagePath,
+      isOwn: own,
+      earlierText: earlier,
     );
 
 void main() {
@@ -198,6 +202,33 @@ void main() {
     }
   });
 
+  group('what the owner answered from the notification', () {
+    test('is part of the chat, and makes no group of it', () {
+      final chat = Conversation.group([
+        n(1, at: 1, title: 'Ayşe', sender: 'Ayşe', content: 'Neredesin?'),
+        n(2, at: 2, title: 'Ayşe', sender: 'Siz', content: 'Yoldayım', own: true),
+      ]).single;
+      expect(chat.messages, hasLength(2));
+      expect(chat.isGroup, isFalse);
+      expect(chat.messages.map(chat.senderOf), [null, null]);
+    });
+
+    test('has no sender to name or to find in a group', () {
+      final chat = Conversation.group([
+        n(1, at: 1, title: 'Aile: Annem', sender: 'Annem', content: 'Neredesiniz?'),
+        n(2, at: 2, title: 'Aile', sender: 'Berk', content: 'Yoldayım', own: true),
+      ]).single;
+      expect(chat.isGroup, isTrue);
+      expect(chat.messages.map(chat.senderOf), ['Annem', null]);
+      expect(chat.latestSaying('berk'), isNull);
+      expect(chat.latestSaying('annem')?.id, 1);
+    });
+
+    test('never names a chat', () {
+      expect(Conversation.group([n(1, title: null, sender: 'Siz', own: true)]), isEmpty);
+    });
+  });
+
   test('messages of the same second keep the order they arrived in', () {
     final chat = Conversation.group([n(3, at: 5), n(1, at: 5), n(2, at: 5)]).single;
     expect(chat.messages.map((m) => m.id), [1, 2, 3]);
@@ -215,6 +246,16 @@ void main() {
       expect(c.saying('ayse').map((m) => m.id), [1, 2]);
       expect(c.latestSaying('ayse')!.id, 2);
       expect(c.latestSaying('mehmet'), isNull);
+    });
+
+    test('also goes by what was said before an edit', () {
+      final chat = Conversation.group([
+        n(1, at: 1, content: 'Saat dokuzda', earlier: 'Saat yedide\u001ESaat sekizde'),
+        n(2, at: 2, content: 'Olur'),
+      ]).single;
+      expect(chat.latestSaying('yedi')?.id, 1);
+      expect(chat.latestSaying('dokuz')?.id, 1);
+      expect(chat.latestSaying('onda'), isNull);
     });
 
     test('in a group also goes by who said it', () {

@@ -26,8 +26,9 @@ interface NotificationDao {
     suspend fun getAll(): List<NotificationEntity>
 
     // Home screen widget only ever shows a handful of rows - fetching just those
-    // beats loading the whole archive into memory on every widget refresh.
-    @Query("SELECT * FROM notifications ORDER BY timestamp DESC LIMIT :limit")
+    // beats loading the whole archive into memory on every widget refresh. It is
+    // about what arrived, so not about what the owner answered.
+    @Query("SELECT * FROM notifications WHERE isOwn = 0 ORDER BY timestamp DESC LIMIT :limit")
     suspend fun getRecent(limit: Int): List<NotificationEntity>
 
     @Query("SELECT * FROM notifications WHERE packageName = :packageName ORDER BY timestamp DESC")
@@ -54,6 +55,32 @@ interface NotificationDao {
         "AND content IS :content AND timestamp > :since AND imagePath IS NULL ORDER BY timestamp DESC LIMIT 1"
     )
     suspend fun findWithoutPicture(packageName: String, title: String?, content: String?, since: Long): NotificationEntity?
+
+    // The sender edited a message. Only what an edit changes, so that a star or a
+    // photo added meanwhile stays.
+    @Query(
+        "UPDATE notifications SET content = :content, earlierText = :earlierText, timestamp = :timestamp, " +
+        "isOtp = :isOtp, extractedCode = :extractedCode, codeShredded = :codeShredded, " +
+        "isPriorityFlagged = :isPriorityFlagged WHERE id = :id"
+    )
+    suspend fun updateEdited(
+        id: Long,
+        content: String?,
+        earlierText: String?,
+        timestamp: Long,
+        isOtp: Boolean,
+        extractedCode: String?,
+        codeShredded: Boolean,
+        isPriorityFlagged: Boolean,
+    )
+
+    // Whether an app says who writes. Then a message without a name in it is the
+    // phone owner's own.
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM notifications WHERE packageName = :packageName " +
+        "AND messagingUser IS NOT NULL AND messagingUser IS NOT :owner)"
+    )
+    suspend fun namesSenders(packageName: String, owner: String?): Boolean
 
     @Query("SELECT COUNT(*) FROM notifications")
     suspend fun getCount(): Int
@@ -120,7 +147,7 @@ interface NotificationDao {
     // --- Merged from base.apk (com.example.fluter) ---
 
     // Recent Codes widget: most recent notifications with a detected OTP/verification code
-    @Query("SELECT * FROM notifications WHERE isOtp = 1 ORDER BY timestamp DESC LIMIT :limit")
+    @Query("SELECT * FROM notifications WHERE isOtp = 1 AND isOwn = 0 ORDER BY timestamp DESC LIMIT :limit")
     suspend fun getRecentOtpCodes(limit: Int = 20): List<NotificationEntity>
 
     // Keyword Radar: notifications flagged as priority by the user's keyword list
@@ -163,9 +190,9 @@ interface NotificationDao {
     // "a code arrived from X at Y"), only the digits are destroyed.
     @Query(
         "UPDATE notifications SET extractedCode = NULL, title = :title, content = :content, " +
-        "codeShredded = 1 WHERE id = :id"
+        "earlierText = :earlierText, codeShredded = 1 WHERE id = :id"
     )
-    suspend fun shredCode(id: Long, title: String?, content: String?)
+    suspend fun shredCode(id: Long, title: String?, content: String?, earlierText: String?)
 }
 
 data class AppNotificationCount(

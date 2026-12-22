@@ -2173,6 +2173,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Lock now'**
   String get vaultLockNow;
+
+  /// No description provided for @chatYou.
+  ///
+  /// In en, this message translates to:
+  /// **'You: {message}'**
+  String chatYou(String message);
+
+  /// No description provided for @chatOwnTime.
+  ///
+  /// In en, this message translates to:
+  /// **'You, {time}'**
+  String chatOwnTime(String time);
+
+  /// No description provided for @chatEdited.
+  ///
+  /// In en, this message translates to:
+  /// **'Edited · See original'**
+  String get chatEdited;
+
+  /// No description provided for @chatEditedFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'edited, before: {text}'**
+  String chatEditedFrom(String text);
+
+  /// No description provided for @editedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Edited'**
+  String get editedBadge;
+
+  /// No description provided for @editedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edited by sender'**
+  String get editedTitle;
+
+  /// No description provided for @editedOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Original'**
+  String get editedOriginal;
+
+  /// No description provided for @editedVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit {number}'**
+  String editedVersion(int number);
+
+  /// No description provided for @editedBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'Before the edit'**
+  String get editedBefore;
+
+  /// No description provided for @ownReplyLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Your reply from the notification'**
+  String get ownReplyLabel;
 }
 
 class _AppLocalizationsDelegate

@@ -11,7 +11,7 @@ import com.example.notification_keeper.data.dao.NotificationDao
 import com.example.notification_keeper.data.entity.AppPreferenceEntity
 import com.example.notification_keeper.data.entity.NotificationEntity
 
-@Database(entities = [NotificationEntity::class, AppPreferenceEntity::class], version = 7, exportSchema = false)
+@Database(entities = [NotificationEntity::class, AppPreferenceEntity::class], version = 8, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun notificationDao(): NotificationDao
     abstract fun appPreferenceDao(): AppPreferenceDao
@@ -83,22 +83,67 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        fun getDatabase(context: Context): AppDatabase {
-            return INSTANCE ?: synchronized(this) {
-                val instance = Room.databaseBuilder(
-                    context.applicationContext,
-                    AppDatabase::class.java,
-                    "notification_keeper_database"
+        // An edited message keeps what it said before, an answer from the
+        // notification is known as one, and the archive is read by time.
+        private val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE notifications ADD COLUMN isOwn INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE notifications ADD COLUMN earlierText TEXT DEFAULT NULL")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_notifications_timestamp ON notifications (timestamp)")
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_notifications_packageName_timestamp " +
+                        "ON notifications (packageName, timestamp)"
                 )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                restoreShreddedNames(db)
+            }
+        }
+
+        /**
+         * Up to 2.0.5 the Code Shredder took the digits out of the chat's name
+         * too, so the codes of every short number ended up in one chat called
+         * "••••". The sender's name was left alone: where it fits the bullets,
+         * it is the name that was there.
+         */
+        private fun restoreShreddedNames(db: SupportSQLiteDatabase) {
+            val names = mutableMapOf<Long, String>()
+            db.query(
+                "SELECT id, title, messagingUser FROM notifications " +
+                    "WHERE codeShredded = 1 AND title LIKE '%•%' AND messagingUser IS NOT NULL"
+            ).use { rows ->
+                while (rows.moveToNext()) {
+                    val title = rows.getString(1)
+                    val sender = rows.getString(2)
+                    val fits = title.length == sender.length &&
+                        title.zip(sender).all { (left, was) -> left == was || left == '•' && was.isDigit() }
+                    if (fits) names[rows.getLong(0)] = sender
+                }
+            }
+            for ((id, name) in names) {
+                db.execSQL("UPDATE notifications SET title = ? WHERE id = ?", arrayOf<Any>(name, id))
+            }
+        }
+
+        fun getDatabase(context: Context): AppDatabase =
+            INSTANCE ?: synchronized(this) {
+                INSTANCE ?: build(context).also { INSTANCE = it }
+            }
+
+        /** For tests, each of which starts with a phone of its own. */
+        internal fun forget() {
+            INSTANCE?.close()
+            INSTANCE = null
+        }
+
+        internal fun build(context: Context): AppDatabase =
+            Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "notification_keeper_database")
+                .addMigrations(
+                    MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7,
+                    MIGRATION_7_8,
+                )
                 // Every upgrade path has a migration above. A missing one must
                 // fail loudly in testing, not wipe someone's archive: only a
                 // downgrade (an older build over a newer database) starts over.
                 .fallbackToDestructiveMigrationOnDowngrade()
                 .build()
-                INSTANCE = instance
-                instance
-            }
-        }
     }
 }

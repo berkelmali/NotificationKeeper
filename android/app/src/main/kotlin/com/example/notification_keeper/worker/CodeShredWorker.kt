@@ -73,7 +73,12 @@ object CodeShredder {
 
         var shredded = 0
         for (entity in dao.getShreddableCodes(cutoff)) {
-            dao.shredCode(entity.id, redactTitle(entity.title, entity.extractedCode), redact(entity.content))
+            dao.shredCode(
+                entity.id,
+                redactTitle(entity.title, entity.extractedCode),
+                redact(entity.content),
+                redact(entity.earlierText),
+            )
             shredded++
         }
         if (shredded > 0) {

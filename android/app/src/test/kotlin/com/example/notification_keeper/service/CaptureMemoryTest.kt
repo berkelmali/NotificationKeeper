@@ -139,6 +139,88 @@ class CaptureMemoryTest {
     }
 
     @Test
+    fun `an edited message keeps its place and, in most apps, its time`() {
+        val memory = CaptureMemory()
+        memory.remember(chat, listOf(first, second, third), postTime = 3_100)
+        val edited = CaptureMemory.messageId(2_000, "Geliyor musunuz?")
+        assertEquals(mapOf(edited to second), memory.edited(chat, listOf(first, edited, third)))
+        // Also when a new message came, or an older one left, at the same time.
+        val fourth = CaptureMemory.messageId(4_000, "?")
+        assertEquals(mapOf(edited to second), memory.edited(chat, listOf(first, edited, third, fourth)))
+        assertEquals(mapOf(edited to second), memory.edited(chat, listOf(edited, third)))
+        assertEquals(emptyMap<String, String>(), memory.edited(chat, listOf(first, second, third, fourth)))
+    }
+
+    @Test
+    fun `in Signal an edited message has the time its first version arrived`() {
+        // Written at 2.0 s, on the phone at 2.4 s, in the notification at 2.5 s.
+        val memory = CaptureMemory()
+        memory.remember(chat, listOf(first, second), postTime = 2_500)
+        val edited = CaptureMemory.messageId(2_400, "Geliyor musunuz?")
+        assertEquals(mapOf(edited to second), memory.edited(chat, listOf(first, edited)))
+        assertEquals(emptyList<String>(), memory.takenBack(chat, listOf(first, edited)))
+    }
+
+    @Test
+    fun `a message deleted while a new one came was not edited`() {
+        val memory = CaptureMemory()
+        memory.remember(chat, listOf(first, second), postTime = 2_500)
+        val new = CaptureMemory.messageId(2_900, "Neyse, boş ver")
+        assertEquals(emptyMap<String, String>(), memory.edited(chat, listOf(first, new)))
+        assertEquals(listOf(second), memory.takenBack(chat, listOf(first, new)))
+    }
+
+    @Test
+    fun `a message is still there when it was edited, so what is gone after it was deleted`() {
+        val memory = CaptureMemory()
+        memory.remember(chat, listOf(first, second), postTime = 2_500)
+        val edited = CaptureMemory.messageId(1_000, "Akşam dokuzda?")
+        assertEquals(listOf(second), memory.takenBack(chat, listOf(edited)))
+    }
+
+    @Test
+    fun `a burst in one second that pushes the oldest message out edits nothing`() {
+        val memory = CaptureMemory()
+        val burst = (1..4).map { CaptureMemory.messageId(5_000, "satır $it") }
+        memory.remember(chat, burst.take(3), postTime = 5_100)
+        assertEquals(emptyMap<String, String>(), memory.edited(chat, burst.drop(1)))
+        assertEquals(emptyList<String>(), memory.takenBack(chat, burst.drop(1)))
+    }
+
+    @Test
+    fun `after a notification went away, what comes next is a new message`() {
+        val memory = CaptureMemory()
+        memory.remember(chat, listOf(first), postTime = 1_100)
+        memory.removed(chat, 1_100)
+        assertEquals(
+            emptyMap<String, String>(),
+            memory.edited(chat, listOf(CaptureMemory.messageId(1_000, "Akşam dokuzda?")))
+        )
+    }
+
+    @Test
+    fun `messages an app gives no time to are never taken for edited`() {
+        val memory = CaptureMemory()
+        memory.remember(chat, listOf(CaptureMemory.messageId(0, "bir")), postTime = 10)
+        assertEquals(emptyMap<String, String>(), memory.edited(chat, listOf(CaptureMemory.messageId(0, "iki"))))
+    }
+
+    @Test
+    fun `after the app was stopped, an edit is known by its time, and nothing else is claimed`() {
+        val before = CaptureMemory()
+        before.remember(chat, listOf(first, second), postTime = 2_500)
+        val memory = CaptureMemory.decode(before.encode())
+        val edited = CaptureMemory.messageId(2_000, "Geliyor musunuz?")
+        assertEquals(mapOf(edited to second), memory.edited(chat, listOf(first, edited)))
+        // Edited in Signal, or deleted and followed by a new one: nobody can say.
+        val unclear = CaptureMemory.messageId(2_400, "Geliyor musunuz?")
+        assertEquals(emptyMap<String, String>(), memory.edited(chat, listOf(first, unclear)))
+        assertEquals(emptyList<String>(), memory.takenBack(chat, listOf(first, unclear)))
+        // Nothing came into its place.
+        assertEquals(listOf(second), memory.takenBack(chat, listOf(first)))
+    }
+
+    @Test
     fun `an app that stamps its messages anew on every post deletes nothing`() {
         val memory = CaptureMemory()
         memory.remember(chat, listOf(first, second))

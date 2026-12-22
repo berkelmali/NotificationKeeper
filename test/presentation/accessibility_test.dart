@@ -46,6 +46,8 @@ void main() {
     String? code,
     Duration? recalledAfter,
     String? tags,
+    bool own = false,
+    String? earlier,
   }) =>
       {
         'id': id,
@@ -63,6 +65,8 @@ void main() {
         'isOtp': code != null,
         'extractedCode': code,
         'recalledAt': recalledAfter == null ? null : ago(age - recalledAfter),
+        'isOwn': own,
+        'earlierText': earlier,
       };
 
   final notifications = [
@@ -79,6 +83,9 @@ void main() {
         recalledAfter: const Duration(seconds: 14)),
     row(8, 'com.whatsapp', 'Aile: Annem', '📷 Çok güzel çıktı!', age: const Duration(minutes: 7), sender: 'Annem',
         image: '/none/photo.jpg'),
+    row(9, 'com.whatsapp', 'Can', 'Dokuzda gelirim', age: const Duration(minutes: 20), earlier: 'Sekizde gelirim'),
+    row(10, 'com.whatsapp', 'Can', 'Tamam, bekliyorum', age: const Duration(minutes: 19), sender: 'Siz', own: true,
+        read: true),
   ];
 
   setUp(() {
@@ -191,6 +198,10 @@ void main() {
     'A chat with a deleted message': () => const ConversationScreen(packageName: 'com.whatsapp', title: 'Mehmet'),
     'A group with an emoji, a deletion and a photo': () =>
         const ConversationScreen(packageName: 'com.whatsapp', title: 'Aile'),
+    'A chat with an edited message and an answer': () =>
+        const ConversationScreen(packageName: 'com.whatsapp', title: 'Can'),
+    'A chat opened at the owner\'s answer': () =>
+        const ConversationScreen(packageName: 'com.whatsapp', title: 'Can', messageId: 10),
     'A chat opened at one message': () =>
         const ConversationScreen(packageName: 'com.whatsapp', title: 'Mehmet', messageId: 2),
     'The photos of a chat': () => const ChatPhotosScreen(packageName: 'com.whatsapp', title: 'Aile'),
@@ -221,6 +232,24 @@ void main() {
         await pumpScreen(tester, const ConversationsScreen(), brightness);
         await tester.enterText(find.byType(TextField), 'me');
         await tester.pumpAndSettle();
+        await audit(tester);
+      });
+
+      testWidgets('The details of an edited message pass the same checks', (tester) async {
+        await pumpScreen(tester, const ConversationScreen(packageName: 'com.whatsapp', title: 'Can'), brightness);
+        await tester.tap(find.text('Dokuzda gelirim'));
+        await tester.pumpAndSettle();
+        expect(find.text('Sekizde gelirim'), findsOneWidget);
+        await meetsAllGuidelines(tester);
+      });
+
+      testWidgets('What a search found in an edited message passes the same checks', (tester) async {
+        await pumpScreen(tester, const ConversationScreen(packageName: 'com.whatsapp', title: 'Can'), brightness);
+        await tester.tap(find.byTooltip(l10n.chatSearchAction));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), 'sekiz');
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.editedBefore), findsOneWidget);
         await audit(tester);
       });
 

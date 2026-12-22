@@ -47,7 +47,8 @@ class NotificationCard extends StatelessWidget {
     final locale = Localizations.localeOf(context).toString();
     final time = relativeTime(l10n, locale, DateTime.fromMillisecondsSinceEpoch(n.timestamp), DateTime.now());
     final appName = context.appLabel(n.packageName);
-    final code = n.isOtp && !n.codeShredded ? n.extractedCode : null;
+    final code = n.codeToCopy;
+    final text = (n.content ?? '').trim();
 
     final badges = <Widget>[
       if (n.isRecalled)
@@ -56,6 +57,13 @@ class NotificationCard extends StatelessWidget {
           label: l10n.recalledBadge,
           background: tokens.recalledContainer,
           foreground: tokens.onRecalledContainer,
+        ),
+      if (n.isEdited)
+        _Badge(
+          icon: Icons.edit_rounded,
+          label: l10n.editedBadge,
+          background: cs.surfaceContainerHighest,
+          foreground: cs.onSurfaceVariant,
         ),
       if (code != null)
         _Badge(
@@ -134,10 +142,10 @@ class NotificationCard extends StatelessWidget {
                             ),
                         ],
                       ),
-                      if ((n.content ?? '').trim().isNotEmpty) ...[
+                      if (text.isNotEmpty) ...[
                         const SizedBox(height: 2),
                         Text(
-                          n.content!.trim(),
+                          n.isOwn ? l10n.chatYou(text) : text,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: context.text.bodyMedium?.copyWith(

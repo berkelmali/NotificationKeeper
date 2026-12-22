@@ -45,7 +45,14 @@ class Conversation {
   }
 
   bool _says(NotificationModel m, String query) =>
-      m.foldedContent.contains(query) || isGroup && foldText(m.messagingUser ?? '').contains(query);
+      m.foldedContent.contains(query) || foldText(senderOf(m) ?? '').contains(query);
+
+  /// Who wrote [m], where that has to be said: in a group, for everybody but the
+  /// phone's owner.
+  String? senderOf(NotificationModel m) {
+    final name = isGroup && !m.isOwn ? m.messagingUser?.trim() ?? '' : '';
+    return name.isEmpty ? null : name;
+  }
 
   String get key => keyFor(packageName, title);
 
@@ -112,14 +119,15 @@ class Conversation {
     final senders = <String, Set<String>>{};
     for (final n in messages) {
       final sender = n.messagingUser?.trim() ?? '';
-      if (sender.isNotEmpty) (senders[n.packageName] ??= {}).add(sender);
+      if (sender.isNotEmpty && !n.isOwn) (senders[n.packageName] ??= {}).add(sender);
     }
 
     final byKey = <String, List<NotificationModel>>{};
     final titles = <String, String>{};
     final groups = <String>{};
     for (final n in messages) {
-      final name = normalizeTitle(n.title, sender: n.messagingUser);
+      // The owner's own name says nothing about whose chat it is.
+      final name = normalizeTitle(n.title, sender: n.isOwn ? null : n.messagingUser);
       if (name.isEmpty) continue;
       final writers = senders[n.packageName] ?? const <String>{};
       final group = _groupIn(name, writers);
@@ -149,8 +157,9 @@ class Conversation {
     return conversations;
   }
 
+  /// How many people write to the phone's owner in it.
   static int _writers(List<NotificationModel> messages) => {
         for (final m in messages)
-          if (m.messagingUser?.trim() case final String name when name.isNotEmpty) name,
+          if (m.messagingUser?.trim() case final String name when name.isNotEmpty && !m.isOwn) name,
       }.length;
 }

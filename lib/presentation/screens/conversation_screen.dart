@@ -185,7 +185,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
               maintainState: true,
               child: HeroMode(
                 enabled: query.isEmpty,
-                child: _list(messages, group: chat?.isGroup ?? false, target: _target),
+                child: chat == null ? const SizedBox.shrink() : _list(chat, messages, target: _target),
               ),
             ),
             if (searching && query.isNotEmpty) _found(chat, query),
@@ -274,17 +274,17 @@ class _ConversationScreenState extends State<ConversationScreen> {
             ),
           ),
         ),
-        Expanded(child: _list(found, group: chat.isGroup, query: query)),
+        Expanded(child: _list(chat, found, query: query)),
       ],
     );
   }
 
-  /// [messages] from the bottom up, the way a chat reads.
+  /// [messages] of [chat] from the bottom up, the way a chat reads.
   ///
   /// With a [target] the list starts from that message and reaches both ways,
   /// so one far back in a long chat is there at once, without everything after
   /// it being laid out first.
-  Widget _list(List<NotificationModel> messages, {required bool group, _Target? target, String query = ''}) {
+  Widget _list(Conversation chat, List<NotificationModel> messages, {_Target? target, String query = ''}) {
     final l10n = AppLocalizations.of(context)!;
     final locale = Localizations.localeOf(context).toString();
     final now = DateTime.now();
@@ -307,12 +307,13 @@ class _ConversationScreenState extends State<ConversationScreen> {
       // In a group, name the sender when the speaker changes - and always in
       // what a search found, where the messages around it are missing.
       final next = i + 1 < items.length && items[i + 1] is NotificationModel ? items[i + 1] as NotificationModel : null;
-      final showSender = group && (query.isNotEmpty || next == null || next.messagingUser != m.messagingUser);
+      final sender = chat.senderOf(m);
+      final sameAsBefore = query.isEmpty && next != null && chat.senderOf(next) == sender;
       final isTarget = target?.messageId == m.id;
       return _Bubble(
         key: isTarget ? target!.bubble : null,
         message: m,
-        showSender: showSender,
+        sender: sameAsBefore ? null : sender,
         tinted: isTarget && _tinted,
         query: query,
         onTap: query.isEmpty
@@ -380,7 +381,9 @@ class _DaySeparator extends StatelessWidget {
 
 class _Bubble extends StatelessWidget {
   final NotificationModel message;
-  final bool showSender;
+
+  /// Who wrote it, where that has to be said.
+  final String? sender;
 
   /// The message the chat was opened at stands out for a moment.
   final bool tinted;
@@ -392,7 +395,7 @@ class _Bubble extends StatelessWidget {
   const _Bubble({
     super.key,
     required this.message,
-    required this.showSender,
+    required this.sender,
     required this.tinted,
     required this.query,
     required this.onTap,
@@ -414,16 +417,24 @@ class _Bubble extends StatelessWidget {
     final largeEmoji = emoji > 0 && emoji <= _maxLargeEmoji;
     // Large emoji and stickers stand on their own, without a bubble behind them.
     final bare = largeEmoji || m.hasSeeThroughImage && text.isEmpty;
-    final sender = m.messagingUser?.trim();
-    final code = m.isOtp && !m.codeShredded ? m.extractedCode : null;
+    final sender = this.sender;
+    final code = m.codeToCopy;
     final maxWidth = MediaQuery.sizeOf(context).width * 0.8;
-    final plain = bare ? Colors.transparent : cs.surfaceContainerHigh;
-    final tint = Color.alphaBlend(cs.primary.withValues(alpha: 0.24), cs.surfaceContainerHigh);
+    // What the owner answered stands on the other side, as in every chat app.
+    final surface = m.isOwn ? cs.secondaryContainer : cs.surfaceContainerHigh;
+    final ink = m.isOwn && !bare ? cs.onSecondaryContainer : null;
+    final muted = ink ?? cs.onSurfaceVariant;
+    final plain = bare ? Colors.transparent : surface;
+    final tint = Color.alphaBlend(cs.primary.withValues(alpha: 0.24), surface);
+    // Found in what it said before it was edited: then that has to be seen.
+    final before = m.earlierTextSaying(foldText(query));
+    const corner = Radius.circular(Radii.lg);
+    const tail = Radius.circular(6);
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Align(
-        alignment: Alignment.centerLeft,
+        alignment: m.isOwn ? Alignment.centerRight : Alignment.centerLeft,
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: maxWidth),
           child: TweenAnimationBuilder<Color?>(
@@ -432,11 +443,11 @@ class _Bubble extends StatelessWidget {
             builder: (context, color, bubble) => Material(
               color: color,
               shape: RoundedRectangleBorder(
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(Radii.lg),
-                  topRight: Radius.circular(Radii.lg),
-                  bottomRight: Radius.circular(Radii.lg),
-                  bottomLeft: Radius.circular(6),
+                borderRadius: BorderRadius.only(
+                  topLeft: corner,
+                  topRight: corner,
+                  bottomRight: m.isOwn ? tail : corner,
+                  bottomLeft: m.isOwn ? corner : tail,
                 ),
                 side: m.isRecalled ? BorderSide(color: tokens.recalled, width: 1.5) : BorderSide.none,
               ),
@@ -451,7 +462,7 @@ class _Bubble extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (showSender && sender != null && sender.isNotEmpty)
+                    if (sender != null)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 2),
                         child: HighlightedText(
@@ -471,11 +482,28 @@ class _Bubble extends StatelessWidget {
                           ),
                         ),
                       ),
+                    if (before != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: Space.sm),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(l10n.editedBefore, style: context.text.labelMedium?.copyWith(color: muted)),
+                            HighlightedText(
+                              before,
+                              query: query,
+                              style: context.text.bodyLarge?.copyWith(color: muted),
+                            ),
+                          ],
+                        ),
+                      ),
                     if (text.isNotEmpty)
                       HighlightedText(
                         text,
                         query: query,
-                        style: largeEmoji ? const TextStyle(fontSize: 36, height: 1.25) : context.text.bodyLarge,
+                        style: largeEmoji
+                            ? const TextStyle(fontSize: 36, height: 1.25)
+                            : context.text.bodyLarge?.copyWith(color: ink),
                       ),
                     if (code != null)
                       Padding(
@@ -495,8 +523,22 @@ class _Bubble extends StatelessWidget {
                           ),
                           const SizedBox(width: Space.xs),
                         ],
-                        if (m.isStarred) Icon(Icons.star_rounded, size: 16, color: cs.primary),
-                        Text(time, style: context.text.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
+                        // A tap on the bubble shows what it said.
+                        if (m.isEdited) ...[
+                          Icon(Icons.edit_rounded, size: 16, color: muted),
+                          Text(
+                            l10n.chatEdited,
+                            style: context.text.labelMedium?.copyWith(color: muted, fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(width: Space.xs),
+                        ],
+                        if (m.isStarred) Icon(Icons.star_rounded, size: 16, color: ink ?? cs.primary),
+                        Text(
+                          time,
+                          style: context.text.labelMedium?.copyWith(color: muted),
+                          // Which side it is on says nothing to a screen reader.
+                          semanticsLabel: m.isOwn ? l10n.chatOwnTime(time) : null,
+                        ),
                       ],
                     ),
                   ],

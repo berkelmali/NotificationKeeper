@@ -145,9 +145,9 @@ class NotificationListener : NotificationListenerService() {
      * Android was not delivering at all.
      *
      * The same comparison tells what a re-post without a new message is about:
-     * a photo that has loaded since, or a message its sender deleted.
+     * a photo that has loaded since, or a message its sender edited or deleted.
      */
-    private suspend fun capture(sbn: StatusBarNotification, live: Boolean): Int {
+    internal suspend fun capture(sbn: StatusBarNotification, live: Boolean): Int {
         val packageName = sbn.packageName
         val notification = sbn.notification
 
@@ -188,6 +188,7 @@ class NotificationListener : NotificationListenerService() {
         val keepPhotos = photoCaptureEnabled()
         val saved = mutableListOf<Saved>()
         val latePhotos = mutableListOf<Saved>()
+        var edited = 0
         val deleted: Deleted
         captureLock.withLock {
             // 3. Only what the last post of this notification did not have yet.
@@ -201,6 +202,7 @@ class NotificationListener : NotificationListenerService() {
             // newer one no longer had. What it lacks says nothing.
             val outdated = memory.isOutdated(key, sbn.postTime, System.currentTimeMillis())
             deleted = if (outdated) Deleted() else deletedSince(sbn, key, items)
+            val editedFrom = if (outdated) emptyMap() else memory.edited(key, ids)
 
             for (item in items) {
                 if (item.isCaption || item.id in deleted.notices) continue
@@ -210,7 +212,12 @@ class NotificationListener : NotificationListenerService() {
                 if (isNew && !worthStoring(item) || !isNew && !photoIsNew) continue
 
                 // 4. Deduplicate
-                val kept = keptRow(packageName, key, item, keepPhotos)
+                val before = editedFrom[item.id]?.let { rowBeforeEdit(sbn, it, item) }
+                if (before != null) {
+                    keepEdit(before, item, keywords)
+                    edited++
+                }
+                val kept = before ?: keptRow(packageName, key, item, keepPhotos)
                 if (kept != null) {
                     if (photoIsNew && kept.imagePath == null) latePhotos += Saved(kept.id, kept, item)
                     continue
@@ -219,9 +226,8 @@ class NotificationListener : NotificationListenerService() {
                 if (!isNew) continue
 
                 // 5. One-time code + Keyword Radar
-                val combinedContent = "${item.title.orEmpty()} ${item.text.orEmpty()}"
                 val extractedCode = CodeExtractor.extract(item.title, item.text)
-                val isPriorityFlagged = KeywordMatcher.matches(combinedContent, keywords)
+                val isOwn = isOwn(item, notification, packageName)
 
                 // 6. Create Entity
                 val entity = NotificationEntity(
@@ -238,10 +244,13 @@ class NotificationListener : NotificationListenerService() {
                     // labelled with the reader instead of the sender. The real sender
                     // lives on the MessagingStyle message; fall back to the old
                     // value only when there is no sender to read.
-                    messagingUser = item.sender ?: ownName(notification),
+                    messagingUser = writerOf(item, notification),
+                    // Nobody needs to be told of what they wrote themselves.
+                    isRead = isOwn,
                     isOtp = extractedCode != null,
                     extractedCode = extractedCode,
-                    isPriorityFlagged = isPriorityFlagged
+                    isPriorityFlagged = !isOwn && saysKeyword(item, keywords),
+                    isOwn = isOwn
                 )
 
                 // 7. Store. The text goes in first, on its own: a picture must never
@@ -263,6 +272,11 @@ class NotificationListener : NotificationListenerService() {
                 deleted.maybe + deleted.rows, packageName,
                 certain = deleted.rows.isNotEmpty(), alert = live && !quietNow
             )
+        }
+        if (edited > 0) {
+            Log.d(TAG, "$edited message(s) edited in $packageName")
+            NotificationEvents.emit(NotificationEvents.UPDATED)
+            NotificationWidgetProvider.requestUpdate(applicationContext)
         }
         if (saved.isEmpty() && latePhotos.isEmpty()) return 0
 
@@ -315,7 +329,7 @@ class NotificationListener : NotificationListenerService() {
         // Suppressed during Quiet Hours - the capture above still happened -
         // and when catching up, when the news is old.
         if (live && !quietNow) {
-            saved.lastOrNull { it.entity.isOtp || it.entity.isPriorityFlagged }?.let {
+            saved.lastOrNull { !it.entity.isOwn && (it.entity.isOtp || it.entity.isPriorityFlagged) }?.let {
                 postInstantAlert(it.entity, it.id)
             }
         }
@@ -345,6 +359,51 @@ class NotificationListener : NotificationListenerService() {
         dao.findDuplicate(packageName, item.title, item.text, item.time - DUPLICATE_WINDOW_MS)?.let { return it }
         if (!keepPhotos || !item.hasPicture || !memory.lackedPicture(key, item.id)) return null
         return dao.findWithoutPicture(packageName, item.title, item.text, item.time - LATE_PICTURE_WINDOW_MS)
+    }
+
+    /** Whether [item] says one of the user's [keywords]. */
+    private fun saysKeyword(item: Item, keywords: Set<String>): Boolean =
+        KeywordMatcher.matches("${item.title.orEmpty()} ${item.text.orEmpty()}", keywords)
+
+    /**
+     * Whether the phone's owner wrote [item]: an answer typed into the
+     * notification comes back in it, as a message without a sender. That only
+     * means something where the others have one, and some apps never say who
+     * wrote.
+     */
+    private suspend fun isOwn(item: Item, notification: Notification, packageName: String): Boolean =
+        item.bundle != null && !item.hasSender &&
+            database.notificationDao().namesSenders(packageName, ownName(notification))
+
+    /** Who wrote [item], as its row says it. */
+    private fun writerOf(item: Item, notification: Notification): String? =
+        item.sender ?: if (item.hasSender) null else ownName(notification)
+
+    /**
+     * The archive row of the message that [item] was as [id], before its sender
+     * edited it. Null when the user deleted it from the archive, and when it is
+     * not the same person's: then [item] is a message like any other.
+     */
+    private suspend fun rowBeforeEdit(sbn: StatusBarNotification, id: String, item: Item): NotificationEntity? =
+        if (DeletionNotice.matches(item.text)) null
+        else rowOf(sbn, id)?.takeIf { it.messagingUser == writerOf(item, sbn.notification) }
+
+    /**
+     * The message in [row] now says what [item] says. What it said before stays
+     * with it, and so does what is known of a code in that.
+     */
+    private suspend fun keepEdit(row: NotificationEntity, item: Item, keywords: Set<String>) {
+        val code = CodeExtractor.extract(item.title, item.text)
+        database.notificationDao().updateEdited(
+            id = row.id,
+            content = item.text,
+            earlierText = if (row.content == item.text) row.earlierText else EditHistory.add(row.earlierText, row.content),
+            timestamp = item.time,
+            isOtp = row.isOtp || code != null,
+            extractedCode = code ?: row.extractedCode,
+            codeShredded = row.codeShredded && code == null,
+            isPriorityFlagged = row.isPriorityFlagged || !row.isOwn && saysKeyword(item, keywords),
+        )
     }
 
     /** What a post shows was deleted since the one before it. */
@@ -395,7 +454,7 @@ class NotificationListener : NotificationListenerService() {
 
     /** Only a message somebody else wrote can be deleted by its sender. */
     private fun isSomeonesMessage(row: NotificationEntity, notification: Notification): Boolean {
-        if (row.category != Notification.CATEGORY_MESSAGE && row.messagingUser == null) return false
+        if (row.isOwn || row.category != Notification.CATEGORY_MESSAGE && row.messagingUser == null) return false
         val self = ownName(notification)
         return self == null || row.messagingUser != self
     }
@@ -705,6 +764,7 @@ class NotificationListener : NotificationListenerService() {
                 time = if (time > 0) time else postTime,
                 ownTime = time > 0,
                 sender = sender,
+                hasSender = SENDER_KEYS.any { bundle.containsKey(it) },
                 bundle = bundle,
                 hasPicture = hasPicture,
                 newest = newest,
@@ -714,19 +774,14 @@ class NotificationListener : NotificationListenerService() {
         }
     }
 
-    /**
-     * The newest message is kept as it always was; an earlier one only when it
-     * has text and someone else wrote it (the device owner's own replies were
-     * never the point of an archive).
-     */
+    /** The newest message is kept if it has as much as a title, an earlier one when it has text. */
     private fun worthStoring(message: Item): Boolean =
-        if (message.newest) !(message.title.isNullOrBlank() && message.text.isNullOrBlank())
-        else !message.text.isNullOrBlank() && message.sender != null
+        !message.text.isNullOrBlank() || message.newest && !message.title.isNullOrBlank()
 
     /**
-     * The name of whoever wrote [message]. Newer apps put a [Person] under
-     * "sender_person"; older ones put a plain CharSequence under "sender". A
-     * null sender means the message came from the device owner.
+     * The name of whoever wrote [message], if it has one. Newer apps put a
+     * [Person] under "sender_person"; older ones put a plain CharSequence under
+     * "sender".
      */
     private fun senderOf(message: Bundle): String? {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -748,6 +803,11 @@ class NotificationListener : NotificationListenerService() {
         /** [time] is the message's own, not when the notification was posted. */
         val ownTime: Boolean,
         val sender: String?,
+        /**
+         * Somebody is given as its sender, if only without a name, as Telegram
+         * does now and then. Android has none for what the phone's owner wrote.
+         */
+        val hasSender: Boolean = false,
         /** The chat message itself; null for a whole notification. */
         val bundle: Bundle?,
         val hasPicture: Boolean,
@@ -1041,6 +1101,10 @@ class NotificationListener : NotificationListenerService() {
         // Notification.MessagingStyle.Message bundle keys for the text and timestamp.
         private const val MESSAGE_KEY_TEXT = "text"
         private const val MESSAGE_KEY_TIME = "time"
+
+        // Under one of these a message says who wrote it: the last one from apps
+        // built with AndroidX, on Android 8 and older.
+        private val SENDER_KEYS = listOf("sender", "sender_person", "person")
 
         // NotificationListenerService.REASON_APP_CANCEL / _ALL. Spelled out as
         // literals so the Recall Radar compiles and links on the API 21+ range

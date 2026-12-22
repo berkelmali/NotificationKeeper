@@ -17,6 +17,8 @@ void main() {
     String? sender,
     String? image,
     Duration? deletedAfter,
+    bool own = false,
+    String? earlier,
   }) =>
       NotificationModel(
         id: ++nextId,
@@ -29,6 +31,8 @@ void main() {
         messagingUser: sender ?? title,
         imagePath: image,
         recalledAt: deletedAfter == null ? null : at.add(deletedAfter).millisecondsSinceEpoch,
+        isOwn: own,
+        earlierText: earlier,
       );
 
   Conversation chat(List<NotificationModel> messages) => Conversation.group(messages).single;
@@ -57,6 +61,26 @@ WhatsApp · 4 mesaj
 15 Kasım 2026 Pazar
 09:30  [Fotoğraf]
 09:31  [Fotoğraf] 📷 Çok güzel çıktı!
+''');
+  });
+
+  test('it tells what was edited, and what the owner answered', () {
+    final text = chatTranscript(
+      chat([
+        message('Dokuzda', DateTime(2026, 11, 14, 21, 5), earlier: 'Yedide\u001ESekizde'),
+        message('Tamam', DateTime(2026, 11, 14, 21, 6), sender: 'Siz', own: true),
+      ]),
+      app: 'WhatsApp',
+      l10n: AppLocalizationsTr(),
+      locale: 'tr',
+    );
+    expect(text, '''
+Ayşe
+WhatsApp · 2 mesaj
+
+14 Kasım 2026 Cumartesi
+21:05  Dokuzda (düzenlendi, önce: Yedide → Sekizde)
+21:06  Sen: Tamam
 ''');
   });
 

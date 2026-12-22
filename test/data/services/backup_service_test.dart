@@ -50,6 +50,8 @@ void main() {
               'extractedCode': '123456',
               'isPriorityFlagged': false,
               'imagePath': null,
+              'isOwn': true,
+              'earlierText': 'Your code is 111111',
             },
           ];
         case 'getMonitoredApps':
@@ -211,6 +213,10 @@ void main() {
 
       expect(result.isSuccess, true);
       expect(result.restoredCount, 1);
+      final restored = nativeCalls.singleWhere((c) => c.method == 'restoreNotifications');
+      final row = (restored.arguments['notifications'] as List).single as Map;
+      expect(row['isOwn'], isTrue);
+      expect(row['earlierText'], 'Your code is 111111');
     });
 
     test('an encrypted backup restores successfully with the correct passphrase', () async {

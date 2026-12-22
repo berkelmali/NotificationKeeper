@@ -224,13 +224,21 @@ class NotificationDetailSheet extends StatelessWidget {
                           color: cs.surfaceContainerHigh,
                           borderRadius: BorderRadius.circular(Radii.md),
                         ),
-                        child: SelectableText(n.content!, style: context.text.bodyLarge),
+                        child: SelectionArea(child: Text(n.content!, style: context.text.bodyLarge)),
                       ),
+                      const SizedBox(height: Space.md),
+                    ],
+                    if (n.isEdited) ...[
+                      _EarlierTexts(texts: n.earlierTexts),
                       const SizedBox(height: Space.md),
                     ],
                     if (n.hasImage) ...[
                       KeptPictureButton(picture: KeptPicture(notification: n, height: 220, cacheWidth: 1080)),
                       const SizedBox(height: Space.md),
+                    ],
+                    if (n.isOwn) ...[
+                      infoRow(Icons.reply_rounded, l10n.ownReplyLabel),
+                      const SizedBox(height: Space.sm),
                     ],
                     if (n.subText != null) ...[
                       infoRow(Icons.info_outline_rounded, n.subText!),
@@ -326,6 +334,53 @@ class NotificationDetailSheet extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// What a message said before its sender edited it, from the original to the
+/// text before the present one, which stands above.
+class _EarlierTexts extends StatelessWidget {
+  final List<String> texts;
+
+  const _EarlierTexts({required this.texts});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final cs = context.colors;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(Space.lg),
+      decoration: BoxDecoration(
+        border: Border.all(color: cs.outlineVariant),
+        borderRadius: BorderRadius.circular(Radii.md),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.edit_rounded, size: 18, color: cs.onSurfaceVariant),
+              const SizedBox(width: Space.sm),
+              Expanded(
+                child: Text(
+                  l10n.editedTitle,
+                  style: context.text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+          for (final (i, text) in texts.indexed) ...[
+            const SizedBox(height: Space.md),
+            Text(
+              i == 0 ? l10n.editedOriginal : l10n.editedVersion(i),
+              style: context.text.labelMedium?.copyWith(color: cs.onSurfaceVariant),
+            ),
+            SelectionArea(child: Text(text, style: context.text.bodyLarge)),
+          ],
+        ],
       ),
     );
   }

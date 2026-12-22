@@ -374,5 +374,15 @@
   "vaultRelockAtOnce": "Hemen",
   "vaultRelockSeconds": "{count} saniye sonra",
   "vaultRelockMinutes": "{count} dakika sonra",
-  "vaultLockNow": "Şimdi kilitle"
+  "vaultLockNow": "Şimdi kilitle",
+  "chatYou": "Sen: {message}",
+  "chatOwnTime": "Sen, {time}",
+  "chatEdited": "Düzenlendi · Orijinali gör",
+  "chatEditedFrom": "düzenlendi, önce: {text}",
+  "editedBadge": "Düzenlendi",
+  "editedTitle": "Gönderen düzenledi",
+  "editedOriginal": "Orijinali",
+  "editedVersion": "{number}. düzenleme",
+  "editedBefore": "Düzenlenmeden önce",
+  "ownReplyLabel": "Bildirimden yazdığın yanıt"
 }

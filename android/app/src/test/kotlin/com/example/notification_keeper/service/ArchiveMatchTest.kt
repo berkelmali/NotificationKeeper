@@ -76,6 +76,13 @@ class ArchiveMatchTest {
     }
 
     @Test
+    fun `an edited message is found by what it says and by what it said`() {
+        val rows = listOf(row(1, "Ayşe", "Dokuzda").copy(earlierText = EditHistory.add("Yedide", "Sekizde")))
+        for (text in listOf("Yedide", "Sekizde", "Dokuzda")) assertEquals(1L, find(rows, "Ayşe", text))
+        assertNull(find(rows, "Ayşe", "Onda"))
+    }
+
+    @Test
     fun `a caption that comes twice is told from another message`() {
         assertTrue(ArchiveMatch.repeatsCaption("\uD83D\uDDBC Güzel çıkmış", "Güzel çıkmış"))
         assertTrue(ArchiveMatch.repeatsCaption("Güzel çıkmış", "Güzel çıkmış"))

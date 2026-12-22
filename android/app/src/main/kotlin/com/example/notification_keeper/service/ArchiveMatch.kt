@@ -43,12 +43,18 @@ object ArchiveMatch {
     private fun isIn(row: NotificationEntity, chat: String?): Boolean =
         ChatTitle.isIn(row.title, chat) || row.codeShredded && ChatTitle.isIn(row.title, CodeShredder.redact(chat))
 
+    /** Also what the message said before it was edited: an older post can come in late. */
     private fun says(row: NotificationEntity, text: String?): Boolean =
         row.content == text ||
             text == PICTURE_TEXT && row.content.isNullOrBlank() ||
-            row.codeShredded && row.content == CodeShredder.redact(text)
+            row.codeShredded && row.content == CodeShredder.redact(text) ||
+            EditHistory.texts(row.earlierText).any { it == text || row.codeShredded && it == CodeShredder.redact(text) }
 
-    /** A photo without a word, kept before the photo had loaded: a row without any text. */
+    /**
+     * A photo without a word, kept before the photo had loaded, is a row without
+     * any text.
+     */
     private fun says(row: NotificationEntity, moment: CaptureMemory.Moment): Boolean =
-        moment.textHash == PICTURE_TEXT.hashCode() && row.content.isNullOrBlank()
+        moment.textHash == PICTURE_TEXT.hashCode() && row.content.isNullOrBlank() ||
+            EditHistory.texts(row.earlierText).any { it.hashCode() == moment.textHash }
 }

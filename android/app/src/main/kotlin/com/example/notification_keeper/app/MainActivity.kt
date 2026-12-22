@@ -24,6 +24,7 @@ import com.example.notification_keeper.data.entity.AppPreferenceEntity
 import com.example.notification_keeper.data.entity.NotificationEntity
 import com.example.notification_keeper.data.restore.NotificationKey
 import com.example.notification_keeper.data.restore.RestoreDedup
+import com.example.notification_keeper.service.EditHistory
 import com.example.notification_keeper.service.NotificationImageStore
 import com.example.notification_keeper.service.NotificationEvents
 import com.example.notification_keeper.service.NotificationListener
@@ -443,13 +444,14 @@ class MainActivity: FlutterFragmentActivity() {
                                     // unless it starts with this mark, and turns every
                                     // Turkish letter and emoji into garbage.
                                     writer.write("\uFEFF")
-                                    writer.write("id,packageName,title,content,subText,timestamp,category,isOtp,extractedCode,isPriorityFlagged,tags,recalledAt,codeShredded\n")
+                                    writer.write("id,packageName,title,content,subText,timestamp,category,isOtp,extractedCode,isPriorityFlagged,tags,recalledAt,codeShredded,isOwn,earlierText\n")
                                     notifications.forEach { n ->
                                         writer.write(listOf(
                                             n.id, csvEscape(n.packageName), csvEscape(n.title), csvEscape(n.content),
                                             csvEscape(n.subText), n.timestamp, csvEscape(n.category),
                                             n.isOtp, csvEscape(n.extractedCode), n.isPriorityFlagged, csvEscape(n.tags),
-                                            n.recalledAt ?: "", n.codeShredded
+                                            n.recalledAt ?: "", n.codeShredded, n.isOwn,
+                                            csvEscape(n.earlierText?.replace(EditHistory.SEPARATOR, '\n'))
                                         ).joinToString(",") + "\n")
                                     }
                                 }
@@ -872,7 +874,9 @@ class MainActivity: FlutterFragmentActivity() {
                                         // imagePath deliberately not restored - the actual
                                         // image files aren't part of the backup (see changelog)
                                         recalledAt = (m["recalledAt"] as? Number)?.toLong(),
-                                        codeShredded = m["codeShredded"] as? Boolean ?: false
+                                        codeShredded = m["codeShredded"] as? Boolean ?: false,
+                                        isOwn = m["isOwn"] as? Boolean ?: false,
+                                        earlierText = m["earlierText"] as? String
                                     )
                                 }
                                 // Rows already in the archive (the same backup restored
@@ -939,7 +943,9 @@ class MainActivity: FlutterFragmentActivity() {
             "isPriorityFlagged" to isPriorityFlagged,
             "imagePath" to imagePath,
             "recalledAt" to recalledAt,
-            "codeShredded" to codeShredded
+            "codeShredded" to codeShredded,
+            "isOwn" to isOwn,
+            "earlierText" to earlierText
         )
     }
 }

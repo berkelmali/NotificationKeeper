@@ -1,0 +1,222 @@
+package com.example.notification_keeper.service
+
+import android.app.Notification
+import android.app.NotificationManager
+import android.app.Person
+import android.content.Context
+import android.os.UserHandle
+import android.service.notification.StatusBarNotification
+import com.example.notification_keeper.data.database.AppDatabase
+import com.example.notification_keeper.data.entity.AppPreferenceEntity
+import com.example.notification_keeper.data.entity.NotificationEntity
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+
+/**
+ * The listener as Android calls it: real notifications in, rows of the archive
+ * out. The chats are posted the way the apps do it, which is not always the way
+ * Android's documentation describes.
+ */
+@RunWith(RobolectricTestRunner::class)
+class NotificationListenerTest {
+    private val context: Context = RuntimeEnvironment.getApplication()
+    private lateinit var listener: NotificationListener
+
+    private val dao get() = AppDatabase.getDatabase(context).notificationDao()
+
+    /** The archive, oldest row first. */
+    private val rows: List<NotificationEntity> get() = runBlocking { dao.getAll() }.sortedWith(compareBy({ it.timestamp }, { it.id }))
+    private val texts: List<String?> get() = rows.map { it.content }
+    private val alerts: List<Notification>
+        get() = shadowOf(context.getSystemService(NotificationManager::class.java)).allNotifications
+
+    @Before
+    fun start() {
+        runBlocking { AppDatabase.getDatabase(context).appPreferenceDao().insert(AppPreferenceEntity(CHAT_APP, true)) }
+        listener = Robolectric.buildService(NotificationListener::class.java).create().get()
+    }
+
+    @After
+    fun stop() = AppDatabase.forget()
+
+    /** One message of a chat; [by] is null for what the phone's owner wrote. */
+    private class Line(val at: Long, val by: String?, val text: String)
+
+    /** A chat is posted, as one notification with [lines] in it. */
+    private fun post(vararg lines: Line, chat: String = "Ayşe", group: String? = null, at: Long = lines.last().at + 100) {
+        val style = Notification.MessagingStyle(Person.Builder().setName("Siz").build()).setConversationTitle(group)
+        for (line in lines) {
+            style.addMessage(line.text, T0 + line.at, line.by?.let { Person.Builder().setName(it).build() })
+        }
+        val notification = Notification.Builder(context, "chats")
+            .setSmallIcon(android.R.drawable.stat_notify_chat)
+            .setContentTitle(chat)
+            .setCategory(Notification.CATEGORY_MESSAGE)
+            .setStyle(style)
+            .build()
+        @Suppress("DEPRECATION")
+        val sbn = StatusBarNotification(
+            CHAT_APP, CHAT_APP, 1, group ?: chat, 10123, 0, 0, notification, UserHandle.getUserHandleForUid(10123), T0 + at
+        )
+        runBlocking { listener.capture(sbn, live = true) }
+    }
+
+    @Test
+    fun `every message of a burst is kept, and none twice`() {
+        post(Line(0, "Ayşe", "Selam"), Line(1_000, "Ayşe", "Müsait misin?"), Line(2_000, "Ayşe", "Bir şey soracağım"))
+        post(Line(1_000, "Ayşe", "Müsait misin?"), Line(2_000, "Ayşe", "Bir şey soracağım"), Line(9_000, "Ayşe", "?"))
+        assertEquals(listOf("Selam", "Müsait misin?", "Bir şey soracağım", "?"), texts)
+        assertEquals(setOf("Ayşe"), rows.map { it.title }.toSet())
+    }
+
+    @Test
+    fun `an edited message stays one message, and keeps what it said`() {
+        post(Line(0, "Ayşe", "Selam"), Line(1_000, "Ayşe", "Sekizde görüşürüz"))
+        val id = rows.last().id
+        runBlocking { dao.updateStarred(id, true) }
+        post(Line(0, "Ayşe", "Selam"), Line(1_000, "Ayşe", "Dokuzda görüşürüz"))
+        post(Line(0, "Ayşe", "Selam"), Line(1_000, "Ayşe", "Onda görüşürüz"))
+        assertEquals(listOf("Selam", "Onda görüşürüz"), texts)
+        val row = rows.last()
+        assertEquals(id, row.id)
+        assertEquals(listOf("Sekizde görüşürüz", "Dokuzda görüşürüz"), EditHistory.texts(row.earlierText))
+        assertTrue(row.isStarred)
+        assertTrue("an edit is not a deletion", rows.all { it.recalledAt == null })
+        // Edited back to what it said at first.
+        post(Line(0, "Ayşe", "Selam"), Line(1_000, "Ayşe", "Sekizde görüşürüz"))
+        assertEquals(listOf("Selam", "Sekizde görüşürüz"), texts)
+    }
+
+    @Test
+    fun `Signal gives an edited message another time`() {
+        post(Line(0, "Ayşe", "Selam"), Line(1_000, "Ayşe", "Sekizde"), at = 1_500)
+        post(Line(0, "Ayşe", "Selam"), Line(1_400, "Ayşe", "Dokuzda"), at = 20_000)
+        assertEquals(listOf("Selam", "Dokuzda"), texts)
+        assertEquals("Sekizde", rows.last().earlierText)
+        assertTrue(rows.all { it.recalledAt == null })
+        // It is known by its new time from now on: deleting it finds it.
+        post(Line(0, "Ayşe", "Selam"), at = 30_000)
+        assertNotNull(rows.last().recalledAt)
+        assertEquals(2, rows.size)
+    }
+
+    @Test
+    fun `an edited message somebody deleted from the archive comes back as a new one`() {
+        post(Line(0, "Ayşe", "Sekizde"))
+        runBlocking { dao.deleteById(rows.single().id) }
+        post(Line(0, "Ayşe", "Sekizde"))
+        assertEquals(emptyList<String>(), texts)
+        post(Line(0, "Ayşe", "Dokuzda"))
+        assertEquals(listOf("Dokuzda"), texts)
+        assertNull(rows.single().earlierText)
+    }
+
+    @Test
+    fun `in a group, two people's messages of one second are never one edited message`() {
+        post(Line(0, "Annem", "Geldim"), Line(1_000, "Babam", "Tamam"), group = "Aile")
+        post(Line(0, "Annem", "Geldim"), Line(1_000, "Ayşe", "Ben de"), group = "Aile")
+        assertEquals(listOf("Geldim", "Tamam", "Ben de"), texts)
+        assertEquals(listOf("Aile: Annem", "Aile: Babam", "Aile: Ayşe"), rows.map { it.title })
+    }
+
+    @Test
+    fun `a deleted message is marked, not the edited one next to it`() {
+        post(Line(0, "Ayşe", "bir"), Line(1_000, "Ayşe", "iki"), Line(2_000, "Ayşe", "üç"))
+        post(Line(0, "Ayşe", "bir"), Line(1_000, "Ayşe", "iki!"), at = 9_000)
+        assertEquals(listOf("bir", "iki!", "üç"), texts)
+        assertEquals(listOf(false, false, true), rows.map { it.recalledAt != null })
+        // Signal and WhatsApp write a notice in its place, which is not kept.
+        post(Line(0, "Ayşe", "Bu mesaj silindi"), Line(1_000, "Ayşe", "iki!"), at = 10_000)
+        assertEquals(listOf("bir", "iki!", "üç"), texts)
+        assertEquals(listOf(true, false, true), rows.map { it.recalledAt != null })
+    }
+
+    @Test
+    fun `an answer typed into the notification is the owner's own`() {
+        context.getSharedPreferences("notification_keeper_prefs", Context.MODE_PRIVATE).edit()
+            .putStringSet("priority_keywords", setOf("toplantı")).commit()
+        post(Line(0, "Ayşe", "Neredesin?"))
+        post(Line(0, "Ayşe", "Neredesin?"), Line(5_000, null, "Toplantıdayım, kodum 482913"))
+        val (hers, mine) = rows
+        assertFalse(hers.isOwn || hers.isRead)
+        assertTrue(mine.isOwn && mine.isRead)
+        assertFalse(mine.isPriorityFlagged)
+        assertEquals(hers.title, mine.title)
+        assertEquals("nobody is told of what they wrote themselves", 0, alerts.size)
+        // The same word from somebody else is news.
+        post(Line(0, "Ayşe", "Neredesin?"), Line(5_000, null, "Toplantıdayım, kodum 482913"), Line(9_000, "Ayşe", "Toplantı kaçta bitiyor?"))
+        assertTrue(rows.last().isPriorityFlagged)
+        assertEquals(1, alerts.size)
+    }
+
+    @Test
+    fun `an answer is kept when more messages came after it`() {
+        post(Line(0, "Ayşe", "Neredesin?"), Line(5_000, null, "Yoldayım"), Line(6_000, "Ayşe", "Tamam"))
+        assertEquals(listOf("Neredesin?", "Yoldayım", "Tamam"), texts)
+        assertEquals(listOf(false, true, false), rows.map { it.isOwn })
+        // Not deleted by its sender when it leaves the notification.
+        post(Line(0, "Ayşe", "Neredesin?"), Line(6_000, "Ayşe", "Tamam"), at = 7_000)
+        assertTrue(rows.all { it.recalledAt == null })
+    }
+
+    @Test
+    fun `where nobody is ever named, nobody is the owner`() {
+        post(Line(0, null, "Kodunuz 482913"))
+        assertFalse(rows.single().isOwn || rows.single().isRead)
+        assertEquals("482913", rows.single().extractedCode)
+        assertEquals(1, alerts.size)
+    }
+
+    @Test
+    fun `a sender without a name is not the owner`() {
+        // Telegram does that now and then.
+        post(Line(0, "Ayşe", "Selam"))
+        post(Line(0, "Ayşe", "Selam"), Line(1_000, "", "Yeni mesaj"))
+        assertFalse(rows.last().isOwn || rows.last().isRead)
+        assertNull(rows.last().messagingUser)
+    }
+
+    @Test
+    fun `a code corrected by an edit is the new code`() {
+        post(Line(0, "Banka", "Kodunuz 111222"), chat = "Banka")
+        runBlocking {
+            dao.shredCode(rows.single().id, "Banka", "Kodunuz ••••••", null)
+        }
+        post(Line(0, "Banka", "Kodunuz 333444"), chat = "Banka")
+        val row = rows.single()
+        assertEquals("333444", row.extractedCode)
+        assertFalse("the new one has to be shredded in its turn", row.codeShredded)
+        assertEquals("Kodunuz ••••••", row.earlierText)
+    }
+
+    @Test
+    fun `after a restart of the app nothing is taken twice, and an edit is still one`() {
+        post(Line(0, "Ayşe", "Selam"), Line(1_000, "Ayşe", "Sekizde"))
+        listener = Robolectric.buildService(NotificationListener::class.java).create().get()
+        post(Line(0, "Ayşe", "Selam"), Line(1_000, "Ayşe", "Sekizde"))
+        assertEquals(listOf("Selam", "Sekizde"), texts)
+        listener = Robolectric.buildService(NotificationListener::class.java).create().get()
+        post(Line(0, "Ayşe", "Selam"), Line(1_000, "Ayşe", "Dokuzda"), at = 9_000)
+        assertEquals(listOf("Selam", "Dokuzda"), texts)
+        assertEquals("Sekizde", rows.last().earlierText)
+    }
+
+    private companion object {
+        const val CHAT_APP = "com.example.chat"
+
+        /** The clock of these tests starts here: 14 November 2023. */
+        const val T0 = 1_700_000_000_000L
+    }
+}

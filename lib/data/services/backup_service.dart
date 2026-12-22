@@ -159,6 +159,8 @@ class BackupService {
                 // the "code already shredded" flag across a restore.
                 'recalledAt': n.recalledAt,
                 'codeShredded': n.codeShredded,
+                'isOwn': n.isOwn,
+                'earlierText': n.earlierText,
                 // imagePath intentionally omitted - the underlying image files
                 // aren't bundled into the backup to keep it a portable single file.
               })

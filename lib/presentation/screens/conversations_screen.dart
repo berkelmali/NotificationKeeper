@@ -163,10 +163,15 @@ class _ConversationTile extends StatelessWidget {
     final locale = Localizations.localeOf(context).toString();
     final time = chatTime(DateTime.fromMillisecondsSinceEpoch(shown.timestamp), DateTime.now(), l10n, locale);
     final app = context.appLabel(c.packageName);
-    final sender = shown.messagingUser?.trim() ?? '';
+    final sender = c.senderOf(shown);
     final message = messagePreview(shown, l10n);
-    final line = c.isGroup && sender.isNotEmpty ? '$sender: $message' : message;
-    final preview = excerptAround(line, query);
+    final line = shown.isOwn
+        ? l10n.chatYou(message)
+        : sender != null
+            ? '$sender: $message'
+            : message;
+    final before = shown.earlierTextSaying(query);
+    final preview = before == null ? excerptAround(line, query) : '${l10n.editedBefore}: ${excerptAround(before, query)}';
     void open() => ConversationScreen.open(context, c, messageId: found?.id, query: found == null ? '' : search);
 
     return Semantics(

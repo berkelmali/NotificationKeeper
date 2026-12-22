@@ -476,5 +476,19 @@
   "@vaultRelockSeconds": {"placeholders":{"count":{"type":"int"}}},
   "vaultRelockMinutes": "{count, plural, =1{After 1 minute} other{After {count} minutes}}",
   "@vaultRelockMinutes": {"placeholders":{"count":{"type":"int"}}},
-  "vaultLockNow": "Lock now"
+  "vaultLockNow": "Lock now",
+  "chatYou": "You: {message}",
+  "@chatYou": {"placeholders":{"message":{"type":"String"}}},
+  "chatOwnTime": "You, {time}",
+  "@chatOwnTime": {"placeholders":{"time":{"type":"String"}}},
+  "chatEdited": "Edited · See original",
+  "chatEditedFrom": "edited, before: {text}",
+  "@chatEditedFrom": {"placeholders":{"text":{"type":"String"}}},
+  "editedBadge": "Edited",
+  "editedTitle": "Edited by sender",
+  "editedOriginal": "Original",
+  "editedVersion": "Edit {number}",
+  "@editedVersion": {"placeholders":{"number":{"type":"int"}}},
+  "editedBefore": "Before the edit",
+  "ownReplyLabel": "Your reply from the notification"
 }
