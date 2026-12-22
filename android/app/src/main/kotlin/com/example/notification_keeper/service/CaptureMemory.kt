@@ -31,18 +31,28 @@ class CaptureMemory(private val capacity: Int = DEFAULT_CAPACITY) {
         val time: Long,
         /** Not seen going away since. */
         var showing: Boolean = time > 0,
-        /** When each of [ids] was first there; 0 when that is not known. */
-        val since: Map<String, Long> = emptyMap(),
+        /** When each of [ids] was first there, as far as that is known. */
+        val since: Map<String, Shown> = emptyMap(),
+        /** What the archive has some of [ids] as (see [remember]). */
+        val keptAs: Map<String, String> = emptyMap(),
     ) {
         /** Whether [now] can be what [was] became, with another time (see [edited]). */
         fun canBecome(was: Message, now: Message): Boolean {
             val sent = was.moment.time
             val reached = now.moment.time
-            val shown = since[was.id] ?: 0
-            return sent in 1 until reached && reached <= time &&
-                if (shown > 0) reached in shown - NOTICE_MS..shown else reached - sent <= NOTICE_MS
+            if (sent <= 0 || reached <= sent || reached > time) return false
+            val shown = since[was.id]
+            return shown != null && reached in shown.time - NOTICE_MS..shown.time ||
+                shown?.isExact != true && reached - sent <= NOTICE_MS
         }
     }
+
+    /**
+     * The post that had a message first. That is when its app first showed it if
+     * it was the newest one there ([isExact]). Any other may have been in a post
+     * that Android did not pass on.
+     */
+    private class Shown(val time: Long, val isExact: Boolean)
 
     private val seen = object : LinkedHashMap<String, Post>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Post>?) = size > capacity
@@ -221,15 +231,32 @@ class CaptureMemory(private val capacity: Int = DEFAULT_CAPACITY) {
 
     /**
      * Remembers [ids] as what notification [key] held when posted at [postTime],
-     * and [keep] of what it held before. Returns whether that changed anything
-     * worth saving.
+     * and [keep] of what it held before. An edit that was not saved is in
+     * [unsaved], with what its message was before: that is what the archive still
+     * has (see [keptAs]). Returns whether that changed anything worth saving.
      */
-    fun remember(key: String, ids: Collection<String>, postTime: Long = 0, keep: Int = 0): Boolean {
+    fun remember(
+        key: String,
+        ids: Collection<String>,
+        postTime: Long = 0,
+        keep: Int = 0,
+        unsaved: Map<String, String> = emptyMap(),
+    ): Boolean {
         val before = seen[key]
         val latest = ids.toSet() + before?.ids.orEmpty().take(keep)
-        seen[key] = Post(latest, postTime, since = latest.associateWith { before?.since?.get(it) ?: postTime })
+        val newest = ids.lastOrNull { Moment.of(it) != null }
+        val since = if (postTime <= 0) emptyMap() else
+            latest.associateWith { before?.since?.get(it) ?: Shown(postTime, isExact = it == newest) }
+        val kept = latest.mapNotNull { id ->
+            val row = unsaved[id]?.let { before?.keptAs?.get(it) ?: it } ?: before?.keptAs?.get(id)
+            row?.let { id to it }
+        }.toMap()
+        seen[key] = Post(latest, postTime, since = since, keptAs = kept)
         return latest != before?.ids
     }
+
+    /** What the archive has message [id] of notification [key] as: usually just that. */
+    fun keptAs(key: String, id: String): String = seen[key]?.keptAs?.get(id) ?: id
 
     /**
      * Forgets that [id] was taken from notification [key], so that the next post
@@ -237,7 +264,7 @@ class CaptureMemory(private val capacity: Int = DEFAULT_CAPACITY) {
      */
     fun forget(key: String, id: String): Boolean {
         val post = seen[key]?.takeIf { id in it.ids } ?: return false
-        seen[key] = Post(post.ids - id, post.time, post.showing, post.since)
+        seen[key] = Post(post.ids - id, post.time, post.showing, post.since, post.keptAs)
         return true
     }
 

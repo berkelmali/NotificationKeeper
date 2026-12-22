@@ -171,8 +171,7 @@ class NotificationListener : NotificationListenerService() {
         // It goes by when this was posted, and what it holds is remembered: it is
         // still in the shade when the pause is over, and then stays out as well.
         // What is kept already is still marked when its sender deletes it.
-        val now = System.currentTimeMillis()
-        val paused = app.isPausedAt(sbn.postTime, now)
+        val paused = app.isPausedAt(sbn.postTime, System.currentTimeMillis())
 
         // 2. Extract Data
         val items = itemsOf(sbn)
@@ -202,13 +201,16 @@ class NotificationListener : NotificationListenerService() {
             val freshPhotos = memory.unseen(key, photoIds).toSet()
             // An older post than the last one taken can still hold a message the
             // newer one no longer had. What it lacks says nothing.
+            val now = System.currentTimeMillis()
             val outdated = memory.isOutdated(key, sbn.postTime, now)
             deleted = if (outdated) Deleted() else deletedSince(sbn, key, items)
             val editedFrom = if (outdated) emptyMap() else memory.edited(key, ids)
 
             for (item in items) {
-                // A post after the pause can bring what was written during it.
-                if (paused || app.isPausedAt(item.time, now)) continue
+                // A post after the pause can bring what was written during it. Not
+                // so the newest message, which it is for: that one came just now.
+                val cameNow = item.newest && item.id !in editedFrom
+                if (paused || !cameNow && app.isPausedAt(item.time, now)) continue
                 if (item.isCaption || item.id in deleted.notices) continue
                 val isNew = item.id in fresh
                 val photoIsNew = keepPhotos && item.hasPicture &&
@@ -268,12 +270,10 @@ class NotificationListener : NotificationListenerService() {
             }
             if (!outdated) {
                 val lines = if (showsProgress(notification)) PROGRESS_LINES else 0
-                // An edit during a pause is not kept. The message goes on as what
-                // its row says, or its row would not be found when it is deleted.
-                val known = if (!paused) ids else ids.map { id ->
-                    editedFrom[id]?.takeIf { id !in deleted.notices } ?: id
-                }
-                if (memory.remember(key, known + photoIds, sbn.postTime, keep = lines)) saveMemory()
+                // What an edit says during a pause stays out, now and later. The
+                // row is still to be found, should the message be deleted.
+                val unsaved = if (paused) editedFrom - deleted.notices else emptyMap()
+                if (memory.remember(key, ids + photoIds, sbn.postTime, keep = lines, unsaved)) saveMemory()
             }
         }
         if (deleted.rows.isNotEmpty() || deleted.maybe.isNotEmpty()) {
@@ -453,7 +453,7 @@ class NotificationListener : NotificationListenerService() {
 
     /** The archive row of what [CaptureMemory] remembers of [sbn] as [id], unless the user deleted it. */
     private suspend fun rowOf(sbn: StatusBarNotification, id: String): NotificationEntity? {
-        val moment = CaptureMemory.Moment.of(id) ?: return null
+        val moment = CaptureMemory.Moment.of(memory.keptAs(sbn.key, id)) ?: return null
         val rows = database.notificationDao().getAtMoment(sbn.packageName, moment.time)
         return ArchiveMatch.find(rows, chatOf(sbn.notification), moment)
     }

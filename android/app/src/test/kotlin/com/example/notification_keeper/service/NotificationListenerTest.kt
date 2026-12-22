@@ -24,6 +24,8 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowSystemClock
+import java.time.Duration
 
 /**
  * The listener as Android calls it: real notifications in, rows of the archive
@@ -127,6 +129,16 @@ class NotificationListenerTest {
         post(Line(400_000, "Ayşe", "bir"), Line(500_000, "Ayşe", "iki"), chat = "Can", at = 1_600_000)
         post(Line(400_000, "Ayşe", "bir"), Line(600_000, "Ayşe", "üç"), chat = "Can", at = 1_600_200)
         assertEquals(listOf(false, true, false), rows.drop(2).map { it.recalledAt != null })
+    }
+
+    @Test
+    fun `an edit in Signal is known although Android missed the message's own post`() {
+        // It reached the phone at 1_500, and was only seen when the next one came.
+        post(Line(0, "Ayşe", "Selam"), Line(1_000, "Ayşe", "Sekizde"), Line(600_000, "Ayşe", "Tamam mı?"))
+        post(Line(0, "Ayşe", "Selam"), Line(1_500, "Ayşe", "Dokuzda"), Line(600_000, "Ayşe", "Tamam mı?"), at = 700_000)
+        assertEquals(listOf("Selam", "Dokuzda", "Tamam mı?"), texts)
+        assertTrue(rows.all { it.recalledAt == null })
+        assertEquals("Sekizde", rows[1].earlierText)
     }
 
     @Test
@@ -278,6 +290,15 @@ class NotificationListenerTest {
     }
 
     @Test
+    fun `what comes after a pause is kept, by whatever clock it was written`() {
+        runBlocking { apps.pause(CHAT_APP, T0 + 10_000, until = T0 + 60_000) }
+        // The phone was offline, or its clock is fast.
+        post(Line(50_000, "Ayşe", "Geldin mi?"), at = 65_000)
+        post(Line(50_000, "Ayşe", "Geldin mi?"), Line(55_000, "Ayşe", "Bekliyorum"), at = 66_000)
+        assertEquals(listOf("Geldin mi?", "Bekliyorum"), texts)
+    }
+
+    @Test
     fun `a message edited during a pause is still the same one`() {
         post(Line(0, "Ayşe", "bir"), Line(1_000, "Ayşe", "iki"), Line(2_000, "Ayşe", "üç"))
         runBlocking { apps.pause(CHAT_APP, T0 + 10_000, until = T0 + 60_000) }
@@ -285,9 +306,27 @@ class NotificationListenerTest {
         assertEquals("nothing is saved meanwhile", listOf("bir", "iki", "üç"), texts)
         post(Line(0, "Ayşe", "bir"), Line(2_000, "Ayşe", "üç!"), at = 30_000)
         assertEquals(listOf(false, true, false), rows.map { it.recalledAt != null })
-        post(Line(0, "Ayşe", "bir"), Line(2_000, "Ayşe", "üç!"), Line(70_000, "Ayşe", "dört"))
-        assertEquals(listOf("bir", "iki", "üç!", "dört"), texts)
+        post(Line(0, "Ayşe", "bir"), Line(2_000, "Ayşe", "üç!!"), at = 40_000)
+        post(Line(0, "Ayşe", "bir"), Line(2_000, "Ayşe", "üç!!"), Line(70_000, "Ayşe", "dört"))
+        assertEquals("what it said meanwhile stays out", listOf("bir", "iki", "üç", "dört"), texts)
+        post(Line(0, "Ayşe", "bir"), Line(2_000, "Ayşe", "son"), Line(70_000, "Ayşe", "dört"), at = 80_000)
+        assertEquals(listOf("bir", "iki", "son", "dört"), texts)
         assertEquals("üç", rows[2].earlierText)
+        post(Line(0, "Ayşe", "bir"), Line(70_000, "Ayşe", "dört"), at = 90_000)
+        assertEquals(listOf(false, true, true, false), rows.map { it.recalledAt != null })
+    }
+
+    @Test
+    fun `an edit from a pause stays out after its notification went away, too`() {
+        post(Line(0, "Ayşe", "bir"), Line(1_000, "Ayşe", "iki"))
+        runBlocking { apps.pause(CHAT_APP, T0 + 10_000, until = T0 + 60_000) }
+        val edited = arrayOf(Line(0, "Ayşe", "bir"), Line(1_000, "Ayşe", "iki!"))
+        post(*edited, at = 20_000)
+        listener.onNotificationRemoved(sbn(edited, "Ayşe", null, 20_000), null, NotificationListenerService.REASON_CANCEL)
+        post(*edited, Line(70_000, "Ayşe", "üç"))
+        assertEquals(listOf("bir", "iki", "üç"), texts)
+        post(Line(0, "Ayşe", "bir"), Line(70_000, "Ayşe", "üç"), at = 80_000)
+        assertEquals(listOf(false, true, false), rows.map { it.recalledAt != null })
     }
 
     @Test
@@ -297,6 +336,23 @@ class NotificationListenerTest {
         post(Line(0, "Ayşe", "bir"), at = 5_000)
         assertEquals(listOf(false, true), rows.map { it.recalledAt != null })
         assertEquals("it is quiet about it", 0, alerts.size)
+    }
+
+    @Test
+    fun `during a pause, a message its app takes back raises no alert either`() {
+        // The other test that opens the chat app is over for more than a minute.
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(2))
+        val now = System.currentTimeMillis()
+        val sbn = sbn(arrayOf(Line(now - T0, "Ayşe", "Selam")), "Ayşe", null, now - T0)
+        runBlocking {
+            listener.capture(sbn, live = true)
+            apps.pause(CHAT_APP, now, until = now + 60_000)
+        }
+        listener.onNotificationRemoved(sbn, null, NotificationListenerService.REASON_APP_CANCEL)
+        for (i in 1..40) if (rows.single().recalledAt == null) Thread.sleep(25)
+        assertTrue(rows.single().recalledAt != null)
+        Thread.sleep(200)
+        assertEquals(0, alerts.size)
     }
 
     @Test
@@ -327,6 +383,8 @@ class NotificationListenerTest {
             return false
         }
         assertTrue(withdrawn("Ayşe"))
+        for (i in 1..40) if (alerts.isEmpty()) Thread.sleep(25)
+        assertEquals(1, alerts.size)
         NotificationListener.onAppOpened(CHAT_APP)
         assertFalse(withdrawn("Mehmet"))
     }
