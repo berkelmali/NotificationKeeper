@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../domain/models/conversation.dart';
@@ -26,8 +28,10 @@ import '../widgets/notification_detail_sheet.dart';
 /// moment this app exists for.
 ///
 /// It reads the archive live, so starring or deleting a message from its
-/// details shows up here at once. Whatever it shows is marked read, also a
-/// message that arrives while it is open.
+/// details shows up here at once. A message that has been on the screen is
+/// marked read, and all before it; one further down is not. Who reads further
+/// up keeps their place when a message arrives, with a button that leads down
+/// to it.
 ///
 /// It can be searched, and opened at one message: what a search found, or what
 /// an alert was about, is shown where it was said, between what came before it
@@ -50,30 +54,39 @@ class ConversationScreen extends StatefulWidget {
     this.query = '',
   });
 
-  static Future<void> open(BuildContext context, Conversation conversation, {int? messageId, String query = ''}) {
-    return Navigator.of(context).push(
-      MaterialPageRoute<void>(
+  static Route<void> route(Conversation conversation, {int? messageId, String query = ''}) => MaterialPageRoute<void>(
         builder: (_) => ConversationScreen(
           packageName: conversation.packageName,
           title: conversation.title,
           messageId: messageId,
           query: query,
         ),
-      ),
-    );
-  }
+      );
+
+  static Future<void> open(BuildContext context, Conversation conversation, {int? messageId, String query = ''}) =>
+      Navigator.of(context).push(route(conversation, messageId: messageId, query: query));
 
   @override
   State<ConversationScreen> createState() => _ConversationScreenState();
 }
 
-/// The message a chat is opened at. A new one for every opening, so that the
-/// list starts afresh at it each time.
+/// The message a chat is opened at.
 class _Target {
   final int messageId;
   final GlobalKey bubble = GlobalKey();
+  bool isFound = false;
 
   _Target(this.messageId);
+}
+
+/// Where a message stands in its chat, also once it is deleted: when it was
+/// sent and, among messages of the same moment, the order they came in.
+typedef _Place = ({int time, int id});
+
+extension on NotificationModel {
+  _Place get place => (time: timestamp, id: id);
+
+  bool isAfter(_Place place) => timestamp > place.time || timestamp == place.time && id > place.id;
 }
 
 class _ConversationScreenState extends State<ConversationScreen> {
@@ -91,6 +104,30 @@ class _ConversationScreenState extends State<ConversationScreen> {
   bool _tinted = false;
   Timer? _tint;
 
+  /// Where the list starts: at the message in this place or, once that is
+  /// deleted, the one before it. Null for the end of the chat.
+  _Place? _start;
+
+  /// Changes when the list has to start afresh, from [_start].
+  Object _listKey = Object();
+
+  /// The list that was drawn last, and whether it had rows below its start.
+  Object? _drawn;
+  bool _hadBelow = false;
+
+  /// The latest message the chat had when it was last drawn.
+  _Place? _latest;
+
+  /// The latest message that has been on the screen.
+  _Place? _seen;
+
+  /// Nothing lies over the chat: no lock, no photo, no details.
+  bool _inFront = false;
+  bool _marking = false;
+
+  /// Whether there is more of the chat below the screen.
+  final _more = ValueNotifier(false);
+
   @override
   void initState() {
     super.initState();
@@ -102,6 +139,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
     _tint?.cancel();
     _scroll.dispose();
     _search.dispose();
+    _more.dispose();
     super.dispose();
   }
 
@@ -117,11 +155,44 @@ class _ConversationScreenState extends State<ConversationScreen> {
   /// glance.
   void _goTo(int messageId) {
     _searching = false;
+    _startAt(null);
     _target = _Target(messageId);
     _tinted = true;
     _tint?.cancel();
     _tint = Timer(_tintFor, () => setState(() => _tinted = false));
-    _center(_target!);
+  }
+
+  void _startAt(_Place? place) {
+    _target = null;
+    _start = place;
+    _listKey = Object();
+  }
+
+  bool get _isAtEnd {
+    if (!_scroll.hasClients) return true;
+    final position = _scroll.position;
+    return !position.hasContentDimensions || position.extentBefore < 1;
+  }
+
+  /// Settles where the list starts, now that the chat holds [messages].
+  void _settle(List<NotificationModel> messages) {
+    final latest = messages.lastOrNull;
+    final target = _target;
+    final wanted = target == null || target.isFound
+        ? null
+        : messages.where((m) => m.id == target.messageId).firstOrNull;
+    if (wanted != null) {
+      target!.isFound = true;
+      _start = wanted.place;
+      _center(target);
+    } else if (!_isAtEnd) {
+      // What arrives from here on goes below the screen and moves nothing.
+      _start ??= _latest;
+    } else if (_start != null && _latest != null && (latest?.isAfter(_latest!) ?? false)) {
+      // At the end of the chat, what arrives is there to be seen.
+      _startAt(null);
+    }
+    _latest = latest?.place;
   }
 
   /// Brings the message to the middle of the screen once it is laid out.
@@ -129,14 +200,17 @@ class _ConversationScreenState extends State<ConversationScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || target != _target || !_scroll.hasClients) return;
       final bubble = target.bubble.currentContext;
+      final position = _scroll.position;
       if (bubble != null) {
-        Scrollable.ensureVisible(bubble, alignment: 0.5);
+        // One taller than the screen is read from its top. The list is upside
+        // down, so that is its end.
+        final isTall = bubble.size!.height > position.viewportDimension;
+        Scrollable.ensureVisible(bubble, alignment: isTall ? 1 : 0.5);
         return;
       }
       final chat = _find(context.read<NotificationProvider>());
       if (chat == null || !chat.messages.any((m) => m.id == target.messageId)) return; // Deleted since.
       // Not laid out yet, so it is further up (see _list).
-      final position = _scroll.position;
       if (tries == 0 || position.pixels >= position.maxScrollExtent) return;
       position.jumpTo(math.min(position.pixels + position.viewportDimension, position.maxScrollExtent));
       _center(target, tries: tries - 1);
@@ -148,14 +222,30 @@ class _ConversationScreenState extends State<ConversationScreen> {
     return provider.conversations.where((c) => c.key == key).firstOrNull;
   }
 
-  void _markRead(NotificationProvider provider, List<NotificationModel> messages) {
-    // Nobody has seen what arrives behind the vault's lock or another screen.
-    if (!TickerMode.valuesOf(context).enabled) return;
-    final unread = [for (final m in messages) if (!m.isRead) m.id];
-    if (unread.isEmpty) return;
+  void _onSeen(NotificationModel message) {
+    if (_seen != null && !message.isAfter(_seen!)) return;
+    _seen = message.place;
+    _markRead();
+  }
+
+  /// Marks what has been on the screen read, and all before it. Nobody has seen
+  /// what is further down, or came in under the vault's lock or a photo.
+  void _markRead() {
+    if (_marking) return;
+    _marking = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) provider.setRead(unread, true);
+      _marking = false;
+      final seen = _seen;
+      if (!mounted || !_inFront || seen == null) return;
+      final provider = context.read<NotificationProvider>();
+      final messages = _find(provider)?.messages ?? const <NotificationModel>[];
+      provider.setRead([for (final m in messages) if (!m.isRead && !m.isAfter(seen)) m.id], true);
     });
+  }
+
+  bool _onScrolled(ScrollMetrics metrics) {
+    _more.value = metrics.extentBefore > _lowestRow;
+    return false;
   }
 
   @override
@@ -163,7 +253,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
     final provider = context.watch<NotificationProvider>();
     final chat = _find(provider);
     final messages = chat?.messages ?? const <NotificationModel>[];
-    _markRead(provider, messages);
+    _settle(messages);
+    _inFront = TickerMode.valuesOf(context).enabled && (ModalRoute.isCurrentOf(context) ?? true);
+    _markRead();
     final searching = _searching && chat != null;
     final query = searching ? foldText(_search.text.trim()) : '';
 
@@ -185,7 +277,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
               maintainState: true,
               child: HeroMode(
                 enabled: query.isEmpty,
-                child: chat == null ? const SizedBox.shrink() : _list(chat, messages, target: _target),
+                child: chat == null ? const SizedBox.shrink() : _whole(chat),
               ),
             ),
             if (searching && query.isNotEmpty) _found(chat, query),
@@ -255,6 +347,29 @@ class _ConversationScreenState extends State<ConversationScreen> {
     );
   }
 
+  /// The chat itself, with a button that leads to its end from further up.
+  Widget _whole(Conversation chat) => Stack(
+        fit: StackFit.expand,
+        children: [
+          NotificationListener<ScrollMetricsNotification>(
+            onNotification: (n) => _onScrolled(n.metrics),
+            child: NotificationListener<ScrollUpdateNotification>(
+              onNotification: (n) => _onScrolled(n.metrics),
+              child: _list(chat, chat.messages, target: _target),
+            ),
+          ),
+          PositionedDirectional(
+            end: Space.lg,
+            bottom: Space.lg + MediaQuery.paddingOf(context).bottom,
+            child: _ToLatest(
+              shown: _more,
+              unread: chat.unreadCount,
+              onPressed: () => setState(() => _startAt(null)),
+            ),
+          ),
+        ],
+      );
+
   /// What the search found. Tapping a message shows it in the chat, between
   /// what came before it and after.
   Widget _found(Conversation chat, String query) {
@@ -281,9 +396,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
 
   /// [messages] of [chat] from the bottom up, the way a chat reads.
   ///
-  /// With a [target] the list starts from that message and reaches both ways,
-  /// so one far back in a long chat is there at once, without everything after
-  /// it being laid out first.
+  /// The list starts from the message at [_start] and reaches both ways, so one
+  /// far back in a long chat is there at once, without everything after it being
+  /// laid out first.
   Widget _list(Conversation chat, List<NotificationModel> messages, {_Target? target, String query = ''}) {
     final l10n = AppLocalizations.of(context)!;
     final locale = Localizations.localeOf(context).toString();
@@ -310,7 +425,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
       final sender = chat.senderOf(m);
       final sameAsBefore = query.isEmpty && next != null && chat.senderOf(next) == sender;
       final isTarget = target?.messageId == m.id;
-      return _Bubble(
+      final bubble = _Bubble(
         key: isTarget ? target!.bubble : null,
         message: m,
         sender: sameAsBefore ? null : sender,
@@ -320,20 +435,31 @@ class _ConversationScreenState extends State<ConversationScreen> {
             ? () => NotificationDetailSheet.show(context, m, inChat: true)
             : () => setState(() => _goTo(m.id)),
       );
+      return query.isEmpty ? _Seen(onSeen: () => _onSeen(m), child: bubble) : bubble;
     }
 
     // Rows from the start on are laid out upwards from the bottom of the screen,
     // the ones before it downwards, out of sight. There has to be a screen full
     // of rows above it, or the beginning of the chat would open on empty space.
     final screenful = (MediaQuery.sizeOf(context).height / _lowestRow).ceil();
-    final at = target == null ? 0 : items.indexWhere((i) => i is NotificationModel && i.id == target.messageId);
-    final start = math.max(0, math.min(at, items.length - screenful));
+    final from = query.isEmpty ? _start : null;
+    final at = from == null ? 0 : items.indexWhere((i) => i is NotificationModel && !i.isAfter(from));
+    final start = math.max(0, math.min(at < 0 ? items.length : at, items.length - screenful));
 
     // Clear of the gesture bar: Android draws apps edge to edge.
     final bottom = Space.lg + MediaQuery.paddingOf(context).bottom;
+    if (query.isEmpty) {
+      // That space is under the latest message. When one arrives below the
+      // screen it moves down there, and nothing on the screen may move with it.
+      if (_drawn == _listKey && _hadBelow != start > 0 && _scroll.hasClients) {
+        _scroll.position.correctBy(_hadBelow ? bottom : -bottom);
+      }
+      _drawn = _listKey;
+      _hadBelow = start > 0;
+    }
     const fromStart = ValueKey('from start');
     return CustomScrollView(
-      key: ObjectKey(target),
+      key: query.isEmpty ? ObjectKey(_listKey) : null,
       controller: query.isEmpty ? _scroll : null,
       reverse: true,
       center: fromStart,
@@ -350,6 +476,67 @@ class _ConversationScreenState extends State<ConversationScreen> {
         ),
       ],
     );
+  }
+}
+
+/// Leads to the end of the chat, and says how much there is unread. Only there
+/// while the end is out of sight.
+class _ToLatest extends StatelessWidget {
+  final ValueListenable<bool> shown;
+  final int unread;
+  final VoidCallback onPressed;
+
+  const _ToLatest({required this.shown, required this.unread, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final cs = context.colors;
+    return ValueListenableBuilder(
+      valueListenable: shown,
+      builder: (context, shown, button) => shown ? button! : const SizedBox.shrink(),
+      child: Badge(
+        isLabelVisible: unread > 0,
+        backgroundColor: cs.primary,
+        textColor: cs.onPrimary,
+        // Said by the button.
+        label: ExcludeSemantics(child: Text(unread > 999 ? '999+' : '$unread')),
+        child: FloatingActionButton.small(
+          heroTag: null,
+          tooltip: [l10n.chatToLatest, if (unread > 0) l10n.chatUnreadCount(unread)].join(', '),
+          backgroundColor: cs.surfaceContainerHighest,
+          foregroundColor: cs.onSurface,
+          onPressed: onPressed,
+          child: const Icon(Icons.keyboard_arrow_down_rounded),
+        ),
+      ),
+    );
+  }
+}
+
+/// Tells when [child] is drawn. A list also builds the rows that are about to
+/// come into sight, but only draws the ones that are.
+class _Seen extends SingleChildRenderObjectWidget {
+  final VoidCallback onSeen;
+
+  const _Seen({required this.onSeen, required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderSeen(onSeen);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderSeen renderObject) => renderObject.onSeen = onSeen;
+}
+
+class _RenderSeen extends RenderProxyBox {
+  VoidCallback onSeen;
+
+  _RenderSeen(this.onSeen);
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    onSeen();
+    super.paint(context, offset);
   }
 }
 
