@@ -23,6 +23,12 @@ class _FakeVault extends VaultProvider {
   @override
   final Duration relockAfter;
 
+  /// How long the phone has been on, whatever its clock says.
+  Duration on = const Duration(hours: 1);
+
+  @override
+  Future<Uptime> uptime() async => (start: 1, on: on);
+
   @override
   bool get hasPin => pin != null;
 
@@ -81,10 +87,6 @@ void main() {
       final since = now.add(const Duration(hours: 1));
       expect(VaultLockScreen.shouldRelock(since, now), true);
       expect(VaultLockScreen.shouldRelock(since, now, after: Duration.zero), true);
-      // Set back by just as long as the app was away.
-      final before = now.subtract(const Duration(seconds: 5));
-      expect(VaultLockScreen.shouldRelock(before, now, ran: const Duration(minutes: 20)), true);
-      expect(VaultLockScreen.shouldRelock(before, now, ran: const Duration(seconds: 5)), false);
     });
 
     test('the grace period is short enough to be a real lock, but long enough '
@@ -132,7 +134,7 @@ void main() {
       await tester.pump();
     }
 
-    Future<void> leaveAndComeBack(WidgetTester tester) async {
+    Future<void> leaveAndComeBack(WidgetTester tester, {VoidCallback? meanwhile}) async {
       for (final state in const [
         AppLifecycleState.inactive,
         AppLifecycleState.hidden,
@@ -141,6 +143,7 @@ void main() {
         tester.binding.handleAppLifecycleStateChanged(state);
       }
       await tester.pump();
+      meanwhile?.call();
       for (final state in const [
         AppLifecycleState.hidden,
         AppLifecycleState.inactive,
@@ -262,6 +265,20 @@ void main() {
       await leaveAndComeBack(tester);
       expect(find.text('Archive home'), findsOneWidget);
       expect(find.text('Vault locked'), findsNothing);
+    });
+
+    testWidgets('a clock set back by as long as the app was away does not keep it open', (tester) async {
+      final vault = _FakeVault(pin: '1234');
+      await pumpApp(tester, vault);
+      await enterPin(tester, '1234');
+
+      await leaveAndComeBack(tester, meanwhile: () => vault.on += const Duration(seconds: 20));
+      await tester.pump();
+      expect(find.text('Archive home'), findsOneWidget);
+      await leaveAndComeBack(tester, meanwhile: () => vault.on += const Duration(hours: 2));
+      await tester.pump();
+      expect(find.text('Vault locked'), findsOneWidget);
+      expect(find.text('Archive home'), findsNothing);
     });
 
     testWidgets('locks at once when asked to, and says so to the rest of the app', (tester) async {

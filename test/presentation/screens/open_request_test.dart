@@ -119,6 +119,15 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> enterPin(WidgetTester tester) async {
+    for (final digit in '1234'.split('')) {
+      await tester.tap(find.text(digit));
+      await tester.pump();
+    }
+    await tester.tap(find.text('Unlock'));
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('a message is shown in its chat, when the app starts with it', (tester) async {
     requested = 20;
     await pumpApp(tester);
@@ -197,9 +206,18 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(unlockPrompt, null));
 
     requested = 20;
-    await pumpApp(tester, vault: _FakeVault(on: true));
+    final vault = _FakeVault(on: true);
+    await pumpApp(tester, vault: vault);
     await tester.tap(find.text('Forgot PIN?'));
     await tester.pumpAndSettle();
+    expect(find.text('Vault locked'), findsNothing);
+    expect(find.text('Choose a new PIN'), findsOneWidget);
+    expect(find.byType(ConversationScreen, skipOffstage: false), findsNothing);
+
+    // Also when the vault locks meanwhile, and the old PIN comes back to mind.
+    vault.lockNow();
+    await tester.pumpAndSettle();
+    await enterPin(tester);
     expect(find.text('Vault locked'), findsNothing);
     expect(find.text('Choose a new PIN'), findsOneWidget);
     expect(find.byType(ConversationScreen, skipOffstage: false), findsNothing);
@@ -218,12 +236,7 @@ void main() {
     expect(requested, 20);
     expect(markedRead, isEmpty);
 
-    for (final digit in '1234'.split('')) {
-      await tester.tap(find.text(digit));
-      await tester.pump();
-    }
-    await tester.tap(find.text('Unlock'));
-    await tester.pumpAndSettle();
+    await enterPin(tester);
     expect(find.text('Vault locked'), findsNothing);
     expect(find.text('Mesaj 20'), findsOneWidget);
     expect(markedRead, contains(20));

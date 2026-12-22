@@ -143,7 +143,7 @@ class VaultService {
   ///
   /// Goes by how long the phone has been on: its clock can be set ahead by
   /// whoever is holding it. After a restart that says nothing about the time
-  /// before, so a lockout that was not over begins again.
+  /// before, so a lockout begins again unless it was seen to be over.
   Future<Duration?> lockoutRemaining() async {
     final seconds = _prefs.getInt(_kLockout);
     if (seconds == null) return null;

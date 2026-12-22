@@ -47,19 +47,10 @@ class VaultLockScreen extends StatefulWidget {
   /// Whether an app that went to the background at [since] must unlock again
   /// now. Split out so the timing rule can be tested on its own. A null [since]
   /// means it was never backgrounded while unlocked.
-  ///
-  /// The phone's clock can be set back meanwhile, so what a stopwatch [ran] in
-  /// that time counts as well. Alone it would not do: it stands still while the
-  /// phone sleeps.
-  static bool shouldRelock(
-    DateTime? since,
-    DateTime now, {
-    Duration after = defaultRelockAfter,
-    Duration ran = Duration.zero,
-  }) {
+  static bool shouldRelock(DateTime? since, DateTime now, {Duration after = defaultRelockAfter}) {
     if (since == null) return false;
     final away = now.difference(since);
-    return away.isNegative || away >= after || ran >= after;
+    return away.isNegative || away >= after;
   }
 
   @override
@@ -92,7 +83,12 @@ class _VaultLockScreenState extends State<VaultLockScreen> with WidgetsBindingOb
   late bool _locked;
 
   DateTime? _backgroundedAt;
-  final _outOfSight = Stopwatch();
+
+  /// How long the phone had been on when the app went out of sight.
+  Future<Uptime>? _uptimeThen;
+
+  /// What the owner has to deal with once the lock is open (see [_unlock]).
+  Future<void>? _first;
 
   /// Left the app while the lock was showing; ask for the fingerprint again
   /// on the way back, since leaving cancels Android's prompt.
@@ -166,9 +162,7 @@ class _VaultLockScreenState extends State<VaultLockScreen> with WidgetsBindingOb
       case AppLifecycleState.paused:
         if (_backgroundedAt == null) {
           _backgroundedAt = DateTime.now();
-          _outOfSight
-            ..reset()
-            ..start();
+          _uptimeThen = context.read<VaultProvider>().uptime();
         }
         break;
       case AppLifecycleState.resumed:
@@ -177,12 +171,27 @@ class _VaultLockScreenState extends State<VaultLockScreen> with WidgetsBindingOb
         final enrolling = context.read<VaultProvider>().takeEnrollmentTrip();
         final allowance =
             enrolling ? VaultLockScreen.enrollmentTripAllowance : context.read<VaultProvider>().relockAfter;
-        if (VaultLockScreen.shouldRelock(since, DateTime.now(), after: allowance, ran: _outOfSight.elapsed)) _lock();
+        if (VaultLockScreen.shouldRelock(since, DateTime.now(), after: allowance)) {
+          _lock();
+        } else if (_uptimeThen case final then? when since != null) {
+          _relockByUptime(then, allowance);
+        }
         break;
       case AppLifecycleState.inactive:
       case AppLifecycleState.detached:
         break;
     }
+  }
+
+  /// The phone's clock can be set back meanwhile, by just as long as the app was
+  /// away. How long the phone has been on cannot. Android has to be asked for
+  /// that, so it comes second.
+  Future<void> _relockByUptime(Future<Uptime> then, Duration allowance) async {
+    final vault = context.read<VaultProvider>();
+    final before = await then;
+    final now = await vault.uptime();
+    if (!mounted || _locked || !_vaultOn) return;
+    if (now.start != before.start || now.on - before.on >= allowance) _lock();
   }
 
   void _lock({bool prompt = true}) {
@@ -212,7 +221,7 @@ class _VaultLockScreenState extends State<VaultLockScreen> with WidgetsBindingOb
   }
 
   /// [first] is what the owner has to deal with before anything else. An alert
-  /// they came from waits for it.
+  /// they came from waits for it, also when the vault locks again meanwhile.
   Future<void> _unlock({Future<void> Function()? first}) async {
     HapticFeedback.mediumImpact();
     _lockoutTicker?.cancel();
@@ -224,7 +233,8 @@ class _VaultLockScreenState extends State<VaultLockScreen> with WidgetsBindingOb
     });
     _lockState.value = false;
     _letGoBack();
-    if (first != null) await first();
+    if (first != null) _first = first().whenComplete(() => _first = null);
+    await _first;
     if (mounted && !_locked) _inFront.value = false;
   }
 

@@ -102,12 +102,12 @@ class VaultProvider extends ChangeNotifier {
 
   Future<void> load() async {
     _prefs = await SharedPreferences.getInstance();
-    _service = VaultService(_prefs!, uptime: _uptime);
+    _service = VaultService(_prefs!, uptime: uptime);
     _biometricEnabled = _prefs!.getBool(_kBiometric) ?? false;
     notifyListeners();
   }
 
-  Future<Uptime> _uptime() async {
+  Future<Uptime> uptime() async {
     final uptime = await _invoke<Map<Object?, Object?>>('uptime');
     // Android always has an answer. Without one the clock has to do.
     if (uptime == null) return (start: 0, on: Duration(milliseconds: DateTime.now().millisecondsSinceEpoch));
