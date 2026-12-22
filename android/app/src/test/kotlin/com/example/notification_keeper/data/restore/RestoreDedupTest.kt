@@ -1,5 +1,7 @@
 package com.example.notification_keeper.data.restore
 
+import com.example.notification_keeper.data.entity.NotificationEntity
+import com.example.notification_keeper.service.EditHistory
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -33,6 +35,17 @@ class RestoreDedupTest {
     fun `a row repeated inside the backup itself is added once`() {
         val row = key("com.whatsapp", 1_000, "Ayşe", "Akşam sekizde?")
         assertEquals(listOf(row), newOnly(listOf(row, row.copy())))
+    }
+
+    @Test
+    fun `a message edited since the backup was made is not added as it was`() {
+        val row = NotificationEntity(
+            packageName = "com.whatsapp", title = "Ayşe", content = "Onda", subText = null, timestamp = 1_000,
+            category = "msg", groupKey = null, isGroupSummary = false, messagingUser = "Ayşe",
+            earlierText = EditHistory.add(EditHistory.add(null, "Sekizde"), "Dokuzda"),
+        )
+        val backup = listOf("Sekizde", "Dokuzda", "Yarın").map { key("com.whatsapp", 1_000, "Ayşe", it) }
+        assertEquals(listOf(backup.last()), newOnly(backup, existing = RestoreDedup.beforeEdits(row)))
     }
 
     @Test

@@ -116,6 +116,9 @@ interface NotificationDao {
     @Query("SELECT packageName, timestamp, title, content FROM notifications WHERE timestamp BETWEEN :start AND :end")
     suspend fun getKeysBetween(start: Long, end: Long): List<NotificationKey>
 
+    @Query("SELECT * FROM notifications WHERE earlierText IS NOT NULL AND timestamp BETWEEN :start AND :end")
+    suspend fun getEditedBetween(start: Long, end: Long): List<NotificationEntity>
+
     @Query("DELETE FROM notifications")
     suspend fun deleteAll()
 

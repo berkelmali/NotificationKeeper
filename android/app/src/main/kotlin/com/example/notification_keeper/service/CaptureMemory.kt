@@ -31,7 +31,18 @@ class CaptureMemory(private val capacity: Int = DEFAULT_CAPACITY) {
         val time: Long,
         /** Not seen going away since. */
         var showing: Boolean = time > 0,
-    )
+        /** When each of [ids] was first there; 0 when that is not known. */
+        val since: Map<String, Long> = emptyMap(),
+    ) {
+        /** Whether [now] can be what [was] became, with another time (see [edited]). */
+        fun canBecome(was: Message, now: Message): Boolean {
+            val sent = was.moment.time
+            val reached = now.moment.time
+            val shown = since[was.id] ?: 0
+            return sent in 1 until reached && reached <= time &&
+                if (shown > 0) reached in shown - NOTICE_MS..shown else reached - sent <= NOTICE_MS
+        }
+    }
 
     private val seen = object : LinkedHashMap<String, Post>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Post>?) = size > capacity
@@ -77,8 +88,9 @@ class CaptureMemory(private val capacity: Int = DEFAULT_CAPACITY) {
      *
      * An edited message keeps its place, between the same two messages. Most apps
      * leave its time alone too. Signal does not: there it becomes the moment the
-     * first version reached the phone. That is later than when it was sent, but
-     * earlier than the post that showed it, and no new message can be.
+     * first version reached the phone. That is later than when it was sent, and
+     * just before the post that first showed it. A message that was only late has
+     * the time it was sent, which can be anywhere before that.
      *
      * Only while the notification never went away: after that, what comes next is
      * a new one.
@@ -92,8 +104,8 @@ class CaptureMemory(private val capacity: Int = DEFAULT_CAPACITY) {
                 if (time > 0 && old.size == new.size) old.zip(new) { was, now -> result[now.id] = was.id }
             }
             val old = gone.filter { it.id !in result.values }
-            val new = added.filter { it.id !in result && it.moment.time <= post.time }
-            if (old.size == new.size && old.zip(new).all { (was, now) -> was.moment.time in 1 until now.moment.time }) {
+            val new = added.filter { it.id !in result && old.any { was -> post.canBecome(was, it) } }
+            if (old.size == new.size && old.zip(new).all { (was, now) -> post.canBecome(was, now) }) {
                 old.zip(new) { was, now -> result[now.id] = was.id }
             }
         }
@@ -213,11 +225,10 @@ class CaptureMemory(private val capacity: Int = DEFAULT_CAPACITY) {
      * worth saving.
      */
     fun remember(key: String, ids: Collection<String>, postTime: Long = 0, keep: Int = 0): Boolean {
-        val before = seen[key]?.ids.orEmpty()
-        val latest = ids.toSet() + before.take(keep)
-        val isNew = key !in seen
-        seen[key] = Post(latest, postTime)
-        return isNew || latest != before
+        val before = seen[key]
+        val latest = ids.toSet() + before?.ids.orEmpty().take(keep)
+        seen[key] = Post(latest, postTime, since = latest.associateWith { before?.since?.get(it) ?: postTime })
+        return latest != before?.ids
     }
 
     /**
@@ -226,7 +237,7 @@ class CaptureMemory(private val capacity: Int = DEFAULT_CAPACITY) {
      */
     fun forget(key: String, id: String): Boolean {
         val post = seen[key]?.takeIf { id in it.ids } ?: return false
-        seen[key] = Post(post.ids - id, post.time, post.showing)
+        seen[key] = Post(post.ids - id, post.time, post.showing, post.since)
         return true
     }
 
@@ -278,6 +289,9 @@ class CaptureMemory(private val capacity: Int = DEFAULT_CAPACITY) {
         private const val PICTURE = 'i'
         private const val CAPTION = 'c'
         private const val NTH = '#'
+
+        /** How long an app takes at most to show a message that reached the phone. */
+        private const val NOTICE_MS = 60_000L
 
         private const val DAY_MS = 86_400_000L
         private val DIGITS = Regex("\\d+")

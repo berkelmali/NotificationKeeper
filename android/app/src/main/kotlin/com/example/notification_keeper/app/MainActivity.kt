@@ -887,10 +887,10 @@ class MainActivity: FlutterFragmentActivity() {
                                 // Rows already in the archive (the same backup restored
                                 // twice, or onto the phone it came from) are skipped.
                                 val fresh = if (entities.isEmpty()) entities else {
-                                    val existing = db.notificationDao().getKeysBetween(
-                                        entities.minOf { it.timestamp },
-                                        entities.maxOf { it.timestamp },
-                                    )
+                                    val first = entities.minOf { it.timestamp }
+                                    val last = entities.maxOf { it.timestamp }
+                                    val existing = db.notificationDao().getKeysBetween(first, last) +
+                                        db.notificationDao().getEditedBetween(first, last).flatMap(RestoreDedup::beforeEdits)
                                     RestoreDedup.newOnly(entities, existing) {
                                         NotificationKey(it.packageName, it.timestamp, it.title, it.content)
                                     }

@@ -117,6 +117,27 @@ class NotificationListenerTest {
     }
 
     @Test
+    fun `a message that was only late is no edit of the one before it`() {
+        // The phone was offline: both were written long before they came.
+        post(Line(0, "Ayşe", "Kodun geldi mi?"), at = 1_500_000)
+        post(Line(300_000, "Ayşe", "Neyse, buldum"), at = 1_500_200)
+        assertEquals(listOf("Kodun geldi mi?", "Neyse, buldum"), texts)
+        assertTrue(rows.all { it.earlierText == null && it.recalledAt == null })
+        // And one that was deleted when a late one came is still marked.
+        post(Line(400_000, "Ayşe", "bir"), Line(500_000, "Ayşe", "iki"), chat = "Can", at = 1_600_000)
+        post(Line(400_000, "Ayşe", "bir"), Line(600_000, "Ayşe", "üç"), chat = "Can", at = 1_600_200)
+        assertEquals(listOf(false, true, false), rows.drop(2).map { it.recalledAt != null })
+    }
+
+    @Test
+    fun `Signal's new time is known for a message that was late, too`() {
+        post(Line(0, "Ayşe", "Selam"), Line(1_000, "Ayşe", "Sekizde"), at = 1_500_000)
+        post(Line(0, "Ayşe", "Selam"), Line(1_499_000, "Ayşe", "Dokuzda"), at = 1_600_000)
+        assertEquals(listOf("Selam", "Dokuzda"), texts)
+        assertTrue(rows.all { it.recalledAt == null })
+    }
+
+    @Test
     fun `an edited message somebody deleted from the archive comes back as a new one`() {
         post(Line(0, "Ayşe", "Sekizde"))
         runBlocking { dao.deleteById(rows.single().id) }
