@@ -1259,7 +1259,7 @@ abstract class AppLocalizations {
   /// No description provided for @recalledExplanation.
   ///
   /// In en, this message translates to:
-  /// **'The sender withdrew this notification moments after it arrived, so the message may have been deleted. Your copy stays here.'**
+  /// **'This message disappeared from the app\'s notification after it arrived, so its sender most likely deleted it. Your copy stays here.'**
   String get recalledExplanation;
 
   /// No description provided for @recalledAtLabel.
@@ -2041,6 +2041,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Turn on Autostart and set Battery saver to No restrictions in app settings. Otherwise Xiaomi stops the app in the background and notifications stop being kept.'**
   String get keepRunningBody;
+
+  /// No description provided for @chatSticker.
+  ///
+  /// In en, this message translates to:
+  /// **'Sticker'**
+  String get chatSticker;
+
+  /// No description provided for @chatDeletedAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted by sender after {duration}'**
+  String chatDeletedAfter(String duration);
+
+  /// No description provided for @durationSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} s'**
+  String durationSeconds(int count);
+
+  /// No description provided for @durationMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} min'**
+  String durationMinutes(int count);
+
+  /// No description provided for @durationHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} h'**
+  String durationHours(int count);
 }
 
 class _AppLocalizationsDelegate

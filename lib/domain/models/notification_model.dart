@@ -1,3 +1,5 @@
+import '../text/text_folding.dart';
+
 class NotificationModel {
   final int id;
   final String packageName;
@@ -56,6 +58,15 @@ class NotificationModel {
 
   /// Photo vault: whether a picture from this notification was kept.
   bool get hasImage => imagePath != null && imagePath!.isNotEmpty;
+
+  /// Whether the kept picture is see-through, which stickers are. The listener
+  /// says so in the file's name (NotificationImageStore.SEE_THROUGH); before
+  /// 2.0.6 it kept some photos as PNG as well.
+  bool get hasSeeThroughImage => hasImage && imagePath!.endsWith('-cutout.png');
+
+  /// Title and text as search compares them (see [foldText]), worked out once:
+  /// a search looks at every row of the archive on every letter typed.
+  late final String foldedText = foldText('${title ?? ''}\n${content ?? ''}');
 
   /// Get tags as a list
   List<String> get tagList {

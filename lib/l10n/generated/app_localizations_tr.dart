@@ -659,7 +659,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get recalledExplanation =>
-      'Gönderen bu bildirimi geldikten hemen sonra geri çekti; mesaj silinmiş olabilir. Sizdeki kopya burada duruyor.';
+      'Bu mesaj geldikten sonra uygulamanın bildiriminden kayboldu; büyük ihtimalle göndereni sildi. Sizdeki kopya burada duruyor.';
 
   @override
   String recalledAtLabel(String time) {
@@ -1133,4 +1133,27 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get keepRunningBody =>
       'Uygulama ayarlarında Otomatik başlatmayı açın ve Pil tasarrufunu Kısıtlama yok yapın. Yoksa Xiaomi uygulamayı arka planda durdurur ve bildirimler saklanmayı bırakır.';
+
+  @override
+  String get chatSticker => 'Çıkartma';
+
+  @override
+  String chatDeletedAfter(String duration) {
+    return 'Gönderen $duration sonra sildi';
+  }
+
+  @override
+  String durationSeconds(int count) {
+    return '$count sn';
+  }
+
+  @override
+  String durationMinutes(int count) {
+    return '$count dk';
+  }
+
+  @override
+  String durationHours(int count) {
+    return '$count sa';
+  }
 }

@@ -219,7 +219,7 @@
   "filterRecalled": "Gönderen sildi",
   "statRecalled": "Gönderen sildi",
   "recalledBadge": "Gönderen sildi",
-  "recalledExplanation": "Gönderen bu bildirimi geldikten hemen sonra geri çekti; mesaj silinmiş olabilir. Sizdeki kopya burada duruyor.",
+  "recalledExplanation": "Bu mesaj geldikten sonra uygulamanın bildiriminden kayboldu; büyük ihtimalle göndereni sildi. Sizdeki kopya burada duruyor.",
   "recalledAtLabel": "Silinme: {time}",
   "recalledEmptyState": "Henüz gönderenin sildiği bir mesaj yok",
 
@@ -352,5 +352,10 @@
   "listenerRetryAction": "Yeniden dene",
   "appSettingsAction": "Uygulama ayarları",
   "keepRunningTitle": "Xiaomi'de arka planda çalışsın",
-  "keepRunningBody": "Uygulama ayarlarında Otomatik başlatmayı açın ve Pil tasarrufunu Kısıtlama yok yapın. Yoksa Xiaomi uygulamayı arka planda durdurur ve bildirimler saklanmayı bırakır."
+  "keepRunningBody": "Uygulama ayarlarında Otomatik başlatmayı açın ve Pil tasarrufunu Kısıtlama yok yapın. Yoksa Xiaomi uygulamayı arka planda durdurur ve bildirimler saklanmayı bırakır.",
+  "chatSticker": "Çıkartma",
+  "chatDeletedAfter": "Gönderen {duration} sonra sildi",
+  "durationSeconds": "{count} sn",
+  "durationMinutes": "{count} dk",
+  "durationHours": "{count} sa"
 }

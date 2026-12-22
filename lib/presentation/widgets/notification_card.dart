@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../domain/models/notification_model.dart';
@@ -6,6 +5,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../providers/app_registry.dart';
 import '../theme/app_tokens.dart';
 import 'app_icon_widget.dart';
+import 'kept_picture.dart';
 
 /// One notification in the archive, as a list row: the app's icon, the title
 /// and time on one line, two lines of text, then the app's name and what is
@@ -147,17 +147,7 @@ class NotificationCard extends StatelessWidget {
                       ],
                       if (n.hasImage) ...[
                         const SizedBox(height: Space.sm),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(Radii.md),
-                          child: Image.file(
-                            File(n.imagePath!),
-                            height: 96,
-                            width: double.infinity,
-                            fit: BoxFit.cover,
-                            cacheWidth: 720,
-                            errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
-                          ),
-                        ),
+                        KeptPicture(notification: n, height: 96),
                       ],
                       const SizedBox(height: Space.sm),
                       Wrap(
@@ -260,11 +250,24 @@ class _EntryAnimation extends StatefulWidget {
 }
 
 class _EntryAnimationState extends State<_EntryAnimation> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 320),
-  );
-  late final Animation<double> _curve = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
+  static const int _length = 320;
+
+  late final AnimationController _controller;
+  late final Animation<double> _curve;
+
+  @override
+  void initState() {
+    super.initState();
+    // Stagger only the first screenful; anything further down appears as it is
+    // scrolled to, with no extra wait. The wait is part of the animation, so
+    // nothing is left running when the row is gone before its turn.
+    final wait = 40 * widget.index.clamp(0, 8);
+    _controller = AnimationController(vsync: this, duration: Duration(milliseconds: wait + _length));
+    _curve = CurvedAnimation(
+      parent: _controller,
+      curve: Interval(wait / (wait + _length), 1, curve: Curves.easeOutCubic),
+    );
+  }
 
   @override
   void didChangeDependencies() {
@@ -273,14 +276,9 @@ class _EntryAnimationState extends State<_EntryAnimation> with SingleTickerProvi
     final firstTime = _EntryAnimation._played.add(widget.id);
     if (!firstTime || MediaQuery.of(context).disableAnimations) {
       _controller.value = 1;
-      return;
+    } else {
+      _controller.forward();
     }
-    // Stagger only the first screenful; anything further down appears as it
-    // is scrolled to, with no extra wait.
-    final delay = Duration(milliseconds: 40 * widget.index.clamp(0, 8));
-    Future.delayed(delay, () {
-      if (mounted) _controller.forward();
-    });
   }
 
   @override

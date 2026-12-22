@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../domain/models/app_info_model.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../providers/app_list_provider.dart';
+import '../providers/notification_provider.dart';
 import '../providers/stats_provider.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/activity_card.dart';
@@ -56,7 +57,14 @@ class _AppsScreenState extends State<AppsScreen> with AutomaticKeepAliveClientMi
     final l10n = AppLocalizations.of(context)!;
     final provider = context.watch<AppListProvider>();
     final stats = context.watch<StatsProvider>().stats;
-    final hasActivity = stats != null && stats.totalCount > 0;
+    // The archive's own numbers, so that they follow what arrives and what is
+    // deleted, as the ones on the card above do. Null until it has been read.
+    final counts = context.select<NotificationProvider, Map<String, int>?>(
+      (p) => p.isLoading && p.allNotifications.isEmpty ? null : p.countByApp,
+    );
+    // Out of the way while searching, or they push what was found behind the
+    // keyboard.
+    final showActivity = stats != null && stats.totalCount > 0 && _searchController.text.trim().isEmpty;
 
     return Scaffold(
       body: RefreshIndicator(
@@ -67,20 +75,28 @@ class _AppsScreenState extends State<AppsScreen> with AutomaticKeepAliveClientMi
               title: Text(l10n.navAppsLabel),
               actions: [_AppsMenu(provider: provider)],
             ),
-            if (hasActivity) ...[
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(Space.page, 0, Space.page, Space.md),
-                  child: ActivityCard(stats: stats, onOpenStatistics: _openStatistics),
-                ),
+            // Always there, if only empty: a sliver that comes and goes would
+            // take the focus out of the search field below it.
+            SliverToBoxAdapter(
+              child: AnimatedSize(
+                duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 200),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topCenter,
+                child: !showActivity
+                    ? const SizedBox(width: double.infinity)
+                    : Padding(
+                        padding: const EdgeInsets.fromLTRB(Space.page, 0, Space.page, Space.lg),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            ActivityCard(stats: stats, onOpenStatistics: _openStatistics),
+                            const SizedBox(height: Space.md),
+                            NoisePopCard(onTap: () => NoisePopScreen.open(context, stats.appCounts)),
+                          ],
+                        ),
+                      ),
               ),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(Space.page, 0, Space.page, Space.lg),
-                  child: NoisePopCard(onTap: () => NoisePopScreen.open(context, stats.appCounts)),
-                ),
-              ),
-            ],
+            ),
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: Space.page),
@@ -141,7 +157,14 @@ class _AppsScreenState extends State<AppsScreen> with AutomaticKeepAliveClientMi
             else
               SliverList.builder(
                 itemCount: provider.apps.length,
-                itemBuilder: (context, i) => _AppRow(app: provider.apps[i], provider: provider),
+                itemBuilder: (context, i) {
+                  final app = provider.apps[i];
+                  return _AppRow(
+                    app: app,
+                    count: counts == null ? app.notificationCount : counts[app.packageName] ?? 0,
+                    provider: provider,
+                  );
+                },
               ),
             const SliverToBoxAdapter(child: SizedBox(height: Space.lg)),
           ],
@@ -153,14 +176,14 @@ class _AppsScreenState extends State<AppsScreen> with AutomaticKeepAliveClientMi
 
 class _AppRow extends StatelessWidget {
   final AppInfoModel app;
+  final int count;
   final AppListProvider provider;
 
-  const _AppRow({required this.app, required this.provider});
+  const _AppRow({required this.app, required this.count, required this.provider});
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final count = app.notificationCount;
     final subtitle = count > 0
         ? l10n.appsNotificationCount(count)
         : (app.isMonitored ? l10n.appsNothingKeptYet : null);

@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -6,8 +5,9 @@ import 'package:provider/provider.dart';
 import '../../domain/models/notification_model.dart';
 import '../theme/app_tokens.dart';
 import '../providers/notification_provider.dart';
-import '../screens/photo_viewer_screen.dart';
+import '../util/message_label.dart';
 import 'app_icon_widget.dart';
+import 'kept_picture.dart';
 import 'tag_chips.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../providers/app_registry.dart';
@@ -46,20 +46,27 @@ class NotificationDetailSheet extends StatelessWidget {
     );
   }
 
-  /// Deletes with a real undo: the row leaves the list now and the database
-  /// only when the snackbar's window closes.
+  /// Deletes with a real undo: the row leaves the list now, and the database a
+  /// moment after the snackbar with the Undo button has gone.
   static void deleteWithUndo(
     ScaffoldMessengerState messenger,
     NotificationProvider provider,
     int id,
     AppLocalizations l10n,
   ) {
-    provider.deleteWithUndo(id);
+    // With a screen reader it takes longer to get to the button.
+    final window = MediaQuery.accessibleNavigationOf(messenger.context)
+        ? const Duration(seconds: 20)
+        : NotificationProvider.undoWindow;
+    provider.deleteWithUndo(id, window: window);
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(
       SnackBar(
         content: Text(l10n.notificationDeleted),
-        duration: NotificationProvider.undoWindow,
+        duration: window - const Duration(seconds: 1),
+        // Flutter leaves a snackbar with a button open until it is swiped away.
+        // Once the delete is final this button would no longer do anything.
+        persist: false,
         action: SnackBarAction(label: l10n.undoAction, onPressed: () => provider.undoDelete(id)),
       ),
     );
@@ -153,7 +160,7 @@ class NotificationDetailSheet extends StatelessWidget {
                                 const SizedBox(width: Space.sm),
                                 Expanded(
                                   child: Text(
-                                    l10n.recalledBadge,
+                                    deletedLabel(n, l10n),
                                     style: context.text.titleSmall?.copyWith(
                                       color: tokens.onRecalledContainer,
                                       fontWeight: FontWeight.w700,
@@ -194,30 +201,8 @@ class NotificationDetailSheet extends StatelessWidget {
                       ),
                       const SizedBox(height: Space.md),
                     ],
-                    // Tap the photo to open it full screen: it zooms, shares,
-                    // and says when the sender deleted the message.
                     if (n.hasImage) ...[
-                      Semantics(
-                        button: true,
-                        label: l10n.sharePhoto,
-                        child: GestureDetector(
-                          onTap: () => PhotoViewerScreen.open(context, n),
-                          child: Hero(
-                            tag: PhotoViewerScreen.heroTag(n),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(Radii.md),
-                              child: Image.file(
-                                File(n.imagePath!),
-                                width: double.infinity,
-                                height: 220,
-                                fit: BoxFit.cover,
-                                cacheWidth: 1080,
-                                errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
+                      KeptPictureButton(picture: KeptPicture(notification: n, height: 220, cacheWidth: 1080)),
                       const SizedBox(height: Space.md),
                     ],
                     if (n.subText != null) ...[

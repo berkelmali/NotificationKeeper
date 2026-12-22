@@ -660,7 +660,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get recalledExplanation =>
-      'The sender withdrew this notification moments after it arrived, so the message may have been deleted. Your copy stays here.';
+      'This message disappeared from the app\'s notification after it arrived, so its sender most likely deleted it. Your copy stays here.';
 
   @override
   String recalledAtLabel(String time) {
@@ -1177,4 +1177,27 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get keepRunningBody =>
       'Turn on Autostart and set Battery saver to No restrictions in app settings. Otherwise Xiaomi stops the app in the background and notifications stop being kept.';
+
+  @override
+  String get chatSticker => 'Sticker';
+
+  @override
+  String chatDeletedAfter(String duration) {
+    return 'Deleted by sender after $duration';
+  }
+
+  @override
+  String durationSeconds(int count) {
+    return '$count s';
+  }
+
+  @override
+  String durationMinutes(int count) {
+    return '$count min';
+  }
+
+  @override
+  String durationHours(int count) {
+    return '$count h';
+  }
 }

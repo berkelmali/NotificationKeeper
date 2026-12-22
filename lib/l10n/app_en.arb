@@ -278,7 +278,7 @@
   "filterRecalled": "Deleted by sender",
   "statRecalled": "Deleted by sender",
   "recalledBadge": "Deleted by sender",
-  "recalledExplanation": "The sender withdrew this notification moments after it arrived, so the message may have been deleted. Your copy stays here.",
+  "recalledExplanation": "This message disappeared from the app's notification after it arrived, so its sender most likely deleted it. Your copy stays here.",
   "recalledAtLabel": "Deleted at {time}",
   "@recalledAtLabel": {
     "placeholders": { "time": { "type": "String" } }
@@ -441,5 +441,14 @@
   "listenerRetryAction": "Try again",
   "appSettingsAction": "App settings",
   "keepRunningTitle": "Keep running on Xiaomi",
-  "keepRunningBody": "Turn on Autostart and set Battery saver to No restrictions in app settings. Otherwise Xiaomi stops the app in the background and notifications stop being kept."
+  "keepRunningBody": "Turn on Autostart and set Battery saver to No restrictions in app settings. Otherwise Xiaomi stops the app in the background and notifications stop being kept.",
+  "chatSticker": "Sticker",
+  "chatDeletedAfter": "Deleted by sender after {duration}",
+  "@chatDeletedAfter": {"placeholders":{"duration":{"type":"String"}}},
+  "durationSeconds": "{count} s",
+  "@durationSeconds": {"placeholders":{"count":{"type":"int"}}},
+  "durationMinutes": "{count} min",
+  "@durationMinutes": {"placeholders":{"count":{"type":"int"}}},
+  "durationHours": "{count} h",
+  "@durationHours": {"placeholders":{"count":{"type":"int"}}}
 }

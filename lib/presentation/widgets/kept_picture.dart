@@ -1,0 +1,73 @@
+import 'dart:io';
+import 'package:flutter/material.dart';
+import '../../domain/models/notification_model.dart';
+import '../../l10n/generated/app_localizations.dart';
+import '../screens/photo_viewer_screen.dart';
+import '../theme/app_tokens.dart';
+
+/// A picture the photo vault kept, drawn the same way everywhere. A photo fills
+/// its frame, cropped at the edges; a see-through picture - a sticker - is
+/// shown whole, or its ears and feet would be cut off. A file that is no longer
+/// there leaves a mark rather than an empty message.
+class KeptPicture extends StatelessWidget {
+  final NotificationModel notification;
+  final double width;
+  final double height;
+  final int cacheWidth;
+
+  const KeptPicture({
+    super.key,
+    required this.notification,
+    this.width = double.infinity,
+    required this.height,
+    this.cacheWidth = 720,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final whole = notification.hasSeeThroughImage;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(Radii.md),
+      child: Image.file(
+        File(notification.imagePath!),
+        width: whole ? null : width,
+        height: height,
+        fit: whole ? BoxFit.contain : BoxFit.cover,
+        cacheWidth: cacheWidth,
+        errorBuilder: (context, error, stackTrace) => Container(
+          width: whole ? height : width,
+          height: height,
+          alignment: Alignment.center,
+          color: context.colors.surfaceContainerHighest,
+          child: Icon(Icons.broken_image_outlined, color: context.colors.onSurfaceVariant),
+        ),
+      ),
+    );
+  }
+}
+
+/// A [KeptPicture] that opens full screen when tapped, where it zooms, can be
+/// shared, and says when the sender deleted the message.
+class KeptPictureButton extends StatelessWidget {
+  final KeptPicture picture;
+
+  const KeptPictureButton({super.key, required this.picture});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final n = picture.notification;
+    void open() => PhotoViewerScreen.open(context, n);
+    return Semantics(
+      button: true,
+      image: true,
+      label: n.hasSeeThroughImage ? l10n.chatSticker : l10n.chatPhoto,
+      onTap: open,
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: open,
+        child: Hero(tag: PhotoViewerScreen.heroTag(n), child: picture),
+      ),
+    );
+  }
+}

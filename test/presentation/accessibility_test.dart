@@ -38,6 +38,8 @@ void main() {
     String content, {
     required Duration age,
     bool message = true,
+    String? sender,
+    String? image,
     bool read = false,
     bool starred = false,
     String? code,
@@ -52,7 +54,8 @@ void main() {
         'timestamp': ago(age),
         'category': message ? 'msg' : null,
         'isGroupSummary': false,
-        'messagingUser': message ? title : null,
+        'messagingUser': message ? sender ?? title : null,
+        'imagePath': image,
         'isRead': read,
         'isStarred': starred,
         'tags': tags,
@@ -70,6 +73,11 @@ void main() {
     row(4, 'com.android.shell', 'Yedekleme tamamlandı', 'Fotoğraflarınız yüklendi', age: const Duration(hours: 3),
         message: false, read: true, starred: true, tags: 'iş'),
     row(5, 'com.android.shell', 'Pil %15', 'Güç tasarrufu önerilir', age: const Duration(days: 1), message: false),
+    row(6, 'com.whatsapp', 'Aile: Annem', 'Neredesiniz?', age: const Duration(minutes: 9), sender: 'Annem'),
+    row(7, 'com.whatsapp', 'Aile (2 mesaj): Babam', '😂', age: const Duration(minutes: 8), sender: 'Babam',
+        recalledAfter: const Duration(seconds: 14)),
+    row(8, 'com.whatsapp', 'Aile: Annem', '📷 Çok güzel çıktı!', age: const Duration(minutes: 7), sender: 'Annem',
+        image: '/none/photo.jpg'),
   ];
 
   setUp(() {
@@ -180,6 +188,8 @@ void main() {
   final screens = <String, Widget Function()>{
     'Chats': () => const ConversationsScreen(),
     'A chat with a deleted message': () => const ConversationScreen(packageName: 'com.whatsapp', title: 'Mehmet'),
+    'A group with an emoji, a deletion and a photo': () =>
+        const ConversationScreen(packageName: 'com.whatsapp', title: 'Aile'),
     'Notifications': () => const ArchiveScreen(),
     'Apps': () => const AppsScreen(),
     'Statistics': () => const StatisticsScreen(),

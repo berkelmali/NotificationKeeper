@@ -299,9 +299,7 @@ class BackupService {
       // notifications that already restored successfully)
       final monitoredPackages =
           (data['monitoredPackageNames'] as List<dynamic>? ?? []).cast<String>();
-      for (final pkg in monitoredPackages) {
-        await repository.toggleAppMonitoring(pkg, true);
-      }
+      if (monitoredPackages.isNotEmpty) await repository.setAppsMonitored(monitoredPackages, true);
 
       final keywords =
           (data['priorityKeywords'] as List<dynamic>? ?? []).cast<String>();

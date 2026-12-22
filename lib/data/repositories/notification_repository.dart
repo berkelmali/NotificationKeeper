@@ -173,15 +173,16 @@ class NotificationRepository {
     }
   }
 
-  Future<bool> toggleAppMonitoring(String packageName, bool isMonitored) async {
+  /// Switches keeping on or off for one app or many, in one step.
+  Future<bool> setAppsMonitored(Iterable<String> packages, bool isMonitored) async {
     try {
-      final bool? result = await platform.invokeMethod('toggleAppMonitoring', {
-        'packageName': packageName,
+      final bool? result = await platform.invokeMethod('setAppsMonitored', {
+        'packages': packages.toList(),
         'isMonitored': isMonitored,
       });
       return result ?? false;
     } on PlatformException catch (e) {
-      debugPrint("Failed to toggle app: '${e.message}'.");
+      debugPrint("Failed to switch apps: '${e.message}'.");
       return false;
     }
   }
@@ -233,14 +234,16 @@ class NotificationRepository {
     }
   }
 
-  Future<bool> markAsRead(int id) async {
+  /// Marks the notifications with these [ids] read or unread, in one step.
+  Future<bool> setRead(List<int> ids, bool isRead) async {
     try {
-      final bool? result = await platform.invokeMethod('markAsRead', {
-        'id': id,
+      final bool? result = await platform.invokeMethod('setRead', {
+        'ids': ids,
+        'isRead': isRead,
       });
       return result ?? false;
     } on PlatformException catch (e) {
-      debugPrint("Failed to mark as read: '${e.message}'.");
+      debugPrint("Failed to set read: '${e.message}'.");
       return false;
     }
   }

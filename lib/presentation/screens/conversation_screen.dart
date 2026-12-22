@@ -1,25 +1,27 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../domain/models/conversation.dart';
 import '../../domain/models/notification_model.dart';
+import '../../domain/text/message_text.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../providers/app_registry.dart';
 import '../providers/notification_provider.dart';
 import '../theme/app_tokens.dart';
 import '../util/chat_time.dart';
+import '../util/message_label.dart';
 import '../widgets/chat_avatar.dart';
+import '../widgets/kept_picture.dart';
 import '../widgets/notification_detail_sheet.dart';
-import 'photo_viewer_screen.dart';
 
 /// One conversation read like a chat: bubbles oldest to newest, a label between
 /// days, photos inline, and a message its sender deleted marked as such - the
 /// moment this app exists for.
 ///
 /// It reads the archive live, so starring or deleting a message from its
-/// details shows up here at once. Opening the chat marks it read.
+/// details shows up here at once. Whatever it shows is marked read, also a
+/// message that arrives while it is open.
 class ConversationScreen extends StatefulWidget {
   final String packageName;
   final String title;
@@ -39,25 +41,17 @@ class ConversationScreen extends StatefulWidget {
 }
 
 class _ConversationScreenState extends State<ConversationScreen> {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final provider = context.read<NotificationProvider>();
-      for (final m in _find(provider)?.messages ?? const <NotificationModel>[]) {
-        if (!m.isRead) provider.markAsRead(m.id);
-      }
-    });
-  }
-
   Conversation? _find(NotificationProvider provider) {
     final key = Conversation.keyFor(widget.packageName, widget.title);
-    final all = Conversation.group(provider.allNotifications.where((n) => !provider.isPendingDelete(n.id)));
-    for (final c in all) {
-      if (c.key == key) return c;
-    }
-    return null;
+    return provider.conversations.where((c) => c.key == key).firstOrNull;
+  }
+
+  void _markRead(NotificationProvider provider, List<NotificationModel> messages) {
+    final unread = [for (final m in messages) if (!m.isRead) m.id];
+    if (unread.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) provider.setRead(unread, true);
+    });
   }
 
   @override
@@ -66,6 +60,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
     final provider = context.watch<NotificationProvider>();
     final conversation = _find(provider);
     final messages = conversation?.messages ?? const <NotificationModel>[];
+    _markRead(provider, messages);
     final locale = Localizations.localeOf(context).toString();
     final now = DateTime.now();
     final group = conversation?.isGroup ?? false;
@@ -156,9 +151,8 @@ class _Bubble extends StatelessWidget {
 
   const _Bubble({required this.message, required this.showSender});
 
-  /// Chat apps put "📷 Photo" in the text of a photo message; with the photo
-  /// itself in the bubble, that line only repeats it.
-  static bool _isPhotoPlaceholder(String text) => RegExp(r'^\s*📷').hasMatch(text) && text.length <= 24;
+  /// Up to this many emoji on their own are drawn large, as chat apps do.
+  static const int _maxLargeEmoji = 3;
 
   void _copyCode(BuildContext context, String code) {
     final l10n = AppLocalizations.of(context)!;
@@ -177,8 +171,11 @@ class _Bubble extends StatelessWidget {
     final m = message;
     final locale = Localizations.localeOf(context).toString();
     final time = DateFormat.Hm(locale).format(DateTime.fromMillisecondsSinceEpoch(m.timestamp));
-    var text = (m.content ?? '').trim();
-    if (m.hasImage && _isPhotoPlaceholder(text)) text = '';
+    final text = messageBody(m, l10n);
+    final emoji = m.hasImage ? 0 : emojiOnlyLength(text);
+    final largeEmoji = emoji > 0 && emoji <= _maxLargeEmoji;
+    // Large emoji and stickers stand on their own, without a bubble behind them.
+    final bare = largeEmoji || m.hasSeeThroughImage && text.isEmpty;
     final sender = m.messagingUser?.trim();
     final code = m.isOtp && !m.codeShredded ? m.extractedCode : null;
     final maxWidth = MediaQuery.sizeOf(context).width * 0.8;
@@ -190,7 +187,7 @@ class _Bubble extends StatelessWidget {
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: maxWidth),
           child: Material(
-            color: cs.surfaceContainerHigh,
+            color: bare ? Colors.transparent : cs.surfaceContainerHigh,
             shape: RoundedRectangleBorder(
               borderRadius: const BorderRadius.only(
                 topLeft: Radius.circular(Radii.lg),
@@ -220,26 +217,16 @@ class _Bubble extends StatelessWidget {
                     if (m.hasImage)
                       Padding(
                         padding: const EdgeInsets.only(top: Space.xs, bottom: Space.xs),
-                        child: GestureDetector(
-                          onTap: () => PhotoViewerScreen.open(context, m),
-                          child: Hero(
-                            tag: PhotoViewerScreen.heroTag(m),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(Radii.md),
-                              child: Image.file(
-                                File(m.imagePath!),
-                                width: 240,
-                                height: 180,
-                                fit: BoxFit.cover,
-                                cacheWidth: 720,
-                                semanticLabel: l10n.chatPhoto,
-                                errorBuilder: (context, error, stack) => const SizedBox.shrink(),
-                              ),
-                            ),
+                        child: KeptPictureButton(
+                          picture: KeptPicture(
+                            notification: m,
+                            width: 240,
+                            height: m.hasSeeThroughImage ? 160 : 180,
                           ),
                         ),
                       ),
-                    if (text.isNotEmpty) Text(text, style: context.text.bodyLarge),
+                    if (text.isNotEmpty)
+                      Text(text, style: largeEmoji ? const TextStyle(fontSize: 36, height: 1.25) : context.text.bodyLarge),
                     if (code != null)
                       Padding(
                         padding: const EdgeInsets.only(top: Space.sm),
@@ -258,7 +245,7 @@ class _Bubble extends StatelessWidget {
                         if (m.isRecalled) ...[
                           Icon(Icons.undo_rounded, size: 16, color: tokens.recalled),
                           Text(
-                            l10n.chatDeletedBySender,
+                            deletedLabel(m, l10n),
                             style: context.text.labelMedium?.copyWith(color: tokens.recalled, fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(width: Space.xs),

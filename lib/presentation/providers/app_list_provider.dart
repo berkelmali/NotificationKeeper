@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../data/repositories/notification_repository.dart';
 import '../../domain/models/app_info_model.dart';
+import '../../domain/text/text_folding.dart';
 
 class AppListProvider extends ChangeNotifier {
   final NotificationRepository _repository = NotificationRepository();
@@ -9,6 +10,10 @@ class AppListProvider extends ChangeNotifier {
   bool _isLoading = false;
   String _searchQuery = '';
   String _viewMode = 'all'; // all, monitored, unmonitored
+
+  /// How many notifications of each app the archive holds, as of the last
+  /// [arrange]; null until then, when the numbers the apps came with count.
+  Map<String, int>? _counts;
 
   // App detection: system packages (navigation-bar overlays, shared libraries
   // and the like) are hidden unless asked for.
@@ -27,6 +32,7 @@ class AppListProvider extends ChangeNotifier {
     notifyListeners();
     try {
       _allApps = await _repository.getMonitoredApps(includeSystem: _showSystemApps);
+      _counts = null;
       _applyFilters();
     } catch (e) {
       debugPrint("Error fetching apps: $e");
@@ -42,6 +48,16 @@ class AppListProvider extends ChangeNotifier {
     await fetchApps();
   }
 
+  /// Puts the list in order again: kept apps first, the busiest of them by
+  /// [counts] at the top. For when it is opened. While somebody is looking at
+  /// it nothing moves, or an app switched off by mistake would jump out of
+  /// sight the moment it is touched.
+  void arrange(Map<String, int> counts) {
+    _counts = counts;
+    _applyFilters();
+    notifyListeners();
+  }
+
   void search(String query) {
     _searchQuery = query;
     _applyFilters();
@@ -54,74 +70,54 @@ class AppListProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> toggleApp(String packageName, bool isMonitored) async {
-    // Optimistic update
-    final index = _allApps.indexWhere((app) => app.packageName == packageName);
-    if (index != -1) {
-      _allApps[index] = _allApps[index].copyWith(isMonitored: isMonitored);
-      _applyFilters();
-      notifyListeners();
-    }
+  Future<void> toggleApp(String packageName, bool isMonitored) => _setMonitored([packageName], isMonitored);
 
-    final success = await _repository.toggleAppMonitoring(packageName, isMonitored);
-    if (!success && index != -1) {
-      // Revert if failed
-      _allApps[index] = _allApps[index].copyWith(isMonitored: !isMonitored);
-      _applyFilters();
-      notifyListeners();
-    }
+  Future<void> setAllMonitored(bool isMonitored) =>
+      _setMonitored(_allApps.map((app) => app.packageName), isMonitored);
+
+  /// Starts monitoring every app in [packages] (the first-run picker), and
+  /// waits until they are saved, so the listener keeps their next notification.
+  Future<void> monitorApps(Iterable<String> packages) => _setMonitored(packages, true);
+
+  /// Shown at once, saved in one step however many apps there are, and taken
+  /// back if it could not be saved.
+  Future<void> _setMonitored(Iterable<String> packages, bool isMonitored) async {
+    final wanted = packages.toSet();
+    final changed = _showMonitored(wanted, isMonitored);
+    if (!await _repository.setAppsMonitored(wanted, isMonitored)) _showMonitored(changed, !isMonitored);
+  }
+
+  /// Returns the apps this changed.
+  Set<String> _showMonitored(Set<String> packages, bool isMonitored) {
+    final changed = {
+      for (final app in _allApps)
+        if (app.isMonitored != isMonitored && packages.contains(app.packageName)) app.packageName,
+    };
+    _change(changed, (app) => app.copyWith(isMonitored: isMonitored));
+    return changed;
+  }
+
+  /// Changes the apps in [packages] where they stand, without moving them.
+  void _change(Set<String> packages, AppInfoModel Function(AppInfoModel) change) {
+    if (packages.isEmpty) return;
+    AppInfoModel changed(AppInfoModel app) => packages.contains(app.packageName) ? change(app) : app;
+    _allApps = _allApps.map(changed).toList();
+    _filteredApps = _filteredApps.map(changed).toList();
+    notifyListeners();
   }
 
   // ─── New feature: per-app temporary snooze ───
   Future<void> snoozeApp(String packageName, int minutes) async {
     final success = await _repository.snoozeApp(packageName, minutes);
     if (success) {
-      final index = _allApps.indexWhere((app) => app.packageName == packageName);
-      if (index != -1) {
-        _allApps[index] = _allApps[index].copyWith(snoozedUntil: DateTime.now().add(Duration(minutes: minutes)));
-        _applyFilters();
-        notifyListeners();
-      }
+      final until = DateTime.now().add(Duration(minutes: minutes));
+      _change({packageName}, (app) => app.copyWith(snoozedUntil: until));
     }
   }
 
   Future<void> unsnoozeApp(String packageName) async {
     final success = await _repository.unsnoozeApp(packageName);
-    if (success) {
-      final index = _allApps.indexWhere((app) => app.packageName == packageName);
-      if (index != -1) {
-        _allApps[index] = _allApps[index].copyWith(clearSnooze: true);
-        _applyFilters();
-        notifyListeners();
-      }
-    }
-  }
-
-  Future<void> setAllMonitored(bool isMonitored) async {
-    for (var i = 0; i < _allApps.length; i++) {
-      final app = _allApps[i];
-      if (app.isMonitored != isMonitored) {
-        _allApps[i] = app.copyWith(isMonitored: isMonitored);
-        // Fire and forget
-        _repository.toggleAppMonitoring(app.packageName, isMonitored);
-      }
-    }
-    _applyFilters();
-    notifyListeners();
-  }
-
-  /// Starts monitoring every app in [packages] (the first-run picker), and
-  /// waits until each is saved, so the listener keeps their next notification.
-  Future<void> monitorApps(Iterable<String> packages) async {
-    final wanted = packages.toSet();
-    for (var i = 0; i < _allApps.length; i++) {
-      if (wanted.contains(_allApps[i].packageName) && !_allApps[i].isMonitored) {
-        _allApps[i] = _allApps[i].copyWith(isMonitored: true);
-      }
-    }
-    _applyFilters();
-    notifyListeners();
-    await Future.wait(wanted.map((p) => _repository.toggleAppMonitoring(p, true)));
+    if (success) _change({packageName}, (app) => app.copyWith(clearSnooze: true));
   }
 
   void _applyFilters() {
@@ -135,24 +131,29 @@ class AppListProvider extends ChangeNotifier {
     }
 
     // Search
-    if (_searchQuery.isNotEmpty) {
-      final q = _searchQuery.toLowerCase();
-      filtered = filtered.where((a) {
-        return a.appName.toLowerCase().contains(q) ||
-            a.packageName.toLowerCase().contains(q);
-      }).toList();
+    final query = foldText(_searchQuery.trim());
+    if (query.isNotEmpty) {
+      filtered = filtered
+          .where((a) => foldText(a.appName).contains(query) || a.packageName.toLowerCase().contains(query))
+          .toList();
     }
 
     // Kept apps first, the busiest at the top - the ones worth a look - then
     // everything else alphabetically, to scan for one to switch on.
     filtered.sort((a, b) {
       if (a.isMonitored != b.isMonitored) return a.isMonitored ? -1 : 1;
-      if (a.isMonitored && a.notificationCount != b.notificationCount) {
-        return b.notificationCount.compareTo(a.notificationCount);
+      if (a.isMonitored) {
+        final byCount = _countOf(b).compareTo(_countOf(a));
+        if (byCount != 0) return byCount;
       }
-      return a.appName.toLowerCase().compareTo(b.appName.toLowerCase());
+      return foldText(a.appName).compareTo(foldText(b.appName));
     });
 
     _filteredApps = filtered;
+  }
+
+  int _countOf(AppInfoModel app) {
+    final counts = _counts;
+    return counts == null ? app.notificationCount : counts[app.packageName] ?? 0;
   }
 }

@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../data/repositories/notification_repository.dart';
+import '../../domain/models/conversation.dart';
 import '../../domain/models/notification_model.dart';
+import '../../domain/text/text_folding.dart';
 
 class NotificationProvider extends ChangeNotifier {
   final NotificationRepository _repository = NotificationRepository();
@@ -17,7 +19,7 @@ class NotificationProvider extends ChangeNotifier {
   DateTimeRange? _dateRange;
 
   /// How long a deleted notification can still be brought back with Undo.
-  static const Duration undoWindow = Duration(seconds: 4);
+  static const Duration undoWindow = Duration(seconds: 5);
 
   // Real undo. The snackbar's "Undo" used to call fetchNotifications() after
   // the row had already been deleted natively, so it could never restore
@@ -44,6 +46,17 @@ class NotificationProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  // Worked out from the whole archive the first time a screen asks, and again
+  // only once the archive changed - not on every build, nor on every letter
+  // typed into a search.
+  List<Conversation>? _conversations;
+  Map<String, int>? _countByApp;
+  List<String>? _appsByActivity;
+  List<String>? _allTags;
+
+  /// The archive's messages gathered chat by chat, the latest first.
+  List<Conversation> get conversations => _conversations ??= Conversation.group(_allNotifications);
+
   /// Get unique app names from notifications
   List<String> get uniqueApps {
     final apps = _allNotifications.map((n) => n.packageName).toSet().toList();
@@ -54,11 +67,21 @@ class NotificationProvider extends ChangeNotifier {
   /// Apps by how many notifications they have in the archive, busiest first
   /// (ties alphabetically), for the few app chips there is room for. These
   /// used to be the alphabetically first ones.
-  List<String> get appsByActivity {
+  List<String> get appsByActivity => _appsByActivity ??= _busiestFirst();
+
+  /// How many notifications of each app the archive holds.
+  Map<String, int> get countByApp => _countByApp ??= _countApps();
+
+  Map<String, int> _countApps() {
     final counts = <String, int>{};
     for (final n in _allNotifications) {
       counts[n.packageName] = (counts[n.packageName] ?? 0) + 1;
     }
+    return counts;
+  }
+
+  List<String> _busiestFirst() {
+    final counts = countByApp;
     return counts.keys.toList()
       ..sort((a, b) {
         final byCount = counts[b]!.compareTo(counts[a]!);
@@ -67,7 +90,9 @@ class NotificationProvider extends ChangeNotifier {
   }
 
   /// Feature 3: Get all unique tags across all notifications
-  List<String> get allTags {
+  List<String> get allTags => _allTags ??= _collectTags();
+
+  List<String> _collectTags() {
     final tags = <String>{};
     for (var n in _allNotifications) {
       tags.addAll(n.tagList);
@@ -105,7 +130,7 @@ class NotificationProvider extends ChangeNotifier {
       if (generation != _fetchGeneration) return; // a newer reload is under way
       // Rows the user just deleted stay hidden while their undo window runs.
       _allNotifications = rows.where((n) => !_pendingDeletes.containsKey(n.id)).toList();
-      _applyFilters();
+      _archiveChanged();
     } catch (e) {
       debugPrint("Error fetching notifications: $e");
     } finally {
@@ -150,8 +175,8 @@ class NotificationProvider extends ChangeNotifier {
   }
 
   /// Removes a notification from the list now and from the database after
-  /// [undoWindow], unless [undoDelete] is called first.
-  void deleteWithUndo(int id) {
+  /// [window], unless [undoDelete] is called first.
+  void deleteWithUndo(int id, {Duration window = undoWindow}) {
     final index = _allNotifications.indexWhere((n) => n.id == id);
     if (index == -1) return;
     final item = _allNotifications.removeAt(index);
@@ -159,9 +184,9 @@ class NotificationProvider extends ChangeNotifier {
     _pendingDeletes[id] = _PendingDelete(
       item: item,
       index: index,
-      timer: Timer(undoWindow, () => _commitDelete(id)),
+      timer: Timer(window, () => _commitDelete(id)),
     );
-    _applyFilters();
+    _archiveChanged();
     notifyListeners();
   }
 
@@ -172,7 +197,7 @@ class NotificationProvider extends ChangeNotifier {
     if (pending == null) return false;
     pending.timer.cancel();
     _allNotifications.insert(pending.index.clamp(0, _allNotifications.length), pending.item);
-    _applyFilters();
+    _archiveChanged();
     notifyListeners();
     return true;
   }
@@ -208,7 +233,7 @@ class NotificationProvider extends ChangeNotifier {
     final success = await _repository.deleteNotification(id);
     if (success) {
       _allNotifications.removeWhere((n) => n.id == id);
-      _applyFilters();
+      _archiveChanged();
       notifyListeners();
     }
   }
@@ -221,28 +246,35 @@ class NotificationProvider extends ChangeNotifier {
       
       // Optimistic update
       _allNotifications[index] = notification.copyWith(isStarred: newStarred);
-      _applyFilters();
+      _archiveChanged();
       notifyListeners();
       
       final success = await _repository.toggleStar(id, newStarred);
       if (!success) {
         // Revert
         _allNotifications[index] = notification;
-        _applyFilters();
+        _archiveChanged();
         notifyListeners();
       }
     }
   }
 
-  Future<void> markAsRead(int id) async {
-    final index = _allNotifications.indexWhere((n) => n.id == id);
-    if (index != -1) {
-      final notification = _allNotifications[index];
-      _allNotifications[index] = notification.copyWith(isRead: true);
-      _applyFilters();
-      notifyListeners();
-      await _repository.markAsRead(id);
+  Future<void> markAsRead(int id) => setRead([id], true);
+
+  /// Marks the notifications with these [ids] read or unread, in one step.
+  Future<void> setRead(Iterable<int> ids, bool isRead) async {
+    final wanted = ids.toSet();
+    final changed = <int>[];
+    for (var i = 0; i < _allNotifications.length; i++) {
+      final n = _allNotifications[i];
+      if (n.isRead == isRead || !wanted.contains(n.id)) continue;
+      _allNotifications[i] = n.copyWith(isRead: isRead);
+      changed.add(n.id);
     }
+    if (changed.isEmpty) return;
+    _archiveChanged();
+    notifyListeners();
+    await _repository.setRead(changed, isRead);
   }
 
   /// Feature 3: Update tags for a notification
@@ -252,7 +284,7 @@ class NotificationProvider extends ChangeNotifier {
       final tagStr = tags.join(',');
       // Optimistic update
       _allNotifications[index] = _allNotifications[index].copyWith(tags: tagStr);
-      _applyFilters();
+      _archiveChanged();
       notifyListeners();
       
       await _repository.updateTags(id, tagStr);
@@ -279,6 +311,16 @@ class NotificationProvider extends ChangeNotifier {
       currentTags.remove(tag);
       await updateTags(id, currentTags);
     }
+  }
+
+  /// The archive itself changed, so everything worked out from it has to be
+  /// worked out again. A filter or a search only needs [_applyFilters].
+  void _archiveChanged() {
+    _conversations = null;
+    _countByApp = null;
+    _appsByActivity = null;
+    _allTags = null;
+    _applyFilters();
   }
 
   void _applyFilters() {
@@ -319,15 +361,14 @@ class NotificationProvider extends ChangeNotifier {
     }
 
     // Search
-    if (_searchQuery.isNotEmpty) {
-      filtered = filtered.where((n) {
-        final title = n.title?.toLowerCase() ?? '';
-        final content = n.content?.toLowerCase() ?? '';
-        final pkg = n.packageName.toLowerCase();
-        final tags = n.tags?.toLowerCase() ?? '';
-        final q = _searchQuery.toLowerCase();
-        return title.contains(q) || content.contains(q) || pkg.contains(q) || tags.contains(q);
-      }).toList();
+    final query = foldText(_searchQuery.trim());
+    if (query.isNotEmpty) {
+      filtered = filtered
+          .where((n) =>
+              n.foldedText.contains(query) ||
+              n.packageName.toLowerCase().contains(query) ||
+              foldText(n.tags ?? '').contains(query))
+          .toList();
     }
 
     // Sort by timestamp desc

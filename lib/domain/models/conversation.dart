@@ -16,20 +16,20 @@ class Conversation {
   /// Oldest first, the way a chat reads.
   final List<NotificationModel> messages;
 
-  const Conversation({required this.packageName, required this.title, required this.messages});
+  /// Several people write in it: bubbles then name their sender.
+  final bool isGroup;
+
+  const Conversation({
+    required this.packageName,
+    required this.title,
+    required this.messages,
+    this.isGroup = false,
+  });
 
   NotificationModel get latest => messages.last;
   int get unreadCount => messages.where((m) => !m.isRead).length;
   int get recalledCount => messages.where((m) => m.isRecalled).length;
   int get photoCount => messages.where((m) => m.hasImage).length;
-
-  /// More than one person wrote in it: bubbles then name their sender.
-  bool get isGroup => senders.length > 1;
-
-  Set<String> get senders => {
-        for (final m in messages)
-          if (m.messagingUser != null && m.messagingUser!.trim().isNotEmpty) m.messagingUser!.trim(),
-      };
 
   String get key => keyFor(packageName, title);
 
@@ -44,40 +44,97 @@ class Conversation {
     return n.category == 'msg' || n.messagingUser != null || KnownApps.isMessaging(n.packageName);
   }
 
-  /// Chat apps add an unread count to a conversation's title as messages pile
-  /// up ("Family (3 messages)", "Aile (2 mesaj)"); without stripping it one
-  /// chat would split into several.
-  static final RegExp _countSuffix = RegExp(r'\s*\(\d+[^()]*\)\s*$');
+  /// How "message" begins in the languages chat apps are used in; the listener
+  /// has the same list (ChatTitle.kt).
+  static const String _message = r'messag|mesaj|ileti(?!\p{L})|nachricht|mensaj|mensag|missatg|bericht|meddeland|'
+      r'melding|besked|viest|wiadomo|zpráv|správ|üzenet|pesan|mesej|tin nhắn|сообщ|повідомл|'
+      r'μηνύμα|رسا|پیام|הודע|संदेश|ข้อความ|メッセージ|消息|訊息|讯息|메시지';
 
-  static String normalizeTitle(String? title, {String? fallback}) {
-    final cleaned = (title ?? '').replaceAll(_countSuffix, '').trim();
-    if (cleaned.isNotEmpty) return cleaned;
-    return (fallback ?? '').trim();
+  /// Chat apps add an unread count to a conversation's title as messages pile
+  /// up ("Family (3 messages)", "Aile (2 mesaj)"); without stripping it one chat
+  /// would split into several. Any other number is part of the name: "Veliler
+  /// (2. sınıf)", "Mezunlar (2019)".
+  static final RegExp _count = RegExp(
+    r'\s*\(\p{Nd}+[^()]*(?:' '$_message' r')[^()]*\)(?=\s*$|:\s)',
+    unicode: true,
+    caseSensitive: false,
+  );
+
+  /// A count without a word, as Telegram writes it on older phones. It could
+  /// also be how a group is called, so it only counts after a person's name.
+  static final RegExp _bareCount = RegExp(r'^\s*\(\d{1,3}\)$');
+
+  static String normalizeTitle(String? title, {String? sender}) {
+    final name = (title ?? '').replaceAll(_count, '').trim();
+    final person = (sender ?? '').trim();
+    if (person.isEmpty) return name;
+    final isPerson = name.isEmpty || name.startsWith(person) && _bareCount.hasMatch(name.substring(person.length));
+    return isPerson ? person : name;
+  }
+
+  /// The group in "Family: Ayşe" or "Family (3 messages): Ayşe" - how Android
+  /// titles a group chat's notification, after whoever wrote last - or null
+  /// when [title] is not one. A name with a colon in it is told apart by
+  /// [senders]: what follows the group must be somebody who writes in this app.
+  static String? _groupIn(String title, Set<String> senders) {
+    if (senders.contains(title)) return null;
+    for (var at = title.indexOf(': '); at > 0; at = title.indexOf(': ', at + 1)) {
+      if (senders.contains(title.substring(at + 2).trim())) {
+        final group = normalizeTitle(title.substring(0, at));
+        return group.isEmpty ? null : group;
+      }
+    }
+    return null;
   }
 
   /// Every conversation in [notifications], the most recently active first.
   static List<Conversation> group(Iterable<NotificationModel> notifications) {
+    final messages = notifications.where(isMessage).toList();
+    // Who writes in each app. Rows kept before 2.0.6 carry the name of whoever
+    // wrote last in the group, not of who wrote that row, so a row's own
+    // sender is not enough to read its title.
+    final senders = <String, Set<String>>{};
+    for (final n in messages) {
+      final sender = n.messagingUser?.trim() ?? '';
+      if (sender.isNotEmpty) (senders[n.packageName] ??= {}).add(sender);
+    }
+
     final byKey = <String, List<NotificationModel>>{};
     final titles = <String, String>{};
-    final packages = <String, String>{};
-    for (final n in notifications) {
-      if (!isMessage(n)) continue;
-      final title = normalizeTitle(n.title, fallback: n.messagingUser);
-      if (title.isEmpty) continue;
+    final groups = <String>{};
+    for (final n in messages) {
+      final name = normalizeTitle(n.title, sender: n.messagingUser);
+      if (name.isEmpty) continue;
+      final writers = senders[n.packageName] ?? const <String>{};
+      final group = _groupIn(name, writers);
+      // A chat with one person can come out as "Ayşe: Ayşe".
+      final isGroup = group != null && name != '$group: $group';
+      final title = group ?? name;
       final key = keyFor(n.packageName, title);
       (byKey[key] ??= []).add(n);
       titles[key] = title;
-      packages[key] = n.packageName;
+      if (isGroup) groups.add(key);
     }
     final conversations = [
-      for (final entry in byKey.entries)
+      for (final MapEntry(:key, :value) in byKey.entries)
         Conversation(
-          packageName: packages[entry.key]!,
-          title: titles[entry.key]!,
-          messages: entry.value..sort((a, b) => a.timestamp.compareTo(b.timestamp)),
+          packageName: value.first.packageName,
+          title: titles[key]!,
+          // Messages of the same second stay in the order they arrived.
+          messages: value
+            ..sort((a, b) {
+              final byTime = a.timestamp.compareTo(b.timestamp);
+              return byTime != 0 ? byTime : a.id.compareTo(b.id);
+            }),
+          isGroup: groups.contains(key) || _writers(value) > 1,
         ),
     ];
     conversations.sort((a, b) => b.latest.timestamp.compareTo(a.latest.timestamp));
     return conversations;
   }
+
+  static int _writers(List<NotificationModel> messages) => {
+        for (final m in messages)
+          if (m.messagingUser?.trim() case final String name when name.isNotEmpty) name,
+      }.length;
 }

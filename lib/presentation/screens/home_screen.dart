@@ -9,6 +9,7 @@ import 'permission_screen.dart';
 import 'app_picker_screen.dart';
 import '../widgets/app_navigation_bar.dart';
 import '../widgets/listener_down_banner.dart';
+import '../providers/app_list_provider.dart';
 import '../providers/listener_status_provider.dart';
 import '../../domain/models/conversation.dart';
 import '../../data/repositories/notification_repository.dart';
@@ -143,6 +144,11 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver, Si
 
   void _onItemTapped(int index) {
     if (index == _selectedIndex) return;
+    if (_screens[index] is AppsScreen) {
+      final archive = context.read<NotificationProvider>();
+      // Nothing to go by before the archive has been read.
+      if (archive.allNotifications.isNotEmpty) context.read<AppListProvider>().arrange(archive.countByApp);
+    }
     setState(() {
       _selectedIndex = index;
     });

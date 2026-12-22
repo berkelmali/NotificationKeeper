@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../domain/models/conversation.dart';
-import '../../domain/models/notification_model.dart';
+import '../../domain/text/text_folding.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../providers/app_registry.dart';
 import '../providers/notification_provider.dart';
 import '../theme/app_tokens.dart';
 import '../util/chat_time.dart';
+import '../util/message_label.dart';
 import '../widgets/app_icon_widget.dart';
 import '../widgets/app_search_field.dart';
 import '../widgets/chat_avatar.dart';
@@ -37,28 +38,25 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
     super.dispose();
   }
 
-  bool _matches(Conversation c) {
+  bool _matches(Conversation c, String query) {
     if (_app != null && c.packageName != _app) return false;
-    final q = _query.trim().toLowerCase();
-    if (q.isEmpty) return true;
-    if (c.title.toLowerCase().contains(q)) return true;
-    return c.messages.any((m) => (m.content ?? '').toLowerCase().contains(q));
+    if (query.isEmpty) return true;
+    return foldText(c.title).contains(query) || c.messages.any((m) => m.foldedText.contains(query));
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final provider = context.watch<NotificationProvider>();
-    final conversations = Conversation.group(
-      provider.allNotifications.where((n) => !provider.isPendingDelete(n.id)),
-    );
+    final conversations = provider.conversations;
     // Apps in the order their latest chat arrived.
     final apps = <String>[];
     for (final c in conversations) {
       if (!apps.contains(c.packageName)) apps.add(c.packageName);
     }
     if (_app != null && !apps.contains(_app)) _app = null;
-    final visible = conversations.where(_matches).toList();
+    final query = foldText(_query.trim());
+    final visible = conversations.where((c) => _matches(c, query)).toList();
 
     return Scaffold(
       body: CustomScrollView(
@@ -150,7 +148,9 @@ class _ConversationTile extends StatelessWidget {
     final locale = Localizations.localeOf(context).toString();
     final time = chatTime(DateTime.fromMillisecondsSinceEpoch(latest.timestamp), DateTime.now(), l10n, locale);
     final app = context.appLabel(c.packageName);
-    final preview = _preview(l10n, latest, c.isGroup);
+    final sender = latest.messagingUser?.trim() ?? '';
+    final message = messagePreview(latest, l10n);
+    final preview = c.isGroup && sender.isNotEmpty ? '$sender: $message' : message;
 
     return Semantics(
       button: true,
@@ -240,16 +240,6 @@ class _ConversationTile extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  static String _preview(AppLocalizations l10n, NotificationModel m, bool group) {
-    var text = (m.content ?? '').trim();
-    // A kept photo already gets an icon; "📷 Photo" from the chat app would
-    // say it twice, and only in the sender's language.
-    if (m.hasImage && (text.isEmpty || (text.startsWith('📷') && text.length <= 24))) text = l10n.chatPhoto;
-    final sender = m.messagingUser?.trim();
-    if (group && sender != null && sender.isNotEmpty) return '$sender: $text';
-    return text;
   }
 }
 

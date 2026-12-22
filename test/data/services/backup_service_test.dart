@@ -69,7 +69,7 @@ void main() {
         case 'restoreNotifications':
           final items = call.arguments['notifications'] as List;
           return {'restored': items.length - alreadyHere, 'skipped': alreadyHere};
-        case 'toggleAppMonitoring':
+        case 'setAppsMonitored':
           return true;
         case 'updateKeywords':
           return true;
