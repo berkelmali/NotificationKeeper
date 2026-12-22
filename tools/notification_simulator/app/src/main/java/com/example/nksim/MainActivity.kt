@@ -70,6 +70,9 @@ class MainActivity : Activity() {
             "text_replace_delete" -> replacedByNotice(id, sender, delayMs)
             "middle_delete" -> deletedFromTheMiddle(id, sender, delayMs)
             "read_elsewhere" -> readElsewhere(id, sender, delayMs)
+            "edit" -> edited(id, sender, delayMs, keepsTime = true)
+            "edit_new_time" -> edited(id, sender, delayMs, keepsTime = false)
+            "reply" -> answered(id, sender, delayMs)
             "progress" -> progressBar(id)
             "media" -> { postPlayer(id); finish() }
             else -> { Log.w(TAG, "unknown action '$action'"); finish() }
@@ -265,6 +268,30 @@ class MainActivity : Activity() {
             { post(id, sender, chat(*messages.toTypedArray())) },
             { post(id, sender, chat(*messages.drop(2).toTypedArray())) },
             { unsend(id) })
+    }
+
+    /** A message the sender corrects: Telegram keeps its time, Signal gives it a new one. */
+    private fun edited(id: Int, sender: String, delayMs: Long, keepsTime: Boolean) {
+        val now = System.currentTimeMillis()
+        val first = message("Yarın geliyor musun?", now - 2000, sender)
+        steps(delayMs,
+            { post(id, sender, chat(first, message("Saat 8'de", now, sender))) },
+            {
+                val time = if (keepsTime) now else System.currentTimeMillis()
+                post(id, sender, chat(first, message("Saat 9'da", time, sender)))
+            })
+    }
+
+    /** The phone's owner answers in the notification: chat apps post that without a sender. */
+    private fun answered(id: Int, sender: String, delayMs: Long) {
+        val now = System.currentTimeMillis()
+        val question = message("Ekmek alır mısın?", now, sender)
+        steps(delayMs,
+            { post(id, sender, chat(question)) },
+            {
+                val answer = Notification.MessagingStyle.Message("Alırım", System.currentTimeMillis(), null as Person?)
+                post(id, sender, chat(question, answer))
+            })
     }
 
     /** A download that is posted again for every tenth. */
