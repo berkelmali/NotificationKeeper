@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:app/data/services/vault_service.dart';
@@ -16,6 +17,9 @@ class _FakeVault extends VaultProvider {
   String? pin;
   int _wrong = 0;
 
+  /// What a wrong PIN costs once there is one, second by second.
+  List<Duration> lockout = [];
+
   @override
   final Duration relockAfter;
 
@@ -26,11 +30,12 @@ class _FakeVault extends VaultProvider {
   bool get biometricEnabled => false;
 
   @override
-  Duration? get lockoutRemaining => null;
+  Future<Duration?> lockoutRemaining() async => lockout.isEmpty ? null : lockout.removeAt(0);
 
   @override
   Future<PinCheck> verifyPin(String candidate) async {
     if (candidate == pin) return const PinCheck(PinCheckResult.ok);
+    if (lockout.isNotEmpty) return PinCheck(PinCheckResult.lockedOut, retryIn: lockout.first);
     _wrong++;
     return PinCheck(PinCheckResult.wrong, attemptsLeft: VaultService.freeAttempts - _wrong);
   }
@@ -70,6 +75,16 @@ void main() {
     test('re-locks after a long time away', () {
       final since = now.subtract(const Duration(hours: 8));
       expect(VaultLockScreen.shouldRelock(since, now), true);
+    });
+
+    test('re-locks when the clock was set back, which says nothing about the time away', () {
+      final since = now.add(const Duration(hours: 1));
+      expect(VaultLockScreen.shouldRelock(since, now), true);
+      expect(VaultLockScreen.shouldRelock(since, now, after: Duration.zero), true);
+      // Set back by just as long as the app was away.
+      final before = now.subtract(const Duration(seconds: 5));
+      expect(VaultLockScreen.shouldRelock(before, now, ran: const Duration(minutes: 20)), true);
+      expect(VaultLockScreen.shouldRelock(before, now, ran: const Duration(seconds: 5)), false);
     });
 
     test('the grace period is short enough to be a real lock, but long enough '
@@ -165,6 +180,25 @@ void main() {
       expect(find.text('Vault locked'), findsNothing);
     });
 
+    testWidgets('counts a lockout down by what the vault says, then takes the PIN again', (tester) async {
+      final vault = _FakeVault(pin: '1234');
+      await pumpApp(tester, vault);
+      vault.lockout = [for (var left = 3; left > 0; left--) Duration(seconds: left)];
+      await enterPin(tester, '9999');
+      expect(find.textContaining('0:03'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(find.textContaining('0:02'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(find.textContaining('0:01'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('0:0'), findsNothing);
+      await enterPin(tester, '1234');
+      expect(find.text('Archive home'), findsOneWidget);
+    });
+
     testWidgets('re-locking also hides a screen left open on top, and unlocking returns to it', (tester) async {
       await pumpApp(tester, _FakeVault(pin: '1234', relockAfter: Duration.zero));
       await enterPin(tester, '1234');
@@ -181,6 +215,44 @@ void main() {
 
       await enterPin(tester, '1234');
       expect(find.text('Recalled photo'), findsOneWidget, reason: 'unlocking returns to the same screen');
+    });
+
+    testWidgets('Back on the lock leaves the app, and closes nothing under it', (tester) async {
+      final calls = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method.startsWith('SystemNavigator')) calls.add('${call.method.split('.').last} ${call.arguments}');
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      final vault = _FakeVault(pin: '1234');
+      final back = LockedBack(vault);
+      tester.binding.addObserver(back);
+      addTearDown(() => tester.binding.removeObserver(back));
+
+      await pumpApp(tester, vault);
+      await enterPin(tester, '1234');
+      navigatorKey.currentState!.push(MaterialPageRoute<void>(
+        builder: (_) => const Scaffold(body: Text('Recalled photo')),
+      ));
+      await tester.pumpAndSettle();
+      calls.clear();
+
+      vault.lockNow();
+      await tester.pump();
+      // From here on Android goes back by itself ...
+      expect(calls, ['setFrameworkHandlesBack false']);
+      // ... and an older one asks.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(calls.last, startsWith('pop'));
+
+      await enterPin(tester, '1234');
+      await tester.pumpAndSettle();
+      expect(calls.last, 'setFrameworkHandlesBack true');
+      expect(find.text('Recalled photo'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Archive home'), findsOneWidget);
     });
 
     testWidgets('a quick trip away does not ask for the PIN again', (tester) async {

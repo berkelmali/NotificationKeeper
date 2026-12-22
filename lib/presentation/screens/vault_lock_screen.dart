@@ -47,13 +47,42 @@ class VaultLockScreen extends StatefulWidget {
   /// Whether an app that went to the background at [since] must unlock again
   /// now. Split out so the timing rule can be tested on its own. A null [since]
   /// means it was never backgrounded while unlocked.
-  static bool shouldRelock(DateTime? since, DateTime now, {Duration after = defaultRelockAfter}) {
+  ///
+  /// The phone's clock can be set back meanwhile, so what a stopwatch [ran] in
+  /// that time counts as well. Alone it would not do: it stands still while the
+  /// phone sleeps.
+  static bool shouldRelock(
+    DateTime? since,
+    DateTime now, {
+    Duration after = defaultRelockAfter,
+    Duration ran = Duration.zero,
+  }) {
     if (since == null) return false;
-    return now.difference(since) >= after;
+    final away = now.difference(since);
+    return away.isNegative || away >= after || ran >= after;
   }
 
   @override
   State<VaultLockScreen> createState() => _VaultLockScreenState();
+}
+
+/// Back on the lock leaves the app. The navigator underneath must not get it: it
+/// would close a screen that nobody can see.
+///
+/// Observers are asked in turn, so this one has to be there before [runApp] adds
+/// the navigator's. Where Android goes back by itself (see
+/// [_VaultLockScreenState._letGoBack]), it does not come to that.
+class LockedBack with WidgetsBindingObserver {
+  final VaultProvider vault;
+
+  LockedBack(this.vault);
+
+  @override
+  Future<bool> didPopRoute() async {
+    if (!vault.locked.value) return false;
+    await SystemNavigator.pop();
+    return true;
+  }
 }
 
 class _VaultLockScreenState extends State<VaultLockScreen> with WidgetsBindingObserver {
@@ -63,6 +92,7 @@ class _VaultLockScreenState extends State<VaultLockScreen> with WidgetsBindingOb
   late bool _locked;
 
   DateTime? _backgroundedAt;
+  final _outOfSight = Stopwatch();
 
   /// Left the app while the lock was showing; ask for the fingerprint again
   /// on the way back, since leaving cancels Android's prompt.
@@ -90,12 +120,16 @@ class _VaultLockScreenState extends State<VaultLockScreen> with WidgetsBindingOb
 
   /// Tells the rest of the app whether it can be seen, and is told to lock.
   late final ValueNotifier<bool> _lockState = context.read<VaultProvider>().locked;
+  late final ValueNotifier<bool> _inFront = context.read<VaultProvider>().inFront;
+
+  /// The app has a screen open that Back closes.
+  bool _canGoBack = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _lockState.value = _locked = _vaultOn;
+    _inFront.value = _lockState.value = _locked = _vaultOn;
     _lockState.addListener(_lockRequested);
     if (_locked) WidgetsBinding.instance.addPostFrameCallback((_) => _onLocked());
   }
@@ -130,7 +164,12 @@ class _VaultLockScreenState extends State<VaultLockScreen> with WidgetsBindingOb
     switch (state) {
       case AppLifecycleState.hidden:
       case AppLifecycleState.paused:
-        _backgroundedAt ??= DateTime.now();
+        if (_backgroundedAt == null) {
+          _backgroundedAt = DateTime.now();
+          _outOfSight
+            ..reset()
+            ..start();
+        }
         break;
       case AppLifecycleState.resumed:
         final since = _backgroundedAt;
@@ -138,7 +177,7 @@ class _VaultLockScreenState extends State<VaultLockScreen> with WidgetsBindingOb
         final enrolling = context.read<VaultProvider>().takeEnrollmentTrip();
         final allowance =
             enrolling ? VaultLockScreen.enrollmentTripAllowance : context.read<VaultProvider>().relockAfter;
-        if (VaultLockScreen.shouldRelock(since, DateTime.now(), after: allowance)) _lock();
+        if (VaultLockScreen.shouldRelock(since, DateTime.now(), after: allowance, ran: _outOfSight.elapsed)) _lock();
         break;
       case AppLifecycleState.inactive:
       case AppLifecycleState.detached:
@@ -151,7 +190,8 @@ class _VaultLockScreenState extends State<VaultLockScreen> with WidgetsBindingOb
       _locked = true;
       _error = null;
     });
-    _lockState.value = true;
+    _inFront.value = _lockState.value = true;
+    _letGoBack();
     WidgetsBinding.instance.addPostFrameCallback((_) => _onLocked(prompt: prompt));
   }
 
@@ -161,7 +201,19 @@ class _VaultLockScreenState extends State<VaultLockScreen> with WidgetsBindingOb
     if (_lockState.value && !_locked && _vaultOn) _lock(prompt: false);
   }
 
-  void _unlock() {
+  /// Back goes to the app's navigator only while the app can be seen. On the
+  /// lock it is Android's, which leaves the app: from Android 13 on, a swipe
+  /// back would otherwise go to every open screen, seen or not.
+  void _letGoBack() => SystemNavigator.setFrameworkHandlesBack(_canGoBack && !_locked);
+
+  bool _onNavigation(NavigationNotification notification) {
+    _canGoBack = notification.canHandlePop;
+    return _locked;
+  }
+
+  /// [first] is what the owner has to deal with before anything else. An alert
+  /// they came from waits for it.
+  Future<void> _unlock({Future<void> Function()? first}) async {
     HapticFeedback.mediumImpact();
     _lockoutTicker?.cancel();
     setState(() {
@@ -171,12 +223,15 @@ class _VaultLockScreenState extends State<VaultLockScreen> with WidgetsBindingOb
       _lockoutLeft = null;
     });
     _lockState.value = false;
+    _letGoBack();
+    if (first != null) await first();
+    if (mounted && !_locked) _inFront.value = false;
   }
 
   Future<void> _onLocked({bool prompt = true}) async {
     if (!mounted) return;
     final vault = context.read<VaultProvider>();
-    _startLockoutTicker(vault.lockoutRemaining);
+    _followLockout();
     if (!prompt) return;
     if (!vault.hasPin) return _legacyUnlock();
     _promptBiometricIfReady();
@@ -224,8 +279,10 @@ class _VaultLockScreenState extends State<VaultLockScreen> with WidgetsBindingOb
       if (mounted) setState(() => _busy = false);
     }
     if (!ok || !mounted) return;
-    _unlock();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _offerPinUpgrade());
+    _unlock(first: () async {
+      await WidgetsBinding.instance.endOfFrame;
+      await _offerPinUpgrade();
+    });
   }
 
   Future<void> _submitPin(String pin) async {
@@ -261,33 +318,26 @@ class _VaultLockScreenState extends State<VaultLockScreen> with WidgetsBindingOb
         setState(() {
           _busy = false;
           _errorSignal++;
+          _lockoutLeft = check.retryIn;
         });
-        _startLockoutTicker(check.retryIn);
+        _followLockout();
         break;
     }
   }
 
-  void _startLockoutTicker(Duration? left) {
+  /// Counts a lockout down. The vault is asked every time: the phone's clock
+  /// can be set meanwhile, and a timer stands still while the phone sleeps.
+  Future<void> _followLockout() async {
+    final left = await context.read<VaultProvider>().lockoutRemaining();
+    if (!mounted || !_locked) return;
     _lockoutTicker?.cancel();
-    if (left == null) {
-      setState(() => _lockoutLeft = null);
-      return;
-    }
-    final until = DateTime.now().add(left);
-    void tick() {
-      final remaining = until.difference(DateTime.now());
-      if (!mounted) return;
+    if (left != _lockoutLeft) {
       setState(() {
-        _lockoutLeft = remaining > Duration.zero ? remaining : null;
-        if (_lockoutLeft == null) {
-          _error = null;
-          _lockoutTicker?.cancel();
-        }
+        _lockoutLeft = left;
+        if (left == null) _error = null;
       });
     }
-
-    tick();
-    _lockoutTicker = Timer.periodic(const Duration(seconds: 1), (_) => tick());
+    if (left != null) _lockoutTicker = Timer(const Duration(seconds: 1), _followLockout);
   }
 
   Future<void> _forgotPin() async {
@@ -315,11 +365,12 @@ class _VaultLockScreenState extends State<VaultLockScreen> with WidgetsBindingOb
 
     // Let them in, then ask for a new PIN. Backing out keeps the old one, so
     // the vault is never switched off by accident.
-    _unlock();
-    final navigator = widget.navigatorKey.currentState;
-    if (navigator == null) return;
-    final changed = await VaultSetupScreen.open(navigator.context, mode: VaultSetupMode.reset);
-    if (changed == true && mounted) _snack(l10n.vaultPinChanged);
+    _unlock(first: () async {
+      final navigator = widget.navigatorKey.currentState;
+      if (navigator == null) return;
+      final changed = await VaultSetupScreen.open(navigator.context, mode: VaultSetupMode.reset);
+      if (changed == true && mounted) _snack(l10n.vaultPinChanged);
+    });
   }
 
   Future<void> _offerPinUpgrade() async {
@@ -401,7 +452,10 @@ class _VaultLockScreenState extends State<VaultLockScreen> with WidgetsBindingOb
           offstage: locked,
           child: TickerMode(
             enabled: !locked,
-            child: ExcludeFocus(excluding: locked, child: widget.child),
+            child: ExcludeFocus(
+              excluding: locked,
+              child: NotificationListener<NavigationNotification>(onNotification: _onNavigation, child: widget.child),
+            ),
           ),
         ),
         if (locked)

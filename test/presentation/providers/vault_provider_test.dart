@@ -12,6 +12,7 @@ void main() {
   late Object? status;
   late Object? unlockOutcome;
   late bool guardCreate;
+  late Map<String, int> uptime;
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -19,6 +20,7 @@ void main() {
     status = 'ready';
     unlockOutcome = 'ok';
     guardCreate = true;
+    uptime = {'start': 3, 'on': 60000};
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
       calls.add(call.method);
@@ -32,6 +34,8 @@ void main() {
         case 'biometricGuardDelete':
         case 'openBiometricEnrollment':
           return true;
+        case 'uptime':
+          return uptime;
       }
       return null;
     });
@@ -122,11 +126,11 @@ void main() {
     for (var i = 0; i < VaultService.freeAttempts; i++) {
       await vault.verifyPin('0000');
     }
-    expect(vault.lockoutRemaining, isNotNull);
+    expect(await vault.lockoutRemaining(), isNotNull);
 
     unlockOutcome = 'ok';
     await vault.unlockWithBiometrics(title: 'Unlock', cancelLabel: 'Use PIN');
-    expect(vault.lockoutRemaining, isNull);
+    expect(await vault.lockoutRemaining(), isNull);
   });
 
   test('a cancelled fingerprint prompt leaves the PIN lockout alone', () async {
@@ -137,7 +141,19 @@ void main() {
     }
     unlockOutcome = 'cancelled';
     await vault.unlockWithBiometrics(title: 'Unlock', cancelLabel: 'Use PIN');
-    expect(vault.lockoutRemaining, isNotNull);
+    expect(await vault.lockoutRemaining(), isNotNull);
+  });
+
+  test('a lockout goes by how long the phone has been on, not by its clock', () async {
+    final vault = await loaded();
+    await vault.setPin('1234');
+    for (var i = 0; i < VaultService.freeAttempts; i++) {
+      await vault.verifyPin('0000');
+    }
+    uptime = {'start': 3, 'on': 70000};
+    expect(await vault.lockoutRemaining(), const Duration(seconds: 20));
+    uptime = {'start': 3, 'on': 90000};
+    expect(await vault.lockoutRemaining(), isNull);
   });
 
   test('a trip to fingerprint settings is reported once, on the way back', () async {

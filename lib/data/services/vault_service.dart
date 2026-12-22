@@ -22,6 +22,10 @@ class PinCheck {
   bool get isOk => result == PinCheckResult.ok;
 }
 
+/// How long the phone has been on, and which start of it that is. Unlike its
+/// clock, nobody can set this.
+typedef Uptime = ({int start, Duration on});
+
 /// The vault PIN: the app's own secret, created when the vault is set up.
 ///
 /// Android does not let apps enrol or store fingerprints - those live in
@@ -38,9 +42,10 @@ class PinCheck {
 /// The vault is an access lock for the app. The archive itself sits in
 /// Android's app-private storage and is not separately encrypted.
 class VaultService {
-  VaultService(this._prefs);
+  VaultService(this._prefs, {required Future<Uptime> Function() uptime}) : _uptime = uptime;
 
   final SharedPreferences _prefs;
+  final Future<Uptime> Function() _uptime;
 
   static const int minPinLength = 4;
   static const int maxPinLength = 8;
@@ -65,7 +70,11 @@ class VaultService {
   static const _kSalt = 'vaultPinSalt';
   static const _kIterations = 'vaultPinIterations';
   static const _kFailed = 'vaultFailedAttempts';
-  static const _kLockedUntil = 'vaultLockedUntil';
+
+  // A lockout: how long it is, and when it began in terms of [Uptime].
+  static const _kLockout = 'vaultLockoutSeconds';
+  static const _kLockoutStart = 'vaultLockoutStart';
+  static const _kLockoutFrom = 'vaultLockoutFrom';
 
   bool get hasPin => _prefs.getString(_kHash) != null;
 
@@ -90,9 +99,8 @@ class VaultService {
   }
 
   /// Checks a PIN, enforcing the attempt limit.
-  Future<PinCheck> verifyPin(String pin, {DateTime? now}) async {
-    final at = now ?? DateTime.now();
-    final wait = lockoutRemaining(at);
+  Future<PinCheck> verifyPin(String pin) async {
+    final wait = await lockoutRemaining();
     if (wait != null) return PinCheck(PinCheckResult.lockedOut, retryIn: wait);
 
     final storedHash = _prefs.getString(_kHash);
@@ -113,18 +121,42 @@ class VaultService {
     if (failed >= freeAttempts) {
       final step = (failed - freeAttempts).clamp(0, lockoutSteps.length - 1);
       final lockout = lockoutSteps[step];
-      await _prefs.setInt(_kLockedUntil, at.add(lockout).millisecondsSinceEpoch);
+      await _lockOut(lockout, await _uptime());
       return PinCheck(PinCheckResult.lockedOut, retryIn: lockout);
     }
     return PinCheck(PinCheckResult.wrong, attemptsLeft: freeAttempts - failed);
   }
 
+  Future<void> _lockOut(Duration lockout, Uptime now) async {
+    await _prefs.setInt(_kLockout, lockout.inSeconds);
+    await _prefs.setInt(_kLockoutStart, now.start);
+    await _prefs.setInt(_kLockoutFrom, now.on.inMilliseconds);
+  }
+
+  Future<void> _endLockout() async {
+    await _prefs.remove(_kLockout);
+    await _prefs.remove(_kLockoutStart);
+    await _prefs.remove(_kLockoutFrom);
+  }
+
   /// Time left on the current lockout, or null when an attempt is allowed.
-  Duration? lockoutRemaining([DateTime? now]) {
-    final until = _prefs.getInt(_kLockedUntil);
-    if (until == null) return null;
-    final left = DateTime.fromMillisecondsSinceEpoch(until).difference(now ?? DateTime.now());
-    return left > Duration.zero ? left : null;
+  ///
+  /// Goes by how long the phone has been on: its clock can be set ahead by
+  /// whoever is holding it. After a restart that says nothing about the time
+  /// before, so a lockout that was not over begins again.
+  Future<Duration?> lockoutRemaining() async {
+    final seconds = _prefs.getInt(_kLockout);
+    if (seconds == null) return null;
+    final lockout = Duration(seconds: seconds);
+    final now = await _uptime();
+    final passed = now.on - Duration(milliseconds: _prefs.getInt(_kLockoutFrom) ?? 0);
+    if (now.start != _prefs.getInt(_kLockoutStart) || passed.isNegative) {
+      await _lockOut(lockout, now);
+      return lockout;
+    }
+    if (passed < lockout) return lockout - passed;
+    await _endLockout();
+    return null;
   }
 
   /// Removes the PIN (vault turned off, or reset after "forgot PIN").
@@ -139,7 +171,7 @@ class VaultService {
   /// proved who they are some other way.
   Future<void> resetAttempts() async {
     await _prefs.remove(_kFailed);
-    await _prefs.remove(_kLockedUntil);
+    await _endLockout();
   }
 
   static Uint8List _randomBytes(int n) {

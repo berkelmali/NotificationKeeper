@@ -27,6 +27,7 @@ void main() async {
   // archive would flash on screen before the lock screen replaced it.
   final vaultProvider = VaultProvider();
   await vaultProvider.load();
+  WidgetsBinding.instance.addObserver(LockedBack(vaultProvider));
 
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 

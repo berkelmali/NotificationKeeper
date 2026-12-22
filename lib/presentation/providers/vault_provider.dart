@@ -74,6 +74,10 @@ class VaultProvider extends ChangeNotifier {
   /// (VaultLockScreen) keeps this up to date, and closes when it is set.
   final ValueNotifier<bool> locked = ValueNotifier(false);
 
+  /// Whether the lock has the screen, or what follows it: a new PIN after
+  /// "forgot PIN". What an alert was tapped for is shown once that is over.
+  final ValueNotifier<bool> inFront = ValueNotifier(false);
+
   void lockNow() => locked.value = true;
 
   /// How long the app may be out of sight before the vault locks again.
@@ -93,13 +97,21 @@ class VaultProvider extends ChangeNotifier {
   /// Biometric unlock is only ever offered on top of a PIN.
   bool get biometricEnabled => hasPin && _biometricEnabled;
 
-  Duration? get lockoutRemaining => _service?.lockoutRemaining();
+  /// How long until the PIN may be tried again, or null when it may be now.
+  Future<Duration?> lockoutRemaining() async => _service?.lockoutRemaining();
 
   Future<void> load() async {
     _prefs = await SharedPreferences.getInstance();
-    _service = VaultService(_prefs!);
+    _service = VaultService(_prefs!, uptime: _uptime);
     _biometricEnabled = _prefs!.getBool(_kBiometric) ?? false;
     notifyListeners();
+  }
+
+  Future<Uptime> _uptime() async {
+    final uptime = await _invoke<Map<Object?, Object?>>('uptime');
+    // Android always has an answer. Without one the clock has to do.
+    if (uptime == null) return (start: 0, on: Duration(milliseconds: DateTime.now().millisecondsSinceEpoch));
+    return (start: uptime['start']! as int, on: Duration(milliseconds: uptime['on']! as int));
   }
 
   VaultService get _vault {

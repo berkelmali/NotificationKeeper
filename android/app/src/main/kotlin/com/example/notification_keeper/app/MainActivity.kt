@@ -4,6 +4,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.view.WindowManager
 import android.os.Bundle
 import android.provider.Settings
@@ -711,6 +712,15 @@ class MainActivity: FlutterFragmentActivity() {
                         val ok = BiometricGuard.create()
                         withContext(Dispatchers.Main) { result.success(ok) }
                     }
+                }
+                // How long the phone has been on, and which start of it this is.
+                "uptime" -> {
+                    result.success(
+                        mapOf(
+                            "start" to Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, 0),
+                            "on" to SystemClock.elapsedRealtime(),
+                        ),
+                    )
                 }
                 "biometricStatus" -> {
                     result.success(BiometricGuard.status(this))
