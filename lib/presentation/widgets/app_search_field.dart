@@ -41,6 +41,9 @@ class AppSearchField extends StatelessWidget {
         textInputAction: TextInputAction.search,
         onChanged: onChanged,
         onSubmitted: onSubmitted,
+        // Or the keyboard would be back whenever a screen that was opened from
+        // here closes.
+        onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
         decoration: InputDecoration(
           hintText: hintText,
           prefixIcon: const Padding(

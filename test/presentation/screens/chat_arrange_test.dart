@@ -106,6 +106,8 @@ void main() {
     await pump(tester);
     await arrange(tester, 'Ayşe', l10n.chatRenameAction);
     expect(find.text(l10n.chatRenameHint('Ayşe')), findsOneWidget);
+    final name = tester.widget<TextField>(find.byType(TextField).last).controller!;
+    expect(name.selection.textInside(name.text), 'Ayşe', reason: 'typing replaces it');
     await tester.enterText(find.byType(TextField).last, 'Ablam');
     await tester.tap(find.text('Kaydet'));
     await tester.pumpAndSettle();
@@ -121,6 +123,15 @@ void main() {
     await tester.enterText(find.byType(TextField), 'ayse');
     await tester.pumpAndSettle();
     expect(listed(tester), ['Ablam', 'Ayşe Yılmaz']);
+    // The keyboard goes with the search, and does not come back with it.
+    expect(tester.testTextInput.isVisible, isTrue);
+    await tester.tap(find.text('Ablam'));
+    await tester.pumpAndSettle();
+    expect(tester.testTextInput.isVisible, isFalse);
+    await back(tester);
+    await back(tester);
+    expect(listed(tester), ['Ablam', 'Ayşe Yılmaz']);
+    expect(tester.testTextInput.isVisible, isFalse);
     await tester.enterText(find.byType(TextField), '');
     await tester.pumpAndSettle();
 

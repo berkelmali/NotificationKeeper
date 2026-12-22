@@ -140,7 +140,9 @@ class _RenameDialog extends StatefulWidget {
 }
 
 class _RenameDialogState extends State<_RenameDialog> {
-  late final _name = TextEditingController(text: widget.chat.name);
+  /// Ready to be typed over: most new names have nothing of the old one.
+  late final _name = TextEditingController(text: widget.chat.name)
+    ..selection = TextSelection(baseOffset: 0, extentOffset: widget.chat.name.length);
 
   @override
   void dispose() {
