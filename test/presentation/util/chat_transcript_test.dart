@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:app/domain/models/chat_book.dart';
 import 'package:app/domain/models/conversation.dart';
 import 'package:app/domain/models/notification_model.dart';
 import 'package:app/l10n/generated/app_localizations_en.dart';
@@ -35,7 +36,8 @@ void main() {
         earlierText: earlier,
       );
 
-  Conversation chat(List<NotificationModel> messages) => Conversation.group(messages).single;
+  Conversation chat(List<NotificationModel> messages, [ChatBook book = const ChatBook()]) =>
+      Conversation.group(messages, book).single;
 
   test('a chat reads day by day, with what became of each message', () {
     final text = chatTranscript(
@@ -45,7 +47,7 @@ void main() {
         message('📷 Fotoğraf', DateTime(2026, 11, 15, 9, 30), image: '/none/a.jpg'),
         message('📷 Çok güzel çıktı!', DateTime(2026, 11, 15, 9, 31), image: '/none/b.jpg'),
       ]),
-      app: 'WhatsApp',
+      apps: 'WhatsApp',
       l10n: AppLocalizationsTr(),
       locale: 'tr',
     );
@@ -70,7 +72,7 @@ WhatsApp · 4 mesaj
         message('Dokuzda', DateTime(2026, 11, 14, 21, 5), earlier: 'Yedide\u001ESekizde'),
         message('Tamam', DateTime(2026, 11, 14, 21, 6), sender: 'Siz', own: true),
       ]),
-      app: 'WhatsApp',
+      apps: 'WhatsApp',
       l10n: AppLocalizationsTr(),
       locale: 'tr',
     );
@@ -90,7 +92,7 @@ WhatsApp · 2 mesaj
         message('Where are you?', DateTime(2026, 11, 14, 21, 5), title: 'Family: Mum', sender: 'Mum'),
         message('Sticker', DateTime(2026, 11, 14, 21, 6), title: 'Family: Dad', sender: 'Dad', image: '/x-cutout.png'),
       ]),
-      app: 'WhatsApp',
+      apps: 'WhatsApp',
       l10n: AppLocalizationsEn(),
       locale: 'en',
     );
@@ -102,6 +104,19 @@ Saturday, November 14, 2026
 21:05  Mum: Where are you?
 21:06  Dad: [Sticker]
 ''');
+  });
+
+  test('a chat goes by the name it was given', () {
+    final text = chatTranscript(
+      chat(
+        [message('Merhaba', DateTime(2026, 11, 14, 21, 5))],
+        const ChatBook().named(Conversation.keyFor('com.whatsapp', 'Ayşe'), 'Ablam'),
+      ),
+      apps: 'WhatsApp, Telegram',
+      l10n: AppLocalizationsTr(),
+      locale: 'tr',
+    );
+    expect(text, startsWith('Ablam\nWhatsApp, Telegram · 1 mesaj\n'));
   });
 
   group('the file is called after the chat', () {

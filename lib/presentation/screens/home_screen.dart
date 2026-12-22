@@ -12,7 +12,6 @@ import '../widgets/app_navigation_bar.dart';
 import '../widgets/listener_down_banner.dart';
 import '../providers/app_list_provider.dart';
 import '../providers/listener_status_provider.dart';
-import '../../domain/models/conversation.dart';
 import '../../domain/models/notification_model.dart';
 import '../../data/repositories/notification_repository.dart';
 import '../../data/services/notification_events.dart';
@@ -232,9 +231,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver, Si
       });
     }
 
-    // Unread messages in chats, for the badge on the Chats tab.
+    // Unread messages in the chats on show, for the badge on the Chats tab.
     final unreadChats = context.select<NotificationProvider, int>(
-      (p) => p.allNotifications.where((n) => !n.isRead && Conversation.isMessage(n)).length,
+      (p) => p.conversations.where((c) => !c.isHidden).fold(0, (sum, c) => sum + c.unreadCount),
     );
 
     final listenerDown = context.select<ListenerStatusProvider, bool>((s) => s.needsAttention);

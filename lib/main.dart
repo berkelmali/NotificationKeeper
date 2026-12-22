@@ -29,12 +29,15 @@ void main() async {
   await vaultProvider.load();
   WidgetsBinding.instance.addObserver(LockedBack(vaultProvider));
 
+  final notificationProvider = NotificationProvider();
+  await notificationProvider.loadBook();
+
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
   runApp(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => NotificationProvider()),
+        ChangeNotifierProvider.value(value: notificationProvider),
         ChangeNotifierProvider(create: (_) => AppListProvider()),
         ChangeNotifierProvider(create: (_) => StatsProvider()),
         ChangeNotifierProvider.value(value: settingsProvider),

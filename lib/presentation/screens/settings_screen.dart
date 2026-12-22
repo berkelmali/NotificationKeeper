@@ -17,6 +17,7 @@ import 'package:permission_handler/permission_handler.dart' show openAppSettings
 import '../../data/services/alert_permission.dart';
 import '../../data/services/device_quirks.dart';
 import '../../data/services/backup_service.dart';
+import '../../domain/models/chat_book.dart';
 import '../../l10n/generated/app_localizations.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -468,7 +469,10 @@ class SettingsScreen extends StatelessWidget {
               Navigator.pop(ctx);
               final success = await repo.deleteAllNotifications();
               if (context.mounted) {
-                if (success) _reloadArchive(context);
+                if (success) {
+                  context.read<NotificationProvider>().arrangeChats(const ChatBook());
+                  _reloadArchive(context);
+                }
                 ScaffoldMessenger.of(
                   context,
                 ).showSnackBar(SnackBar(content: Text(success ? l10n.allNotificationsDeleted : l10n.failedToDelete)));
@@ -517,10 +521,12 @@ class SettingsScreen extends StatelessWidget {
               final passphrase = passphraseController.text.trim();
               final backupService = BackupService(repo);
               final settingsToKeep = context.read<SettingsProvider>().backupSettings;
+              final chatsToKeep = context.read<NotificationProvider>().book;
               try {
                 final path = await backupService.createBackup(
                   passphrase: passphrase.isEmpty ? null : passphrase,
                   settings: settingsToKeep,
+                  chats: chatsToKeep,
                 );
                 if (context.mounted) {
                   await Share.shareXFiles([XFile(path)], subject: l10n.appTitle);
@@ -588,6 +594,8 @@ class SettingsScreen extends StatelessWidget {
               }
               if (context.mounted) {
                 if (restoreResult.isSuccess) {
+                  final archive = context.read<NotificationProvider>();
+                  archive.arrangeChats(archive.book.plus(restoreResult.chats));
                   _reloadArchive(context);
                   // The backup switched its kept apps back on.
                   context.read<AppListProvider>().fetchApps();

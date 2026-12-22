@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:app/presentation/providers/notification_provider.dart';
 
 /// Covers the archive filtering rules, with an emphasis on the Recall Radar
@@ -415,6 +416,32 @@ void main() {
 
       await provider.toggleStar(1);
       expect(identical(provider.conversations, chats), isFalse);
+      provider.dispose();
+    });
+
+    test('stay as they were arranged when the app starts again', () async {
+      SharedPreferences.setMockInitialValues({});
+      final provider = NotificationProvider();
+      await provider.fetchNotifications();
+      final [a, b, c, ...] = provider.conversations;
+      await provider.arrangeChats(provider.book.merged(a.key, b.key).named(a.key, 'Ablam').withPinned(c.key, true));
+      expect(provider.conversations.map((chat) => chat.name).take(2), [c.name, 'Ablam']);
+      expect(provider.chatCalled(b.packageName, b.title)!.name, 'Ablam', reason: 'it is part of that one now');
+      provider.dispose();
+
+      final again = NotificationProvider();
+      await again.loadBook();
+      await again.fetchNotifications();
+      expect(again.conversations.map((chat) => chat.name).take(2), [c.name, 'Ablam']);
+      again.dispose();
+    });
+
+    test('show in their usual order when that cannot be read', () async {
+      SharedPreferences.setMockInitialValues({'chatBook': '{"names": '});
+      final provider = NotificationProvider();
+      await provider.loadBook();
+      await provider.fetchNotifications();
+      expect(provider.conversations, hasLength(5));
       provider.dispose();
     });
   });

@@ -10,6 +10,7 @@ import '../util/chat_time.dart';
 import '../util/message_label.dart';
 import '../widgets/app_icon_widget.dart';
 import '../widgets/app_search_field.dart';
+import '../widgets/chat_arrange_sheet.dart';
 import '../widgets/chat_avatar.dart';
 import '../widgets/highlighted_text.dart';
 import '../widgets/mark_read_button.dart';
@@ -19,6 +20,10 @@ import 'conversation_screen.dart';
 /// Chats: the archive's messages gathered person by person, like the messaging
 /// app they came from - so "what did Mehmet delete?" is two taps, not a scroll
 /// through every battery warning of the day.
+///
+/// A long press on a chat names, pins, merges or hides it. Hidden chats are out
+/// of the way, not secret: they can be opened at the end of the list, and a
+/// search finds them.
 class ConversationsScreen extends StatefulWidget {
   /// Switches to the Apps tab, for the empty state's "Choose apps".
   final VoidCallback? onChooseApps;
@@ -33,6 +38,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
   final _search = TextEditingController();
   String _query = '';
   String? _app;
+  bool _hiddenShown = false;
 
   @override
   void dispose() {
@@ -41,9 +47,8 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
   }
 
   bool _matches(Conversation c, String query) {
-    if (_app != null && c.packageName != _app) return false;
-    if (query.isEmpty) return true;
-    return foldText(c.title).contains(query) || c.latestSaying(query) != null;
+    if (_app != null && !c.packages.contains(_app)) return false;
+    return query.isEmpty || c.isCalled(query) || c.latestSaying(query) != null;
   }
 
   @override
@@ -51,14 +56,17 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
     final l10n = AppLocalizations.of(context)!;
     final provider = context.watch<NotificationProvider>();
     final conversations = provider.conversations;
-    // Apps in the order their latest chat arrived.
-    final apps = <String>[];
-    for (final c in conversations) {
-      if (!apps.contains(c.packageName)) apps.add(c.packageName);
-    }
+    // Apps in the order of their chats.
+    final apps = {for (final c in conversations) ...c.packages};
     if (_app != null && !apps.contains(_app)) _app = null;
     final query = foldText(_query.trim());
-    final visible = conversations.where((c) => _matches(c, query)).toList();
+    final matching = conversations.where((c) => _matches(c, query)).toList();
+    final hidden = query.isEmpty ? matching.where((c) => c.isHidden).toList() : const <Conversation>[];
+    final visible = [
+      ...matching.where((c) => query.isNotEmpty || !c.isHidden),
+      if (_hiddenShown) ...hidden,
+    ];
+    final beforeHidden = _hiddenShown ? visible.length - hidden.length : visible.length;
 
     return Scaffold(
       body: CustomScrollView(
@@ -115,7 +123,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
               hasScrollBody: false,
               child: _EmptyChats(onChooseApps: widget.onChooseApps),
             )
-          else if (visible.isEmpty)
+          else if (matching.isEmpty)
             SliverFillRemaining(
               hasScrollBody: false,
               child: Center(
@@ -131,14 +139,44 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
             )
           else
             SliverList.builder(
-              itemCount: visible.length,
-              itemBuilder: (context, i) => _ConversationTile(conversation: visible[i], search: _query.trim()),
+              itemCount: visible.length + (hidden.isEmpty ? 0 : 1),
+              itemBuilder: (context, i) => hidden.isNotEmpty && i == beforeHidden
+                  ? _HiddenChats(
+                      count: hidden.length,
+                      isShown: _hiddenShown,
+                      onTap: () => setState(() => _hiddenShown = !_hiddenShown),
+                    )
+                  : _ConversationTile(
+                      conversation: visible[hidden.isNotEmpty && i > beforeHidden ? i - 1 : i],
+                      search: _query.trim(),
+                    ),
             ),
           const SliverToBoxAdapter(child: SizedBox(height: Space.lg)),
         ],
       ),
     );
   }
+}
+
+/// Opens and closes the hidden chats, at the end of the list.
+class _HiddenChats extends StatelessWidget {
+  final int count;
+  final bool isShown;
+  final VoidCallback onTap;
+
+  const _HiddenChats({required this.count, required this.isShown, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        expanded: isShown,
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: Space.page),
+          leading: const SizedBox(width: 52, child: Icon(Icons.visibility_off_outlined)),
+          title: Text(AppLocalizations.of(context)!.chatsHiddenCount(count)),
+          trailing: Icon(isShown ? Icons.expand_less_rounded : Icons.expand_more_rounded),
+          onTap: onTap,
+        ),
+      );
 }
 
 class _ConversationTile extends StatelessWidget {
@@ -162,7 +200,6 @@ class _ConversationTile extends StatelessWidget {
     final unread = c.unreadCount;
     final locale = Localizations.localeOf(context).toString();
     final time = chatTime(DateTime.fromMillisecondsSinceEpoch(shown.timestamp), DateTime.now(), l10n, locale);
-    final app = context.appLabel(c.packageName);
     final sender = c.senderOf(shown);
     final message = messagePreview(shown, l10n);
     final line = shown.isOwn
@@ -173,12 +210,14 @@ class _ConversationTile extends StatelessWidget {
     final before = shown.earlierTextSaying(query);
     final preview = before == null ? excerptAround(line, query) : '${l10n.editedBefore}: ${excerptAround(before, query)}';
     void open() => ConversationScreen.open(context, c, messageId: found?.id, query: found == null ? '' : search);
+    void arrange() => ChatArrangeSheet.show(context, c);
 
     return Semantics(
       button: true,
       label: [
-        c.title,
-        app,
+        c.name,
+        context.appLabels(c.packages),
+        if (c.isPinned) l10n.chatPinned,
         if (unread > 0) l10n.chatUnreadCount(unread),
         if (c.recalledCount > 0) l10n.chatDeletedCount(c.recalledCount),
         preview,
@@ -186,13 +225,16 @@ class _ConversationTile extends StatelessWidget {
       ].join(', '),
       excludeSemantics: true,
       onTap: open,
+      onLongPress: arrange,
+      onLongPressHint: l10n.chatArrangeAction,
       child: InkWell(
         onTap: open,
+        onLongPress: arrange,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: Space.page, vertical: Space.md),
           child: Row(
             children: [
-              ChatAvatar(title: c.title, packageName: c.packageName),
+              ChatAvatar(title: c.name, packageName: c.packageName),
               const SizedBox(width: Space.lg),
               Expanded(
                 child: Column(
@@ -202,7 +244,7 @@ class _ConversationTile extends StatelessWidget {
                       children: [
                         Expanded(
                           child: HighlightedText(
-                            c.title,
+                            c.name,
                             query: search,
                             maxLines: 1,
                             style: context.text.titleMedium?.copyWith(
@@ -211,6 +253,10 @@ class _ConversationTile extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: Space.sm),
+                        if (c.isPinned) ...[
+                          Icon(Icons.push_pin_rounded, size: 16, color: cs.onSurfaceVariant),
+                          const SizedBox(width: Space.xs),
+                        ],
                         Text(
                           time,
                           style: context.text.labelMedium?.copyWith(

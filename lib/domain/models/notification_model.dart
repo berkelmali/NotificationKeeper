@@ -81,6 +81,17 @@ class NotificationModel {
     return earlierTexts.reversed.where((t) => foldText(t).contains(query)).firstOrNull;
   }
 
+  /// An address with "http", "www" or a path, or one that ends the way most do.
+  /// What stands after an @ is a mail address.
+  static final RegExp _link = RegExp(
+    r'(?:https?://|www\.)\S'
+    r'|(?<![@\w.-])(?:[a-z0-9-]+\.)+(?:[a-z]{2,}/\S|(?:com|org|gov|edu|io|app)(?:\.[a-z]{2})?(?![\w@]))',
+    caseSensitive: false,
+  );
+
+  /// Whether there is a link in what it says.
+  bool get hasLink => _link.hasMatch(content ?? '');
+
   /// Photo vault: whether a picture from this notification was kept.
   bool get hasImage => imagePath != null && imagePath!.isNotEmpty;
 

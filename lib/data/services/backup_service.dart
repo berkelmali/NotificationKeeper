@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:encrypt/encrypt.dart' as enc;
 import 'package:path_provider/path_provider.dart';
 import 'package:pointycastle/export.dart' as pc;
+import '../../domain/models/chat_book.dart';
 import '../repositories/notification_repository.dart';
 
 /// New feature: real round-trip backup/restore, with optional passphrase-based
@@ -127,11 +128,13 @@ class BackupService {
   ///
   /// [settings] are the Settings-screen choices to carry along (quiet hours,
   /// code shredder, photo vault, alerts); Keyword Radar and cleanup are read
-  /// from the native side as before.
+  /// from the native side as before. [chats] is how the user arranged their
+  /// chats.
   Future<String> createBackup({
     String? passphrase,
     Directory? directoryOverride,
     BackupSettings? settings,
+    ChatBook? chats,
   }) async {
     final notifications = await repository.getAllNotifications();
     final apps = await repository.getMonitoredApps();
@@ -174,6 +177,7 @@ class BackupService {
       'priorityKeywords': keywords,
       'retentionDays': retentionDays,
       if (settings != null) 'settings': settings.toJson(),
+      if (chats != null) 'chats': chats.toJson(),
     };
 
     final jsonString = jsonEncode(backupData);
@@ -318,7 +322,11 @@ class BackupService {
         await repository.setRetentionDays(retentionDays);
       }
 
-      return BackupRestoreResult.success(counts, settings: BackupSettings.fromBackup(data));
+      return BackupRestoreResult.success(
+        counts,
+        settings: BackupSettings.fromBackup(data),
+        chats: ChatBook.fromJson(data['chats']),
+      );
     } catch (e) {
       debugPrint('Restore failed: $e');
       return BackupRestoreResult.failure(RestoreFailure.restoreFailed);
@@ -354,10 +362,24 @@ class BackupRestoreResult {
   /// Null when the restore failed.
   final BackupSettings? settings;
 
-  const BackupRestoreResult._(this.isSuccess, this.restoredCount, this.skippedCount, this.failure, this.settings);
+  /// How the chats were arranged in it: nothing, in a backup from before 2.1.0.
+  final ChatBook chats;
 
-  factory BackupRestoreResult.success(RestoreCounts counts, {BackupSettings? settings}) =>
-      BackupRestoreResult._(true, counts.restored, counts.skipped, null, settings);
+  const BackupRestoreResult._(
+    this.isSuccess,
+    this.restoredCount,
+    this.skippedCount,
+    this.failure,
+    this.settings, [
+    this.chats = const ChatBook(),
+  ]);
+
+  factory BackupRestoreResult.success(
+    RestoreCounts counts, {
+    BackupSettings? settings,
+    ChatBook chats = const ChatBook(),
+  }) =>
+      BackupRestoreResult._(true, counts.restored, counts.skipped, null, settings, chats);
 
   factory BackupRestoreResult.failure(RestoreFailure reason) => BackupRestoreResult._(false, 0, 0, reason, null);
 }

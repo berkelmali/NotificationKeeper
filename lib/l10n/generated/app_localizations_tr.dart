@@ -357,7 +357,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get deleteAllConfirmBody =>
-      'Bu işlem saklanan tüm bildirimleri kalıcı olarak kaldırır. Geri alınamaz.';
+      'Bu işlem saklanan tüm bildirimleri kalıcı olarak kaldırır; sohbetlere verdiğin adlar, birleştirme, sabitleme ve gizleme de silinir. Geri alınamaz.';
 
   @override
   String get allNotificationsDeleted => 'Tüm bildirimler silindi';
@@ -1266,4 +1266,78 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get chatToLatest => 'Son mesaja git';
+
+  @override
+  String get chatArrangeAction => 'Adlandır, sabitle, birleştir…';
+
+  @override
+  String get chatRenameAction => 'Adlandır';
+
+  @override
+  String get chatRenameTitle => 'Bu sohbetin adı';
+
+  @override
+  String chatRenameHint(String title) {
+    return '“$title” adına dönmek için boş bırak.';
+  }
+
+  @override
+  String get chatPinAction => 'En üste sabitle';
+
+  @override
+  String get chatUnpinAction => 'Sabitlemeyi kaldır';
+
+  @override
+  String get chatPinned => 'Sabitlendi';
+
+  @override
+  String get chatMergeAction => 'Başka bir sohbetle birleştir';
+
+  @override
+  String get chatMergeHint =>
+      'Birden fazla uygulamadan ya da numaradan yazan biri için';
+
+  @override
+  String chatMergeTitle(String name) {
+    return '“$name” hangi sohbetle birleşsin?';
+  }
+
+  @override
+  String chatMerged(String other, String name) {
+    return '“$other” artık “$name” sohbetinde';
+  }
+
+  @override
+  String get chatSeparateAction => 'Yeniden ayır';
+
+  @override
+  String chatSeparated(String name) {
+    return '“$name” yeniden ayrıldı';
+  }
+
+  @override
+  String get chatHideAction => 'Listeden gizle';
+
+  @override
+  String get chatHideHint =>
+      'Mesajları saklanmaya devam eder ve aramada çıkar. Gizli sohbetler listenin sonundadır.';
+
+  @override
+  String get chatUnhideAction => 'Listede yeniden göster';
+
+  @override
+  String chatHidden(String name) {
+    return '“$name” gizlendi';
+  }
+
+  @override
+  String chatsHiddenCount(int count) {
+    return '$count gizli sohbet';
+  }
+
+  @override
+  String get chatDeletedMessages => 'Silinen mesajlar';
+
+  @override
+  String get chatLinks => 'Bağlantılar';
 }

@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:app/data/repositories/notification_repository.dart';
 import 'package:app/data/services/backup_service.dart';
+import 'package:app/domain/models/chat_book.dart';
+import 'package:app/domain/models/conversation.dart';
 
 /// Writes with few hash rounds, which are what takes the time. How many the app
 /// uses has a test of its own.
@@ -507,6 +509,21 @@ void main() {
       // Keyword Radar and cleanup come from the native side, as before.
       expect(settings.priorityKeywords, ['urgent', 'invoice']);
       expect(settings.retentionDays, 30);
+    });
+
+    test('a backup carries how the chats were arranged, and one without that brings none', () async {
+      final service = quickBackups();
+      final ayse = Conversation.keyFor('com.whatsapp', 'Ayşe');
+      final book = const ChatBook()
+          .named(ayse, 'Ablam')
+          .merged(ayse, Conversation.keyFor('org.telegram.messenger', 'Ayşe Yılmaz'))
+          .withPinned(ayse, true)
+          .withHidden(Conversation.keyFor('com.whatsapp', 'Aile'), true);
+      final path = await service.createBackup(directoryOverride: tempDir, chats: book);
+      expect((await service.restoreBackup(filePath: path)).chats.toJson(), book.toJson());
+
+      final without = await service.createBackup(directoryOverride: tempDir);
+      expect((await service.restoreBackup(filePath: without)).chats.toJson(), const ChatBook().toJson());
     });
 
     test('a backup made before 2.0.4 brings back its keywords and cleanup, and leaves the rest alone', () async {

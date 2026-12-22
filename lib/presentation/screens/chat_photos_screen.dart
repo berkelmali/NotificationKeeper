@@ -23,8 +23,7 @@ class ChatPhotosScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final key = Conversation.keyFor(packageName, title);
-    final chat = context.watch<NotificationProvider>().conversations.where((c) => c.key == key).firstOrNull;
+    final chat = context.watch<NotificationProvider>().chatCalled(packageName, title);
     final photos = [...?chat?.messages.where((m) => m.hasImage)].reversed.toList();
 
     return Scaffold(
@@ -33,7 +32,12 @@ class ChatPhotosScreen extends StatelessWidget {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.titleMedium),
+            Text(
+              chat?.name ?? title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.text.titleMedium,
+            ),
             Text(
               l10n.chatPhotoCount(photos.length),
               style: context.text.labelMedium?.copyWith(color: context.colors.onSurfaceVariant),

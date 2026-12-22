@@ -358,7 +358,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deleteAllConfirmBody =>
-      'This permanently removes every stored notification. This can\'t be undone.';
+      'This permanently removes every stored notification, and with them how you named, merged, pinned or hid your chats. This can\'t be undone.';
 
   @override
   String get allNotificationsDeleted => 'All notifications deleted';
@@ -1334,4 +1334,84 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatToLatest => 'Go to the latest message';
+
+  @override
+  String get chatArrangeAction => 'Rename, pin, merge…';
+
+  @override
+  String get chatRenameAction => 'Rename';
+
+  @override
+  String get chatRenameTitle => 'Name of this chat';
+
+  @override
+  String chatRenameHint(String title) {
+    return 'Leave it empty to go back to “$title”.';
+  }
+
+  @override
+  String get chatPinAction => 'Pin to the top';
+
+  @override
+  String get chatUnpinAction => 'Unpin';
+
+  @override
+  String get chatPinned => 'Pinned';
+
+  @override
+  String get chatMergeAction => 'Merge with another chat';
+
+  @override
+  String get chatMergeHint =>
+      'For one person who writes from several apps or numbers';
+
+  @override
+  String chatMergeTitle(String name) {
+    return 'Which chat belongs to “$name” as well?';
+  }
+
+  @override
+  String chatMerged(String other, String name) {
+    return '“$other” is part of “$name” now';
+  }
+
+  @override
+  String get chatSeparateAction => 'Separate again';
+
+  @override
+  String chatSeparated(String name) {
+    return '“$name” is separated again';
+  }
+
+  @override
+  String get chatHideAction => 'Hide from the list';
+
+  @override
+  String get chatHideHint =>
+      'Its messages are still saved, and a search finds them. Hidden chats are at the end of the list.';
+
+  @override
+  String get chatUnhideAction => 'Show in the list again';
+
+  @override
+  String chatHidden(String name) {
+    return '“$name” is hidden now';
+  }
+
+  @override
+  String chatsHiddenCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count hidden chats',
+      one: '1 hidden chat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chatDeletedMessages => 'Deleted messages';
+
+  @override
+  String get chatLinks => 'Links';
 }

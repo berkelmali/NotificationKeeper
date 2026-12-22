@@ -1,6 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../data/repositories/notification_repository.dart';
+import '../../domain/models/chat_book.dart';
 import '../../domain/models/conversation.dart';
 import '../../domain/models/notification_model.dart';
 import '../../domain/text/text_folding.dart';
@@ -54,8 +57,45 @@ class NotificationProvider extends ChangeNotifier {
   List<String>? _appsByActivity;
   List<String>? _allTags;
 
-  /// The archive's messages gathered chat by chat, the latest first.
-  List<Conversation> get conversations => _conversations ??= Conversation.group(_allNotifications);
+  /// The archive's messages gathered chat by chat, arranged as the user has
+  /// them.
+  List<Conversation> get conversations => _conversations ??= Conversation.group(_allNotifications, book);
+
+  static const _bookKey = 'chatBook';
+  ChatBook _book = const ChatBook();
+
+  /// The user's names for chats, and which are merged, pinned or hidden.
+  ChatBook get book => _book;
+
+  /// Reads [book]. Before the first list is drawn, or its chats would jump into
+  /// place.
+  Future<void> loadBook() async {
+    final prefs = await SharedPreferences.getInstance();
+    try {
+      _setBook(ChatBook.fromJson(jsonDecode(prefs.getString(_bookKey) ?? '{}')));
+    } on FormatException catch (e) {
+      debugPrint('Chat book not read: $e');
+    }
+  }
+
+  Future<void> arrangeChats(ChatBook book) async {
+    _setBook(book);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_bookKey, jsonEncode(book.toJson()));
+  }
+
+  void _setBook(ChatBook book) {
+    _book = book;
+    _conversations = null;
+    notifyListeners();
+  }
+
+  /// The chat that is called [title] in the app [packageName], or that it was
+  /// merged into.
+  Conversation? chatCalled(String packageName, String title) {
+    final key = book.chatOf(Conversation.keyFor(packageName, title));
+    return conversations.where((c) => c.key == key).firstOrNull;
+  }
 
   /// The chat that has the message with this [id], or null when it is not one.
   Conversation? chatWith(int id) => conversations.where((c) => c.messages.any((m) => m.id == id)).firstOrNull;

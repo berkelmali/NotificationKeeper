@@ -177,6 +177,19 @@ void main() {
     expect(loads, lessThanOrEqualTo(2));
   });
 
+  testWidgets('the tab counts what is unread in the chats on show', (tester) async {
+    await pumpApp(tester);
+    final badge = find.descendant(of: find.byType(NavigationBar), matching: find.byType(Badge));
+    int count() => int.parse(((tester.widget<Badge>(badge.first).label!) as Text).data!);
+    final archive = tester.element(find.byType(MainScreen)).read<NotificationProvider>();
+    final before = count();
+    final chat = archive.conversations.first;
+    expect(before, greaterThan(chat.unreadCount - 1));
+    await archive.arrangeChats(archive.book.withHidden(chat.key, true));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Badge>(badge.first).isLabelVisible ? count() : 0, before - chat.unreadCount);
+  });
+
   testWidgets('after "forgot PIN", the new PIN comes first', (tester) async {
     const unlockPrompt = MethodChannel('plugins.flutter.io/local_auth');
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;

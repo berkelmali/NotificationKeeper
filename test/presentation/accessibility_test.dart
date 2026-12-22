@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:app/domain/models/chat_book.dart';
+import 'package:app/domain/models/conversation.dart';
 import 'package:app/l10n/generated/app_localizations.dart';
 import 'package:app/presentation/providers/app_list_provider.dart';
 import 'package:app/presentation/providers/app_registry.dart';
@@ -16,6 +18,7 @@ import 'package:app/presentation/screens/archive_screen.dart';
 import 'package:app/presentation/screens/chat_photos_screen.dart';
 import 'package:app/presentation/screens/conversation_screen.dart';
 import 'package:app/presentation/screens/conversations_screen.dart';
+import 'package:app/presentation/screens/merge_chat_screen.dart';
 import 'package:app/presentation/screens/settings_screen.dart';
 import 'package:app/presentation/screens/statistics_screen.dart';
 import 'package:app/presentation/theme/app_theme.dart';
@@ -125,7 +128,12 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
   });
 
-  Future<void> pumpScreen(WidgetTester tester, Widget screen, Brightness brightness) async {
+  Future<void> pumpScreen(
+    WidgetTester tester,
+    Widget screen,
+    Brightness brightness, {
+    ChatBook book = const ChatBook(),
+  }) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.75;
     addTearDown(tester.view.reset);
@@ -135,6 +143,7 @@ void main() {
     final apps = AppListProvider();
     final settings = SettingsProvider();
     final vault = VaultProvider();
+    await notificationProvider.arrangeChats(book);
     await notificationProvider.fetchNotifications();
     await stats.fetchStats();
     await apps.fetchApps();
@@ -216,8 +225,58 @@ void main() {
 
   final l10n = lookupAppLocalizations(const Locale('tr'));
 
+  // Mehmet also writes from another number and is pinned, Can is out of sight.
+  final mehmet = Conversation.keyFor('com.whatsapp', 'Mehmet');
+  final arranged = const ChatBook()
+      .merged(mehmet, Conversation.keyFor('com.google.android.apps.messaging', '444-0101'))
+      .named(mehmet, 'Mehmet Usta')
+      .withPinned(mehmet, true)
+      .withHidden(Conversation.keyFor('com.whatsapp', 'Can'), true);
+
   for (final brightness in Brightness.values) {
     group('${brightness.name} theme', () {
+      testWidgets('Arranged chats, and all that arranges them, pass the same checks', (tester) async {
+        await pumpScreen(tester, const ConversationsScreen(), brightness, book: arranged);
+        await tester.tap(find.text(l10n.chatsHiddenCount(1)));
+        await tester.pumpAndSettle();
+        expect(find.text('Can'), findsOneWidget);
+        await audit(tester);
+
+        await tester.longPress(find.text('Mehmet Usta'));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.chatSeparateAction), findsOneWidget);
+        await meetsAllGuidelines(tester);
+        await tester.tap(find.text(l10n.chatRenameAction));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.chatRenameHint('Mehmet')), findsOneWidget);
+        await meetsAllGuidelines(tester);
+        await tester.tap(find.text(l10n.cancelAction));
+        await tester.pumpAndSettle();
+
+        await tester.longPress(find.text('Mehmet Usta'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.chatMergeAction));
+        await tester.pumpAndSettle();
+        expect(find.byType(MergeChatScreen), findsOneWidget);
+        await meetsAllGuidelines(tester);
+      });
+
+      testWidgets('A chat from two apps, and what was deleted in it, pass the same checks', (tester) async {
+        await pumpScreen(
+          tester,
+          const ConversationScreen(packageName: 'com.whatsapp', title: 'Mehmet'),
+          brightness,
+          book: arranged,
+        );
+        await audit(tester);
+        await tester.tap(find.byType(PopupMenuButton<VoidCallback>));
+        await tester.pumpAndSettle();
+        await meetsAllGuidelines(tester);
+        await tester.tap(find.text('${l10n.chatDeletedMessages} (1)'));
+        await tester.pumpAndSettle();
+        await audit(tester);
+      });
+
       testWidgets('What a search in a chat found passes the same checks', (tester) async {
         await pumpScreen(tester, const ConversationScreen(packageName: 'com.whatsapp', title: 'Aile'), brightness);
         await tester.tap(find.byTooltip(l10n.chatSearchAction));

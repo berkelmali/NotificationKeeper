@@ -1,9 +1,14 @@
 import '../apps/known_apps.dart';
 import '../text/text_folding.dart';
+import 'chat_book.dart';
 import 'notification_model.dart';
 
+/// A chat as its app has it.
+typedef AppChat = ({String packageName, String title});
+
 /// One chat: every message notification an app posted under one conversation
-/// title - a person, or a group.
+/// title - a person, or a group. Or several of those, which the user merged
+/// into one (see [ChatBook]).
 ///
 /// Built from the archive rather than stored, so it is always exactly what the
 /// archive holds: delete a message and it leaves its conversation too.
@@ -13,6 +18,15 @@ class Conversation {
   /// The conversation's name as the app showed it: the contact, the group, or
   /// the phone number of an SMS.
   final String title;
+
+  /// What it is called here: the user's own name for it, or [title].
+  final String name;
+
+  /// The chats its messages are from: itself, and those merged into it.
+  final List<AppChat> parts;
+
+  final bool isPinned;
+  final bool isHidden;
 
   /// Oldest first, the way a chat reads.
   final List<NotificationModel> messages;
@@ -25,12 +39,24 @@ class Conversation {
     required this.title,
     required this.messages,
     this.isGroup = false,
-  });
+    String? name,
+    this.parts = const [],
+    this.isPinned = false,
+    this.isHidden = false,
+  }) : name = name ?? title;
 
   NotificationModel get latest => messages.last;
   int get unreadCount => messages.where((m) => !m.isRead).length;
   int get recalledCount => messages.where((m) => m.isRecalled).length;
   int get photoCount => messages.where((m) => m.hasImage).length;
+
+  /// The apps its messages are from.
+  List<String> get packages => {packageName, for (final p in parts) p.packageName}.toList();
+
+  bool get isMerged => parts.any((p) => keyFor(p.packageName, p.title) != key);
+
+  /// Whether [query] (see [foldText]) is in its name, here or in its apps.
+  bool isCalled(String query) => [name, title, for (final p in parts) p.title].any((n) => foldText(n).contains(query));
 
   /// The messages [query] (see [foldText]) is in: in what they say or, where
   /// several people write, in who said it.
@@ -56,7 +82,12 @@ class Conversation {
 
   String get key => keyFor(packageName, title);
 
-  static String keyFor(String packageName, String title) => '$packageName\u0000$title';
+  static String keyFor(String packageName, String title) => '$packageName${ChatBook.separator}$title';
+
+  static AppChat _appChat(String key) {
+    final at = key.indexOf(ChatBook.separator);
+    return (packageName: key.substring(0, at), title: key.substring(at + 1));
+  }
 
   /// Whether a notification is a message from a person, rather than an app
   /// telling you something. Android marks messages with the "msg" category;
@@ -110,8 +141,9 @@ class Conversation {
     return null;
   }
 
-  /// Every conversation in [notifications], the most recently active first.
-  static List<Conversation> group(Iterable<NotificationModel> notifications) {
+  /// Every conversation in [notifications], arranged as the user has them in
+  /// their [book]: pinned ones first, then the most recently active.
+  static List<Conversation> group(Iterable<NotificationModel> notifications, [ChatBook book = const ChatBook()]) {
     final messages = notifications.where(isMessage).toList();
     // Who writes in each app. Rows kept before 2.0.6 carry the name of whoever
     // wrote last in the group, not of who wrote that row, so a row's own
@@ -123,7 +155,6 @@ class Conversation {
     }
 
     final byKey = <String, List<NotificationModel>>{};
-    final titles = <String, String>{};
     final groups = <String>{};
     for (final n in messages) {
       // The owner's own name says nothing about whose chat it is.
@@ -136,24 +167,40 @@ class Conversation {
       final title = group ?? name;
       final key = keyFor(n.packageName, title);
       (byKey[key] ??= []).add(n);
-      titles[key] = title;
       if (isGroup) groups.add(key);
     }
+
+    final chats = <String, List<String>>{};
+    for (final MapEntry(:key, value: messages) in byKey.entries) {
+      // Decided before chats are merged: one person who is called something else
+      // in every app makes no group.
+      if (_writers(messages) > 1) groups.add(key);
+      final chat = book.chatOf(key);
+      final parts = chats[chat] ??= [];
+      parts.insert(key == chat ? 0 : parts.length, key);
+    }
     final conversations = [
-      for (final MapEntry(:key, :value) in byKey.entries)
+      for (final MapEntry(:key, value: parts) in chats.entries)
         Conversation(
-          packageName: value.first.packageName,
-          title: titles[key]!,
+          packageName: _appChat(key).packageName,
+          title: _appChat(key).title,
+          name: book.names[key],
+          parts: [for (final part in parts) _appChat(part)],
           // Messages of the same second stay in the order they arrived.
-          messages: value
+          messages: [for (final part in parts) ...byKey[part]!]
             ..sort((a, b) {
               final byTime = a.timestamp.compareTo(b.timestamp);
               return byTime != 0 ? byTime : a.id.compareTo(b.id);
             }),
-          isGroup: groups.contains(key) || _writers(value) > 1,
+          isGroup: parts.any(groups.contains),
+          isPinned: book.pinned.contains(key),
+          isHidden: book.hidden.contains(key),
         ),
     ];
-    conversations.sort((a, b) => b.latest.timestamp.compareTo(a.latest.timestamp));
+    conversations.sort((a, b) {
+      if (a.isPinned != b.isPinned) return a.isPinned ? -1 : 1;
+      return b.latest.timestamp.compareTo(a.latest.timestamp);
+    });
     return conversations;
   }
 

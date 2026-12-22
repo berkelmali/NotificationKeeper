@@ -11,15 +11,15 @@ import 'message_label.dart';
 /// Days are written out. "Today" says nothing to whoever reads the file later.
 String chatTranscript(
   Conversation chat, {
-  required String app,
+  required String apps,
   required AppLocalizations l10n,
   required String locale,
 }) {
   final day = DateFormat.yMMMMEEEEd(locale);
   final time = DateFormat.Hm(locale);
   final text = StringBuffer()
-    ..writeln(chat.title)
-    ..writeln('$app · ${l10n.chatMessageCount(chat.messages.length)}');
+    ..writeln(chat.name)
+    ..writeln('$apps · ${l10n.chatMessageCount(chat.messages.length)}');
   DateTime? previous;
   for (final m in chat.messages) {
     final at = DateTime.fromMillisecondsSinceEpoch(m.timestamp);

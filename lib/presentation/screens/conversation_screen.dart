@@ -35,7 +35,8 @@ import '../widgets/notification_detail_sheet.dart';
 ///
 /// It can be searched, and opened at one message: what a search found, or what
 /// an alert was about, is shown where it was said, between what came before it
-/// and after.
+/// and after. What was deleted, and what has a link in it, can be seen on its
+/// own ([ChatExcerpt]).
 class ConversationScreen extends StatefulWidget {
   final String packageName;
   final String title;
@@ -101,6 +102,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
   bool _searching = false;
 
   _Target? _target;
+
+  /// What is shown of the chat instead of all of it.
+  ChatExcerpt? _excerpt;
   bool _tinted = false;
   Timer? _tint;
 
@@ -149,12 +153,16 @@ class _ConversationScreenState extends State<ConversationScreen> {
     setState(() => _searching = true);
   }
 
-  void _closeSearch() => setState(() => _searching = false);
+  void _showWhole() => setState(() {
+        _searching = false;
+        _excerpt = null;
+      });
 
   /// Opens the chat at a message, tinted for a moment so that it is found at a
   /// glance.
   void _goTo(int messageId) {
     _searching = false;
+    _excerpt = null;
     _startAt(null);
     _target = _Target(messageId);
     _tinted = true;
@@ -208,18 +216,13 @@ class _ConversationScreenState extends State<ConversationScreen> {
         Scrollable.ensureVisible(bubble, alignment: isTall ? 1 : 0.5);
         return;
       }
-      final chat = _find(context.read<NotificationProvider>());
+      final chat = context.read<NotificationProvider>().chatCalled(widget.packageName, widget.title);
       if (chat == null || !chat.messages.any((m) => m.id == target.messageId)) return; // Deleted since.
       // Not laid out yet, so it is further up (see _list).
       if (tries == 0 || position.pixels >= position.maxScrollExtent) return;
       position.jumpTo(math.min(position.pixels + position.viewportDimension, position.maxScrollExtent));
       _center(target, tries: tries - 1);
     });
-  }
-
-  Conversation? _find(NotificationProvider provider) {
-    final key = Conversation.keyFor(widget.packageName, widget.title);
-    return provider.conversations.where((c) => c.key == key).firstOrNull;
   }
 
   void _onSeen(NotificationModel message) {
@@ -238,7 +241,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
       final seen = _seen;
       if (!mounted || !_inFront || seen == null) return;
       final provider = context.read<NotificationProvider>();
-      final messages = _find(provider)?.messages ?? const <NotificationModel>[];
+      final messages =
+          provider.chatCalled(widget.packageName, widget.title)?.messages ?? const <NotificationModel>[];
       provider.setRead([for (final m in messages) if (!m.isRead && !m.isAfter(seen)) m.id], true);
     });
   }
@@ -251,36 +255,43 @@ class _ConversationScreenState extends State<ConversationScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<NotificationProvider>();
-    final chat = _find(provider);
+    final chat = provider.chatCalled(widget.packageName, widget.title);
     final messages = chat?.messages ?? const <NotificationModel>[];
     _settle(messages);
     _inFront = TickerMode.valuesOf(context).enabled && (ModalRoute.isCurrentOf(context) ?? true);
     _markRead();
     final searching = _searching && chat != null;
     final query = searching ? foldText(_search.text.trim()) : '';
+    final excerpt = chat == null ? null : _excerpt;
+    final isWhole = query.isEmpty && excerpt == null;
 
     return PopScope(
-      // Back leaves the search first, then the chat.
-      canPop: !searching,
+      // Back leaves the search or the excerpt first, then the chat.
+      canPop: !searching && excerpt == null,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _closeSearch();
+        if (!didPop) _showWhole();
       },
       child: Scaffold(
-        appBar: searching ? _searchBar() : _titleBar(chat),
+        appBar: searching
+            ? _searchBar()
+            : excerpt != null
+                ? _excerptBar(chat!, excerpt)
+                : _titleBar(chat),
         body: Stack(
           fit: StackFit.expand,
           children: [
             // Stays where it was under what a search finds, but lends no photo
             // to it: the same photo may be in both.
             Visibility(
-              visible: query.isEmpty,
+              visible: isWhole,
               maintainState: true,
               child: HeroMode(
-                enabled: query.isEmpty,
+                enabled: isWhole,
                 child: chat == null ? const SizedBox.shrink() : _whole(chat),
               ),
             ),
             if (searching && query.isNotEmpty) _found(chat, query),
+            if (excerpt != null) _list(chat!, chat.messages.where(excerpt.has).toList()),
           ],
         ),
       ),
@@ -289,19 +300,23 @@ class _ConversationScreenState extends State<ConversationScreen> {
 
   AppBar _titleBar(Conversation? chat) {
     final l10n = AppLocalizations.of(context)!;
+    final name = chat?.name ?? widget.title;
     return AppBar(
       titleSpacing: 0,
       title: Row(
         children: [
-          ChatAvatar(title: widget.title, packageName: widget.packageName, size: 40),
+          ChatAvatar(title: name, packageName: widget.packageName, size: 40),
           const SizedBox(width: Space.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.titleMedium),
+                Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.titleMedium),
                 Text(
-                  '${context.appLabel(widget.packageName)} · ${l10n.chatMessageCount(chat?.messages.length ?? 0)}',
+                  [
+                    context.appLabels(chat?.packages ?? [widget.packageName]),
+                    l10n.chatMessageCount(chat?.messages.length ?? 0),
+                  ].join(' · '),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: context.text.labelMedium?.copyWith(color: context.colors.onSurfaceVariant),
@@ -319,22 +334,44 @@ class _ConversationScreenState extends State<ConversationScreen> {
                 icon: const Icon(Icons.search_rounded),
                 onPressed: _openSearch,
               ),
-              ChatMenu(chat: chat),
+              ChatMenu(chat: chat, onExcerpt: (excerpt) => setState(() => _excerpt = excerpt)),
             ],
     );
   }
+
+  AppBar _excerptBar(Conversation chat, ChatExcerpt excerpt) {
+    final l10n = AppLocalizations.of(context)!;
+    return AppBar(
+      titleSpacing: 0,
+      leading: _wholeButton(),
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(excerpt.label(l10n), maxLines: 1, overflow: TextOverflow.ellipsis, style: context.text.titleMedium),
+          Text(
+            chat.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: context.text.labelMedium?.copyWith(color: context.colors.onSurfaceVariant),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Leads back to the whole chat, where the chat's own arrow leaves it.
+  Widget _wholeButton() => IconButton(
+        tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+        icon: const BackButtonIcon(),
+        onPressed: _showWhole,
+      );
 
   AppBar _searchBar() {
     final l10n = AppLocalizations.of(context)!;
     return AppBar(
       toolbarHeight: 72,
       titleSpacing: 0,
-      // Closes the search, where the chat's own arrow leaves the chat.
-      leading: IconButton(
-        tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-        icon: const BackButtonIcon(),
-        onPressed: _closeSearch,
-      ),
+      leading: _wholeButton(),
       title: Padding(
         padding: const EdgeInsets.only(right: Space.page),
         child: AppSearchField(
@@ -355,7 +392,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
             onNotification: (n) => _onScrolled(n.metrics),
             child: NotificationListener<ScrollUpdateNotification>(
               onNotification: (n) => _onScrolled(n.metrics),
-              child: _list(chat, chat.messages, target: _target),
+              child: _list(chat, chat.messages, isWhole: true),
             ),
           ),
           PositionedDirectional(
@@ -394,15 +431,18 @@ class _ConversationScreenState extends State<ConversationScreen> {
     );
   }
 
-  /// [messages] of [chat] from the bottom up, the way a chat reads.
+  /// [messages] of [chat] from the bottom up, the way a chat reads. A tap on one
+  /// opens its details or, when they are not the [isWhole] chat, shows it there.
   ///
   /// The list starts from the message at [_start] and reaches both ways, so one
   /// far back in a long chat is there at once, without everything after it being
   /// laid out first.
-  Widget _list(Conversation chat, List<NotificationModel> messages, {_Target? target, String query = ''}) {
+  Widget _list(Conversation chat, List<NotificationModel> messages, {bool isWhole = false, String query = ''}) {
     final l10n = AppLocalizations.of(context)!;
     final locale = Localizations.localeOf(context).toString();
     final now = DateTime.now();
+    final target = isWhole ? _target : null;
+    final hasSeveralApps = chat.packages.length > 1;
 
     // Newest first, because the list is reversed: it opens at the bottom, on
     // the latest message, the way a chat does.
@@ -419,36 +459,37 @@ class _ConversationScreenState extends State<ConversationScreen> {
       final item = items[i];
       if (item is String) return _DaySeparator(label: item);
       final m = item as NotificationModel;
-      // In a group, name the sender when the speaker changes - and always in
-      // what a search found, where the messages around it are missing.
+      // In a group, name the sender when the speaker changes - and always
+      // where the messages around it are missing.
       final next = i + 1 < items.length && items[i + 1] is NotificationModel ? items[i + 1] as NotificationModel : null;
       final sender = chat.senderOf(m);
-      final sameAsBefore = query.isEmpty && next != null && chat.senderOf(next) == sender;
+      final sameAsBefore = isWhole && next != null && chat.senderOf(next) == sender;
       final isTarget = target?.messageId == m.id;
       final bubble = _Bubble(
         key: isTarget ? target!.bubble : null,
         message: m,
         sender: sameAsBefore ? null : sender,
+        app: hasSeveralApps ? context.appLabel(m.packageName) : null,
         tinted: isTarget && _tinted,
         query: query,
-        onTap: query.isEmpty
+        onTap: isWhole
             ? () => NotificationDetailSheet.show(context, m, inChat: true)
             : () => setState(() => _goTo(m.id)),
       );
-      return query.isEmpty ? _Seen(onSeen: () => _onSeen(m), child: bubble) : bubble;
+      return isWhole ? _Seen(onSeen: () => _onSeen(m), child: bubble) : bubble;
     }
 
     // Rows from the start on are laid out upwards from the bottom of the screen,
     // the ones before it downwards, out of sight. There has to be a screen full
     // of rows above it, or the beginning of the chat would open on empty space.
     final screenful = (MediaQuery.sizeOf(context).height / _lowestRow).ceil();
-    final from = query.isEmpty ? _start : null;
+    final from = isWhole ? _start : null;
     final at = from == null ? 0 : items.indexWhere((i) => i is NotificationModel && !i.isAfter(from));
     final start = math.max(0, math.min(at < 0 ? items.length : at, items.length - screenful));
 
     // Clear of the gesture bar: Android draws apps edge to edge.
     final bottom = Space.lg + MediaQuery.paddingOf(context).bottom;
-    if (query.isEmpty) {
+    if (isWhole) {
       // That space is under the latest message. When one arrives below the
       // screen it moves down there, and nothing on the screen may move with it.
       if (_drawn == _listKey && _hadBelow != start > 0 && _scroll.hasClients) {
@@ -459,8 +500,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
     }
     const fromStart = ValueKey('from start');
     return CustomScrollView(
-      key: query.isEmpty ? ObjectKey(_listKey) : null,
-      controller: query.isEmpty ? _scroll : null,
+      key: isWhole ? ObjectKey(_listKey) : null,
+      controller: isWhole ? _scroll : null,
       reverse: true,
       center: fromStart,
       slivers: [
@@ -572,6 +613,9 @@ class _Bubble extends StatelessWidget {
   /// Who wrote it, where that has to be said.
   final String? sender;
 
+  /// Where it was written, in a chat that has messages from several apps.
+  final String? app;
+
   /// The message the chat was opened at stands out for a moment.
   final bool tinted;
 
@@ -583,6 +627,7 @@ class _Bubble extends StatelessWidget {
     super.key,
     required this.message,
     required this.sender,
+    required this.app,
     required this.tinted,
     required this.query,
     required this.onTap,
@@ -720,6 +765,7 @@ class _Bubble extends StatelessWidget {
                           const SizedBox(width: Space.xs),
                         ],
                         if (m.isStarred) Icon(Icons.star_rounded, size: 16, color: ink ?? cs.primary),
+                        if (app != null) Text('$app ·', style: context.text.labelMedium?.copyWith(color: muted)),
                         Text(
                           time,
                           style: context.text.labelMedium?.copyWith(color: muted),

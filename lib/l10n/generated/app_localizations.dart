@@ -737,7 +737,7 @@ abstract class AppLocalizations {
   /// No description provided for @deleteAllConfirmBody.
   ///
   /// In en, this message translates to:
-  /// **'This permanently removes every stored notification. This can\'t be undone.'**
+  /// **'This permanently removes every stored notification, and with them how you named, merged, pinned or hid your chats. This can\'t be undone.'**
   String get deleteAllConfirmBody;
 
   /// No description provided for @allNotificationsDeleted.
@@ -2239,6 +2239,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Go to the latest message'**
   String get chatToLatest;
+
+  /// No description provided for @chatArrangeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename, pin, merge…'**
+  String get chatArrangeAction;
+
+  /// No description provided for @chatRenameAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get chatRenameAction;
+
+  /// No description provided for @chatRenameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Name of this chat'**
+  String get chatRenameTitle;
+
+  /// No description provided for @chatRenameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave it empty to go back to “{title}”.'**
+  String chatRenameHint(String title);
+
+  /// No description provided for @chatPinAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin to the top'**
+  String get chatPinAction;
+
+  /// No description provided for @chatUnpinAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin'**
+  String get chatUnpinAction;
+
+  /// No description provided for @chatPinned.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned'**
+  String get chatPinned;
+
+  /// No description provided for @chatMergeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge with another chat'**
+  String get chatMergeAction;
+
+  /// No description provided for @chatMergeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'For one person who writes from several apps or numbers'**
+  String get chatMergeHint;
+
+  /// No description provided for @chatMergeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Which chat belongs to “{name}” as well?'**
+  String chatMergeTitle(String name);
+
+  /// No description provided for @chatMerged.
+  ///
+  /// In en, this message translates to:
+  /// **'“{other}” is part of “{name}” now'**
+  String chatMerged(String other, String name);
+
+  /// No description provided for @chatSeparateAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Separate again'**
+  String get chatSeparateAction;
+
+  /// No description provided for @chatSeparated.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” is separated again'**
+  String chatSeparated(String name);
+
+  /// No description provided for @chatHideAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide from the list'**
+  String get chatHideAction;
+
+  /// No description provided for @chatHideHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Its messages are still saved, and a search finds them. Hidden chats are at the end of the list.'**
+  String get chatHideHint;
+
+  /// No description provided for @chatUnhideAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Show in the list again'**
+  String get chatUnhideAction;
+
+  /// No description provided for @chatHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” is hidden now'**
+  String chatHidden(String name);
+
+  /// No description provided for @chatsHiddenCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 hidden chat} other{{count} hidden chats}}'**
+  String chatsHiddenCount(int count);
+
+  /// No description provided for @chatDeletedMessages.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted messages'**
+  String get chatDeletedMessages;
+
+  /// No description provided for @chatLinks.
+  ///
+  /// In en, this message translates to:
+  /// **'Links'**
+  String get chatLinks;
 }
 
 class _AppLocalizationsDelegate

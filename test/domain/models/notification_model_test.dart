@@ -223,6 +223,41 @@ void main() {
       expect(copy.extractedCode, original.extractedCode);
     });
   });
+
+  test('hasLink knows an address, and what only looks like one', () {
+    bool has(String text) => NotificationModel(
+          id: 1,
+          packageName: 'a',
+          content: text,
+          timestamp: 1,
+          isGroupSummary: false,
+        ).hasLink;
+    for (final text in [
+      'https://example.org',
+      'Bak: http://192.168.1.5/kapi',
+      'www.turkiye.gov.tr adresinden',
+      'Kargon: aras.link/a1B2',
+      't.me/kanal',
+      'trendyol.com',
+      'Ayrıntı e-devlet.gov.tr.',
+      'BANKA.COM.TR adresini aç',
+    ]) {
+      expect(has(text), isTrue, reason: text);
+    }
+    for (final text in [
+      'Merhaba',
+      'Saat 15.30 ya da 16.00',
+      'Tamam.Olur',
+      'ali@gmail.com',
+      'ali.veli@firma.com.tr yaz',
+      'Fiyat 1.250/ay',
+      'gel.net konuşalım',
+      'sonuc.computer',
+      '',
+    ]) {
+      expect(has(text), isFalse, reason: text);
+    }
+  });
 }
 
 /// Small helper to build a valid model without repeating every required
