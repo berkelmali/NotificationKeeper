@@ -1803,3 +1803,53 @@ da siliyor. Bu sürüm onları da saklıyor.
 | Kotlin birim testleri | **198/198 geçti** (önce 185) |
 | Emülatör (Android 16) | 2.2.0'ın üstüne kuruldu, arşiv ve sohbet düzeni yerinde. Yanıt, kural, özet, hatırlatma, kod düğmesi, yedek alma ve geri yükleme, gizli uygulama, yanlış PIN, panonun boşalması, inen ses kaydı ve gönderenin sildiği belge denendi |
 | Yedek görüntüleyici | Android'in yazdığı şifreli dosyayı açtı; yanlış parolayı reddetti |
+
+---
+
+# Faz 24 — Sürüm 2.5.1: Ölçülen tanıma, iPhone'da okuma
+
+Kodları, kargoları ve harcamaları kurallar tanıyor. Ne kadar doğru tanıdıklarını
+ilk kez ölçtüm: gerçekçi 74 mesajın 53'ünü doğru okuyorlardı. Gerçek kodların
+26'sından 25'ini buluyorlardı, ama kod olmayan 14 sayının 10'unu da kod sanıyorlardı.
+Kod imhası açıksa bu, iade kodunun ya da müşteri numarasının silinmesi demekti.
+
+## A. Tanıma
+
+- İade, gönderi, posta, kampanya, referans, hata ve PNR kodları ile müşteri, üye,
+  poliçe ve sipariş numaraları artık tek kullanımlık kod sayılmıyor
+- "4821 rakamlarını girin" ve "onay numaranız" artık kod
+- "Çekilmiştir", "ödenmiştir", "harcadın", "nakit çekim" gibi yazılan harcamalar
+  görülüyor. Ödeme onayı için gelen şifre mesajı, puan kampanyası, taksitlendirme
+  ve maaş harcama sayılmıyor
+- "Kargoya teslim edildi" ve "kuryeye verildi" artık teslim edilmiş görünmüyor.
+  PTT tanınıyor
+
+## B. Nasıl ölçtüm
+
+Kurallara dokunmadan önce ikinci bir küme yazdım (45 mesaj) ve düzeltmeden sonra
+bir kez ölçtüm: **%58'den %82'ye**. Güvenilecek sayı bu; kalan yanlışları da
+düzelttiğim için bugünkü 119 mesajın hepsinin geçmesi bir başarı ölçüsü değil,
+bir daha bozulmasın diye duran bir sınav. Mesajları ben yazdım, gerçek telefondan
+toplanmadı.
+
+Bir model eğitmedim: uygun etiketli veri yok, mesajları toplamak uygulamanın
+sözüne ters, model de yanıldığında nedenini söyleyemiyor.
+
+## C. iPhone'da okuma
+
+- Yedek görüntüleyici telefona uydu: önce sohbetler, dokununca mesajlar
+- Bir siteden açılınca ana ekrana eklenebiliyor ve internetsiz çalışıyor
+- Başka uygulamaya geçince örtülüyor, beş dakika sonra kapanıyor
+- Sayfanın bir yere bağlanma izni yok; yedek cihazdan çıkmıyor
+
+Uygulamanın kendisinin iPhone sürümü yok: iOS bir uygulamaya yalnızca kendi
+bildirimlerini gösteriyor, saklanacak bir şey olmuyor.
+
+## D. Doğrulama
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
+| `flutter test` | **565 geçti** (önce 508) |
+| Kotlin birim testleri | **199/199 geçti** (önce 198) |
+| Görüntüleyici, telefon boyutunda (Chromium) | 306 kayıtlık yedeği açtı, sunucu kapalıyken de. Yanlış parolayı reddetti; dışarı bağlanma denemeleri engellendi. Gerçek iPhone'da ve Safari'de denenmedi |

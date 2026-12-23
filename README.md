@@ -8,7 +8,7 @@
 *Built with Flutter, Kotlin, Room DB and Material 3.*
 
 [![CI](https://github.com/berkelmali/NotificationKeeper/actions/workflows/ci.yml/badge.svg)](https://github.com/berkelmali/NotificationKeeper/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-2.5.0-6366F1)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.5.1-6366F1)](CHANGELOG.md)
 [![GitHub License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Dart SDK](https://img.shields.io/badge/Dart%20SDK-%5E3.10.7-02569B?logo=dart)](https://dart.dev)
 [![Kotlin](https://img.shields.io/badge/Kotlin-Android-7F52FF?logo=kotlin)](https://kotlinlang.org)
@@ -130,7 +130,8 @@ Four tabs, each answering one question:
 ### 💾 9. Backup, Restore & Export
 - **Encrypted Round-Trip Backups**: Export your entire archive to a portable `.nkbackup` file, together with the kept apps and the settings: Keyword Radar, cleanup, quiet hours, code shredder, photo vault and alerts, how the chats are named, merged, pinned and hidden, and the rules. Restoring puts them all back, in Settings too; backups from earlier versions still restore what they carry.
 - **Automatic Backup**: Daily, weekly or monthly, into a folder you pick in Android's own folder picker, without the app being open. Always encrypted; the last five of this phone are kept. If that folder is one your cloud or computer app keeps in step, the copy leaves the phone, and still without this app having internet access. A notification says so when it can no longer be written.
-- **Read It on a Computer**: [`tools/backup_viewer/index.html`](tools/backup_viewer/index.html) opens a backup in the browser: chats, search, deleted messages, CSV and print. One file, nothing to install, and the page itself forbids the browser any network access.
+- **Read It on a Computer or an iPhone**: [`tools/backup_viewer`](tools/backup_viewer/index.html) opens a backup in the browser: chats, search, deleted messages, CSV and print. Nothing to install: on a computer `index.html` is enough. Served from a site, *Add to Home Screen* keeps it on an iPhone, where it also opens without internet, is covered while another app is in front, and closes after five minutes away. The page forbids the browser any connection, so the backup stays on the device.
+- **No iPhone Version of the App**: iOS shows an app only its own notifications, so there is nothing there to keep. What an iPhone can do is read what an Android phone kept.
 - **AES-256-CBC Encryption, Authenticated**: Optional passphrase protection, with the keys stretched through PBKDF2-HMAC-SHA256 over a per-file random salt, and an HMAC-SHA256 over the whole file: a backup changed in any way is refused before anything is restored.
 - **No Duplicates**: Restoring the same backup twice — or onto the phone it came from — adds nothing; the message says how many were already there.
 - **Data Export**: Export notification records to **CSV** or **JSON** for external audits or spreadsheets. A cell that a spreadsheet would read as a formula (starting with `=`, `+`, `-` or `@`) is written as plain text, since notification text comes from other apps. Excel opens the CSV with Turkish letters and emoji intact.
@@ -390,7 +391,7 @@ NotificationKeeper/
 │   └── main.dart                                   # App entrypoint & theme initialization
 ├── test/                                           # Automated unit and widget tests
 ├── tools/notification_simulator/                   # Test app that posts & unsends photo messages
-├── tools/backup_viewer/index.html                  # Reads a backup in a browser, offline
+├── tools/backup_viewer/                            # Reads a backup in a browser or on an iPhone, offline
 ├── .github/workflows/ci.yml                        # CI: analyze, tests, Kotlin unit tests
 ├── pubspec.yaml                                    # Dependencies & asset declarations
 ├── LICENSE                                         # MIT License
@@ -436,6 +437,7 @@ Test suite includes:
 - **`listener_status_provider_test.dart`**: Nothing happens while Android delivers; a dropped listener is bound again; the warning shows only when that did not help, clears as soon as Android binds, and stays away while notification access is off.
 - **`accessibility_test.dart`**: The design audit — Chats, a chat with a deleted message, Notifications, Apps, Statistics, Settings, the notifications-not-arriving banner, and a group with an emoji, a deletion and a photo, each rendered in the dark and the light theme in Turkish with realistic data, against Flutter's text-contrast (WCAG AA), 48 dp touch-target and tap-label guidelines.
 - **`privacy_test.dart`**: Hidden apps are nowhere until they are asked for and gone again at once, also one that was deleted and brought back; the automatic backup wants a long enough password twice, and tells no folder picked from one that cannot be written to; a link nothing opens is copied; this month's spending next to last month's.
+- **`message_samples_test.dart`** / **`MessageSamplesTest.kt`**: 119 messages in the style of banks, carriers and sign-ins (`test/fixtures/messages.tsv`), half of them traps: return codes, postcodes, customer numbers, offers. One that the app reads wrongly belongs in that file first, and then the rule is changed.
 - **`cards_test.dart`** / **`text_links_test.dart`**: What carriers and banks write, in Turkish and English, and what only looks like it: refunds, refusals, limits, friends who owe money; links without the sentence's punctuation, phone numbers, IBANs whose check digits are right.
 - **`archive_test.dart`** / **`search_query_test.dart`** / **`tools_test.dart`**: Search filters in English and Turkish, tapped or typed; picking several, one undo for all; answering through the notification, and keeping what was typed when it is gone; the week in Statistics.
 - **`rule_test.dart`** / **`rules_test.dart`** / **`reminder_test.dart`**: What a rule fits, over midnight too; making, switching off, deleting and bringing back one; the digest and its times; when a reminder can be set for.
