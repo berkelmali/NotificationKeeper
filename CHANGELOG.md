@@ -1887,3 +1887,28 @@ giriliyor.
 | `flutter test` | **570 geçti** (önce 565) |
 | Kotlin birim testleri | **199/199 geçti** |
 | Emülatör (Android 16) | 2.5.1'in üstüne kuruldu; kilit, açılışı, tanıtım sayfaları ve baloncuklar denendi |
+
+---
+
+# Faz 26 — Sürüm 2.6.1: Hareketli çıkartmalar
+
+Gerçek WhatsApp sohbetinde denerken çıktı: hareketli çıkartma duruyordu, bazı
+resimlerin ise yalnızca adı vardı.
+
+- Hareketli çıkartmalar ve GIF'ler artık oynuyor. Önceden yalnızca ilk kareleri
+  saklanıyordu; eskiler öyle kalıyor. Telefonda animasyonlar kapalıysa duruyorlar
+- WhatsApp bir resmi bildirimine koymamışsa sohbetin üstünde bir öneri çıkıyor:
+  klasörünü seçersen indirdiği dosya saklanıyor, o gün gelenler de aranıyor
+- "Bir çıkartma gönderdi" yazısı resmin altında tekrar etmiyor
+- Klasör seçiliyken art arda gelen iki çıkartmadan ikincisi, birincinin dosyasını
+  alabiliyordu
+- Sınır: gönderenin sildiği, ancak mesajın bildirimi hâlâ ekrandayken
+  anlaşılabiliyor. Sohbeti açınca bildirim kapanıyor ve sonrasını Android
+  bildirmiyor. Sohbetin menüsündeki "Silinen mesajlar" boşken bunu artık söylüyor
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
+| `flutter test` | **574 geçti** (önce 570) |
+| Kotlin birim testleri | **203/203 geçti** (önce 199) |
+| Emülatör (Android 16) | Hareketli çıkartma oynadı; bildirimde olmayan fotoğraf, klasör seçilince geriye dönük geldi |

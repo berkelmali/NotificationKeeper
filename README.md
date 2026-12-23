@@ -8,7 +8,7 @@
 *Built with Flutter, Kotlin, Room DB and Material 3.*
 
 [![CI](https://github.com/berkelmali/NotificationKeeper/actions/workflows/ci.yml/badge.svg)](https://github.com/berkelmali/NotificationKeeper/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-2.6.0-6366F1)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.6.1-6366F1)](CHANGELOG.md)
 [![GitHub License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Dart SDK](https://img.shields.io/badge/Dart%20SDK-%5E3.10.7-02569B?logo=dart)](https://dart.dev)
 [![Kotlin](https://img.shields.io/badge/Kotlin-Android-7F52FF?logo=kotlin)](https://kotlinlang.org)
@@ -157,6 +157,7 @@ Four tabs, each answering one question:
 - **Still Readable in the Chat**: In Chats, the deleted message keeps its place in the conversation, outlined and marked with how long it lasted (*Deleted by sender after 14 s*) — photo included.
 - **What It Said Before**: A message its sender edits stays one message, marked *Edited*. A tap shows what it said before, every version of it, and a search finds those words too.
 - **Reading Is Not Deleting**: Messages that leave from the top of a chat, or several at once, were read on another device, and a chat you have just opened from here was read by you. An SMS cannot be taken back, so the phone's SMS app is left out.
+- **While It Shows**: A deletion can only be noticed while the notification is still there. Once the chat was opened in its app, Android says nothing about what is deleted later; the chat's menu says so when it has nothing to list.
 - **Honest by Design**: Apps also cancel their own notifications innocently. When a chat comes back without a message or with a notice in its place, the alert says it was deleted; when the whole notification merely disappeared within a minute, it says the message **may** have been deleted. Somebody can also just write *Message deleted*: a line that cannot be traced to a message is kept like any other.
 - **Answer from Here**: While the notification a message came with is still in the phone's shade, the chat has a field to answer it. The answer goes out through that notification, the way Android's own quick reply does; once it is gone, the field says so and keeps what was typed.
 
