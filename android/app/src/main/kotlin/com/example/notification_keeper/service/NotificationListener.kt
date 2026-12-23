@@ -6,6 +6,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Person
+import android.app.RemoteInput
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -470,6 +471,9 @@ class NotificationListener : NotificationListenerService() {
     /** Takes a notification out of the shade; a test puts something else here. */
     internal var clear: (String) -> Unit = { cancelNotification(it) }
 
+    /** What is in the shade; likewise. */
+    internal var showing: () -> Array<StatusBarNotification>? = { activeNotifications }
+
     /** Keeps the file a chat message was posted with. */
     private suspend fun keepFile(row: Saved) {
         val (uri, type) = row.item.bundle?.let(imageStore::fileOf) ?: return
@@ -632,6 +636,21 @@ class NotificationListener : NotificationListenerService() {
             }
             Log.d(TAG, "Caught up on the shade: ${shade.size} showing, $saved new")
             DownloadedMedia.takeAll(applicationContext)
+        }
+    }
+
+    /** The action that answers the chat [row] is from, in the notification that shows it. */
+    private fun answerTo(row: NotificationEntity): Notification.Action? {
+        val chat = try {
+            showing().orEmpty().firstOrNull { sbn ->
+                sbn.packageName == row.packageName &&
+                    itemsOf(sbn).any { it.title == row.title && (it.text == row.content || it.time == row.timestamp) }
+            }
+        } catch (e: Exception) {
+            null // Android took the listener away meanwhile.
+        } ?: return null
+        return chat.notification.actions.orEmpty().firstOrNull { action ->
+            action.remoteInputs?.any { it.allowFreeFormInput } == true
         }
     }
 
@@ -1146,7 +1165,7 @@ class NotificationListener : NotificationListenerService() {
 
         /** The listener Android is delivering to right now, if any. */
         @Volatile
-        private var instance: NotificationListener? = null
+        internal var instance: NotificationListener? = null
 
         /** When this app last sent the user to another one, by package. */
         private val opened = ConcurrentHashMap<String, Long>()
@@ -1166,6 +1185,26 @@ class NotificationListener : NotificationListenerService() {
          */
         fun catchUp() {
             instance?.catchUpOnShade()
+        }
+
+        /** Whether the notification [row] came with is still there and takes an answer. */
+        fun canReply(row: NotificationEntity): Boolean = instance?.answerTo(row) != null
+
+        /** Answers [row] through its notification, as typing there does. False when it is gone. */
+        fun reply(context: Context, row: NotificationEntity, text: String): Boolean {
+            val action = instance?.answerTo(row) ?: return false
+            val inputs = action.remoteInputs
+            val results = Bundle().apply {
+                inputs.filter { it.allowFreeFormInput }.forEach { putCharSequence(it.resultKey, text) }
+            }
+            val intent = Intent().addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
+            RemoteInput.addResultsToIntent(inputs, intent, results)
+            return try {
+                action.actionIntent.send(context, 0, intent)
+                true
+            } catch (e: PendingIntent.CanceledException) {
+                false
+            }
         }
 
         /**

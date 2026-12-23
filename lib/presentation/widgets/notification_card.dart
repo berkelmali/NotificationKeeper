@@ -13,12 +13,16 @@ import 'kept_picture.dart';
 /// and time on one line, two lines of text, then the app's name and what is
 /// special about it - deleted by its sender, a code, a tag - each said in
 /// words, never by colour alone. Unread rows are bold with a dot. Swipe left
-/// to delete (with undo); long-press copies the text.
+/// to delete (with undo), right to star.
 class NotificationCard extends StatelessWidget {
   final NotificationModel notification;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final VoidCallback? onDismissed;
+
+  /// A swipe to the right.
+  final VoidCallback? onStarred;
+  final bool picked;
   final int index;
 
   const NotificationCard({
@@ -27,6 +31,8 @@ class NotificationCard extends StatelessWidget {
     this.onTap,
     this.onLongPress,
     this.onDismissed,
+    this.onStarred,
+    this.picked = false,
     this.index = 0,
   });
 
@@ -100,7 +106,8 @@ class NotificationCard extends StatelessWidget {
 
     Widget row = MergeSemantics(
       child: Material(
-        type: MaterialType.transparency,
+        type: picked ? MaterialType.canvas : MaterialType.transparency,
+        color: picked ? cs.secondaryContainer.withValues(alpha: 0.6) : null,
         child: InkWell(
           onTap: onTap,
           onLongPress: onLongPress,
@@ -109,7 +116,14 @@ class NotificationCard extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                AppIconWidget(packageName: n.packageName, appName: appName, size: 40),
+                if (picked)
+                  CircleAvatar(
+                    radius: 20,
+                    backgroundColor: cs.primary,
+                    child: Icon(Icons.check_rounded, color: cs.onPrimary, semanticLabel: l10n.pickedLabel),
+                  )
+                else
+                  AppIconWidget(packageName: n.packageName, appName: appName, size: 40),
                 const SizedBox(width: Space.lg),
                 Expanded(
                   child: Column(
@@ -193,9 +207,24 @@ class NotificationCard extends StatelessWidget {
     if (onDismissed != null) {
       row = Dismissible(
         key: Key('notification_${n.id}'),
-        direction: DismissDirection.endToStart,
+        direction: onStarred == null ? DismissDirection.endToStart : DismissDirection.horizontal,
+        // A star leaves the row where it is.
+        confirmDismiss: (direction) async {
+          if (direction == DismissDirection.endToStart) return true;
+          onStarred?.call();
+          return false;
+        },
         onDismissed: (_) => onDismissed?.call(),
         background: Container(
+          color: cs.primaryContainer,
+          alignment: Alignment.centerLeft,
+          padding: const EdgeInsets.only(left: Space.xl),
+          child: Icon(
+            n.isStarred ? Icons.star_outline_rounded : Icons.star_rounded,
+            color: cs.onPrimaryContainer,
+          ),
+        ),
+        secondaryBackground: Container(
           color: cs.errorContainer,
           alignment: Alignment.centerRight,
           padding: const EdgeInsets.only(right: Space.xl),

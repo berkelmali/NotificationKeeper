@@ -36,4 +36,16 @@
         <item quantity="other">%d bildirim bekletildi</item>
     </plurals>
     <string name="digest_body">Hepsini görmek için dokun</string>
+
+    <!-- The last code, in Quick Settings and as a widget -->
+    <string name="tile_code">Son kodu kopyala</string>
+    <string name="code_none">Yeni kod yok</string>
+    <string name="widget_code_tap">Kopyalamak için dokun</string>
+    <string name="widget_code_locked">Kilitli</string>
+    <string name="widget_code_description">Son doğrulama kodunu kopyalar. Kod hiç gösterilmez.</string>
+
+    <!-- A long press on the icon -->
+    <string name="shortcut_search">Ara</string>
+    <string name="shortcut_deleted">Silinenler</string>
+    <string name="shortcut_gallery">Galeri</string>
 </resources>

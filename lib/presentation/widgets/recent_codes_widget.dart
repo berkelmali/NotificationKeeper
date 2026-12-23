@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import '../../data/repositories/tools_repository.dart';
 import '../../data/services/sensitive_clipboard.dart';
 import '../../domain/models/notification_model.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../providers/app_registry.dart';
+import '../providers/notification_provider.dart';
 import '../theme/app_tokens.dart';
 
 /// Recently captured verification codes, in a row above the archive, so a code
@@ -13,7 +16,35 @@ import '../theme/app_tokens.dart';
 class RecentCodesWidget extends StatelessWidget {
   final List<NotificationModel> notifications;
 
-  const RecentCodesWidget({super.key, required this.notifications});
+  /// How long the code shredder leaves a code; 0 while it is off.
+  final int shredMinutes;
+
+  const RecentCodesWidget({super.key, required this.notifications, this.shredMinutes = 0});
+
+  Future<void> _shredAll(BuildContext context, List<NotificationModel> codes) async {
+    final l10n = AppLocalizations.of(context)!;
+    final messenger = ScaffoldMessenger.of(context);
+    final provider = context.read<NotificationProvider>();
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.shredAllTitle(codes.length)),
+        content: Text(l10n.shredAllBody),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.cancelAction)),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: ctx.colors.error),
+            child: Text(l10n.shredAllAction),
+          ),
+        ],
+      ),
+    );
+    if (sure != true) return;
+    await const ToolsRepository().shredAllCodes();
+    await provider.fetchNotifications(silent: true);
+    messenger.showSnackBar(SnackBar(content: Text(l10n.shredAllDone)));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -49,12 +80,16 @@ class RecentCodesWidget extends StatelessWidget {
                     style: context.text.labelMedium?.copyWith(color: cs.onSurfaceVariant),
                   ),
                 ),
+                IconButton(
+                  tooltip: l10n.shredAllAction,
+                  icon: const Icon(Icons.local_fire_department_outlined),
+                  onPressed: () => _shredAll(context, codes),
+                ),
               ],
             ),
           ),
-          const SizedBox(height: Space.sm),
           SizedBox(
-            height: 64,
+            height: 72,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: Space.page),
@@ -66,6 +101,12 @@ class RecentCodesWidget extends StatelessWidget {
                   key: ValueKey('${n.id}_${n.extractedCode}'),
                   code: n.extractedCode!,
                   appLabel: context.appLabel(n.packageName),
+                  minutesLeft: shredMinutes == 0
+                      ? null
+                      : DateTime.fromMillisecondsSinceEpoch(n.timestamp)
+                          .add(Duration(minutes: shredMinutes))
+                          .difference(DateTime.now())
+                          .inMinutes,
                 );
               },
             ),
@@ -80,7 +121,10 @@ class _CodeChip extends StatefulWidget {
   final String code;
   final String appLabel;
 
-  const _CodeChip({super.key, required this.code, required this.appLabel});
+  /// Until the shredder takes it, or null while that is off.
+  final int? minutesLeft;
+
+  const _CodeChip({super.key, required this.code, required this.appLabel, this.minutesLeft});
 
   @override
   State<_CodeChip> createState() => _CodeChipState();
@@ -120,7 +164,10 @@ class _CodeChipState extends State<_CodeChip> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                widget.appLabel,
+                switch (widget.minutesLeft) {
+                  null => widget.appLabel,
+                  final left => '${widget.appLabel} · ${AppLocalizations.of(context)!.codeMinutesLeft(left < 1 ? 1 : left)}',
+                },
                 style: context.text.labelMedium?.copyWith(color: cs.onSecondaryContainer),
               ),
               Row(

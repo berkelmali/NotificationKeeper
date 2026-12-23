@@ -77,8 +77,12 @@ class NotificationKeeperApp extends StatelessWidget {
           navigatorKey: _navigatorKey,
           title: 'Notification Keeper',
           debugShowCheckedModeBanner: false,
-          theme: AppTheme.lightTheme,
-          darkTheme: AppTheme.darkTheme,
+          theme: AppTheme.themeFor(Brightness.light, seed: settings.wallpaperColor),
+          darkTheme: AppTheme.themeFor(
+            Brightness.dark,
+            seed: settings.wallpaperColor,
+            black: settings.blackTheme,
+          ),
           themeMode: settings.themeMode,
           // New feature: multi-language support. locale: null means "follow
           // the device's system language" (falls back to English if the

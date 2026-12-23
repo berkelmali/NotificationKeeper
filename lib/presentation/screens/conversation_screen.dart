@@ -23,6 +23,7 @@ import '../widgets/highlighted_text.dart';
 import '../widgets/kept_file_tile.dart';
 import '../widgets/kept_picture.dart';
 import '../widgets/notification_detail_sheet.dart';
+import '../widgets/reply_bar.dart';
 
 /// One conversation read like a chat: bubbles oldest to newest, a label between
 /// days, photos inline, and a message its sender deleted marked as such - the
@@ -299,6 +300,13 @@ class _ConversationScreenState extends State<ConversationScreen> {
             : excerpt != null
                 ? _excerptBar(chat!, excerpt)
                 : _titleBar(chat),
+        bottomNavigationBar: switch (chat?.messages.where((n) => !n.isOwn).lastOrNull) {
+          final latest? when isWhole => Padding(
+              padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+              child: ReplyBar(message: latest),
+            ),
+          _ => null,
+        },
         body: Stack(
           fit: StackFit.expand,
           children: [

@@ -14,6 +14,7 @@ object OpenRequest {
     private const val EXTRA_PLACE = "open_place"
 
     // The places in the app that something outside it leads to.
+    // Others are named in res/xml/shortcuts.xml.
     const val DIGEST = "digest"
 
     /**

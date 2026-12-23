@@ -115,6 +115,7 @@ class NotificationWidgetProvider : AppWidgetProvider() {
                 }
                 context.sendBroadcast(intent)
             }
+            CodeWidgetProvider.requestUpdate(context)
         }
     }
 }

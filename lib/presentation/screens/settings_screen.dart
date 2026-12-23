@@ -75,6 +75,7 @@ class SettingsScreen extends StatelessWidget {
                               ).textTheme.bodySmall?.copyWith(color: context.colors.onSurfaceVariant, height: 1.5),
                             ),
                           ),
+                          const _ClearClipboardSwitch(),
                         ],
                       ),
                     );
@@ -100,7 +101,7 @@ class SettingsScreen extends StatelessWidget {
                     onTap: () => CaptureLogScreen.open(context),
                   ),
                 ),
-                const _XiaomiKeepRunningCard(),
+                const _KeepRunningCard(),
                 SectionHeader(title: l10n.sectionAlerts),
                 _KeywordRadarCard(repo: repo),
                 const SizedBox(height: 12),
@@ -817,6 +818,22 @@ class _AppearanceCard extends StatelessWidget {
               onSelectionChanged: (selection) => settings.setThemeMode(selection.first),
             ),
           ),
+          if (settings.themeMode != ThemeMode.light)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l10n.blackThemeTitle),
+              subtitle: Text(l10n.blackThemeSubtitle),
+              value: settings.blackTheme,
+              onChanged: settings.setBlackTheme,
+            ),
+          if (settings.hasSystemColor)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l10n.wallpaperColorTitle),
+              subtitle: Text(l10n.wallpaperColorSubtitle),
+              value: settings.useWallpaperColor,
+              onChanged: settings.setUseWallpaperColor,
+            ),
           const SizedBox(height: Space.lg),
           Text(l10n.sectionLanguage, style: label),
           const SizedBox(height: Space.sm),
@@ -949,26 +966,62 @@ class _AlertsBlockedNote extends StatelessWidget {
   }
 }
 
-/// Only on Xiaomi, Redmi and POCO phones: MIUI and HyperOS stop apps without
-/// Autostart in the background, and the notification listener with them -
-/// access stays on, but nothing is delivered any more.
-class _XiaomiKeepRunningCard extends StatefulWidget {
-  const _XiaomiKeepRunningCard();
+/// Empties the clipboard a minute after a code was copied.
+class _ClearClipboardSwitch extends StatefulWidget {
+  const _ClearClipboardSwitch();
 
   @override
-  State<_XiaomiKeepRunningCard> createState() => _XiaomiKeepRunningCardState();
+  State<_ClearClipboardSwitch> createState() => _ClearClipboardSwitchState();
 }
 
-class _XiaomiKeepRunningCardState extends State<_XiaomiKeepRunningCard> {
-  late final Future<bool> _xiaomi = const DeviceQuirks().isXiaomiFamily();
+class _ClearClipboardSwitchState extends State<_ClearClipboardSwitch> {
+  bool _on = false;
+
+  @override
+  void initState() {
+    super.initState();
+    const ToolsRepository().clearClipboard().then((on) {
+      if (mounted) setState(() => _on = on);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    return FutureBuilder<bool>(
-      future: _xiaomi,
+    return SwitchListTile(
+      secondary: TileIcon(Icons.content_paste_off_rounded, tone: _on ? TileTone.active : TileTone.neutral),
+      title: Text(l10n.clearClipboardTitle),
+      subtitle: Text(l10n.clearClipboardSubtitle, style: context.text.bodySmall),
+      value: _on,
+      onChanged: (on) {
+        setState(() => _on = on);
+        const ToolsRepository().setClearClipboard(on);
+      },
+    );
+  }
+}
+
+/// Only on phones whose maker stops apps in the background, and the
+/// notification listener with them - access stays on, but nothing is delivered
+/// any more. What to change differs by maker.
+class _KeepRunningCard extends StatefulWidget {
+  const _KeepRunningCard();
+
+  @override
+  State<_KeepRunningCard> createState() => _KeepRunningCardState();
+}
+
+class _KeepRunningCardState extends State<_KeepRunningCard> {
+  late final Future<PhoneMaker?> _maker = const DeviceQuirks().maker();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return FutureBuilder<PhoneMaker?>(
+      future: _maker,
       builder: (context, snapshot) {
-        if (snapshot.data != true) return const SizedBox.shrink();
+        final maker = snapshot.data;
+        if (maker == null) return const SizedBox.shrink();
         return Padding(
           padding: const EdgeInsets.only(top: Space.md),
           child: AppCard(
@@ -976,7 +1029,7 @@ class _XiaomiKeepRunningCardState extends State<_XiaomiKeepRunningCard> {
             child: SettingsTile(
               icon: Icons.battery_charging_full_rounded,
               title: l10n.keepRunningTitle,
-              subtitle: l10n.keepRunningBody,
+              subtitle: maker.whatToChange(l10n),
               onTap: openAppSettings,
             ),
           ),

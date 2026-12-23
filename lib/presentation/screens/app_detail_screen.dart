@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../domain/models/app_info_model.dart';
 import '../../domain/models/notification_model.dart';
+import '../../domain/text/search_query.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../providers/app_list_provider.dart';
 import '../providers/notification_provider.dart';
@@ -10,6 +11,7 @@ import '../util/chat_time.dart';
 import '../util/copy_notification.dart';
 import '../util/open_app.dart';
 import '../widgets/app_icon_widget.dart';
+import '../widgets/app_search_field.dart';
 import '../widgets/date_header.dart';
 import '../widgets/notification_card.dart';
 import '../widgets/notification_detail_sheet.dart';
@@ -20,11 +22,52 @@ import '../widgets/notification_detail_sheet.dart';
 /// went stale (a star or a read in the details did not show here), and its
 /// "undo" only reloaded a row that was already gone from the database. Now a
 /// delete is the same real, undoable delete as everywhere else.
-class AppDetailScreen extends StatelessWidget {
+class AppDetailScreen extends StatefulWidget {
   final String packageName;
   final String appName;
 
   const AppDetailScreen({super.key, required this.packageName, required this.appName});
+
+  @override
+  State<AppDetailScreen> createState() => _AppDetailScreenState();
+}
+
+class _AppDetailScreenState extends State<AppDetailScreen> {
+  final _search = TextEditingController();
+
+  String get packageName => widget.packageName;
+  String get appName => widget.appName;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _deleteAll(NotificationProvider provider, int count) async {
+    final l10n = AppLocalizations.of(context)!;
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.appDeleteAllTitle(appName)),
+        content: Text(l10n.appDeleteAllBody(count)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.cancelAction)),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: ctx.colors.error),
+            child: Text(l10n.deleteAllAction),
+          ),
+        ],
+      ),
+    );
+    if (sure != true) return;
+    await provider.deleteFrom(packageName);
+    navigator.pop();
+    messenger.showSnackBar(SnackBar(content: Text(l10n.selectionDeleted(count))));
+  }
 
   static String _dayLabel(AppLocalizations l10n, DateTime date, DateTime now) {
     final days = daysAgo(date, now);
@@ -47,10 +90,12 @@ class AppDetailScreen extends StatelessWidget {
         .where((n) => daysAgo(DateTime.fromMillisecondsSinceEpoch(n.timestamp), now) == 0)
         .length;
     final starred = notifications.where((n) => n.isStarred).length;
+    final query = SearchQuery.parse(_search.text);
+    final shown = [for (final n in notifications) if (query.matches(n, (_) => appName)) n];
 
     final items = <Object>[];
     String? lastLabel;
-    for (final n in notifications) {
+    for (final n in shown) {
       final label = _dayLabel(l10n, DateTime.fromMillisecondsSinceEpoch(n.timestamp), now);
       if (label != lastLabel) {
         items.add(label);
@@ -87,6 +132,12 @@ class AppDetailScreen extends StatelessWidget {
                 icon: const Icon(Icons.open_in_new_rounded),
               ),
               _PauseMenu(packageName: packageName, appName: appName),
+              if (notifications.isNotEmpty)
+                IconButton(
+                  tooltip: l10n.appDeleteAllAction,
+                  onPressed: () => _deleteAll(provider, notifications.length),
+                  icon: const Icon(Icons.delete_sweep_outlined),
+                ),
               const SizedBox(width: Space.sm),
             ],
           ),
@@ -110,12 +161,23 @@ class AppDetailScreen extends StatelessWidget {
               ),
             ),
           ),
-          if (notifications.isEmpty)
+          if (notifications.isNotEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(Space.page, Space.sm, Space.page, Space.sm),
+                child: AppSearchField(
+                  controller: _search,
+                  hintText: l10n.searchHint,
+                  onChanged: (_) => setState(() {}),
+                ),
+              ),
+            ),
+          if (shown.isEmpty)
             SliverFillRemaining(
               hasScrollBody: false,
               child: Center(
                 child: Text(
-                  l10n.noNotifications,
+                  notifications.isEmpty ? l10n.noNotifications : l10n.noNotificationsFound,
                   style: context.text.bodyLarge?.copyWith(color: context.colors.onSurfaceVariant),
                 ),
               ),

@@ -48,4 +48,16 @@
         <item quantity="other">%d notifications held back</item>
     </plurals>
     <string name="digest_body">Tap to see them all</string>
+
+    <!-- The last code, in Quick Settings and as a widget -->
+    <string name="tile_code">Copy last code</string>
+    <string name="code_none">No recent code</string>
+    <string name="widget_code_tap">Tap to copy</string>
+    <string name="widget_code_locked">Locked</string>
+    <string name="widget_code_description">Copies the last verification code. It is never shown.</string>
+
+    <!-- A long press on the icon -->
+    <string name="shortcut_search">Search</string>
+    <string name="shortcut_deleted">Deleted</string>
+    <string name="shortcut_gallery">Gallery</string>
 </resources>

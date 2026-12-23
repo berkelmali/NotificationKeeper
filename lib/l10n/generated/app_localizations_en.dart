@@ -1815,4 +1815,136 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get captureSwept =>
       'Cleared from the phone\'s notifications by a rule';
+
+  @override
+  String get searchFilters =>
+      'app: from: is:unread is:starred is:deleted has:photo has:voice has:link has:code before: after:';
+
+  @override
+  String get pickedLabel => 'Selected';
+
+  @override
+  String get copyTextAction => 'Copy text';
+
+  @override
+  String get markUnreadAction => 'Mark as unread';
+
+  @override
+  String selectionDeleted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count notifications deleted',
+      one: '1 notification deleted',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get shredAllAction => 'Destroy all codes now';
+
+  @override
+  String shredAllTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Destroy $count codes?',
+      one: 'Destroy 1 code?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get shredAllBody =>
+      'The digits are removed from the archive for good. The messages stay.';
+
+  @override
+  String get shredAllDone => 'Codes destroyed';
+
+  @override
+  String codeMinutesLeft(int minutes) {
+    return '$minutes min left';
+  }
+
+  @override
+  String get replyHint => 'Reply';
+
+  @override
+  String get replySend => 'Send';
+
+  @override
+  String get replyFailed =>
+      'Not sent: the notification is gone. Open the chat to answer.';
+
+  @override
+  String weekHeatmapTitle(int days) {
+    return 'The week, over the last $days days';
+  }
+
+  @override
+  String weekHeatmapPeak(String day, String hour) {
+    return 'Busiest: $day at $hour';
+  }
+
+  @override
+  String get weekHeatmapEmpty => 'Nothing in the last 30 days.';
+
+  @override
+  String get blackThemeTitle => 'True black';
+
+  @override
+  String get blackThemeSubtitle =>
+      'For the dark theme. Saves power on OLED screens.';
+
+  @override
+  String get wallpaperColorTitle => 'Colours from the wallpaper';
+
+  @override
+  String get wallpaperColorSubtitle => 'Instead of the app\'s own indigo';
+
+  @override
+  String get clearClipboardTitle => 'Empty the clipboard after a code';
+
+  @override
+  String get clearClipboardSubtitle =>
+      'A minute after a code was copied. Android does not let the app see what is on the clipboard by then, so something copied since goes too.';
+
+  @override
+  String get keepRunningSamsung =>
+      'In app settings, open Battery and choose Unrestricted. Then add the app to “Never sleeping apps” under Settings > Battery > Background usage limits. Otherwise the phone may put it to sleep and notifications stop being kept.';
+
+  @override
+  String get keepRunningHuawei =>
+      'In the phone\'s settings, open Apps > App launch, switch off automatic management for Notification Keeper, and allow Auto-launch and Run in background. Otherwise the phone may stop it and notifications stop being kept.';
+
+  @override
+  String get keepRunningOppo =>
+      'In app settings, open Battery usage and allow background activity and auto-launch. Otherwise the phone may stop the app and notifications stop being kept.';
+
+  @override
+  String get keepRunningVivo =>
+      'In the phone\'s settings, allow Autostart for Notification Keeper, and high background power use under Battery. Otherwise the phone may stop it and notifications stop being kept.';
+
+  @override
+  String get listenerDownBodyMaker =>
+      'The phone stopped Notification Keeper in the background, so nothing new is being kept.';
+
+  @override
+  String get appDeleteAllAction => 'Delete all from this app';
+
+  @override
+  String appDeleteAllTitle(String app) {
+    return 'Delete everything from $app?';
+  }
+
+  @override
+  String appDeleteAllBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count notifications go for good, with their photos and files.',
+      one: '1 notification goes for good, with what it brought.',
+    );
+    return '$_temp0 New ones are still kept.';
+  }
 }

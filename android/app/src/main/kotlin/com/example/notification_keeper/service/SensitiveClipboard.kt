@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
 import android.os.PersistableBundle
+import com.example.notification_keeper.worker.ClipboardClearWorker
 
 /**
  * Copies what should not be on show, such as a verification code.
@@ -26,6 +27,7 @@ object SensitiveClipboard {
             )
         }
         clipboard.setPrimaryClip(clip)
+        ClipboardClearWorker.codeCopied(context)
         return true
     }
 }

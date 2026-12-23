@@ -11,6 +11,7 @@ import '../widgets/activity_card.dart';
 import '../widgets/app_icon_widget.dart';
 import '../widgets/app_search_field.dart';
 import '../widgets/noise_pop_card.dart';
+import '../widgets/pause_sheet.dart';
 import '../widgets/shimmer_loading.dart';
 import 'app_detail_screen.dart';
 import 'statistics_screen.dart';
@@ -211,6 +212,7 @@ class _AppRow extends StatelessWidget {
           onChanged: (value) => provider.toggleApp(app.packageName, value),
         ),
       ),
+      onLongPress: app.isMonitored ? () => showPauseSheet(context, app) : null,
       onTap: count > 0
           ? () => Navigator.of(context).push(
                 MaterialPageRoute<void>(

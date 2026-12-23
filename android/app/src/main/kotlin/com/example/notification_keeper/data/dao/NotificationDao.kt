@@ -61,6 +61,15 @@ interface NotificationDao {
         for (part in ids.chunked(500)) clearPart(part)
     }
 
+    @Query("SELECT * FROM notifications WHERE extractedCode IS NOT NULL AND codeShredded = 0 AND timestamp >= :since ORDER BY timestamp DESC LIMIT 1")
+    suspend fun getLastCode(since: Long): NotificationEntity?
+
+    @Query("SELECT * FROM notifications WHERE packageName = :packageName AND (imagePath IS NOT NULL OR attachmentPath IS NOT NULL)")
+    suspend fun getFilesFrom(packageName: String): List<NotificationEntity>
+
+    @Query("DELETE FROM notifications WHERE packageName = :packageName")
+    suspend fun deleteFrom(packageName: String)
+
     // Reminders and digests (see Planner).
     @Query("UPDATE notifications SET remindAt = :at WHERE id = :id")
     suspend fun setReminder(id: Long, at: Long?)

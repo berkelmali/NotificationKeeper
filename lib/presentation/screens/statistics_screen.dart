@@ -12,6 +12,7 @@ import '../widgets/animated_counter.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_icon_widget.dart';
 import '../widgets/hourly_heatmap.dart';
+import '../widgets/weekly_heatmap.dart';
 import 'app_detail_screen.dart';
 
 /// Statistics: when notifications arrive and who sends them. Reached from the
@@ -111,6 +112,17 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: Space.page),
                   child: AppCard(
                     child: HourlyHeatmap(hourlyData: statsProvider.hourlyActivity, peakHour: statsProvider.peakHour),
+                  ),
+                ),
+              ),
+              SliverToBoxAdapter(child: section(l10n.weekHeatmapTitle(WeeklyHeatmap.days))),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: Space.page),
+                  child: AppCard(
+                    child: WeeklyHeatmap(
+                      counts: WeeklyHeatmap.countsOf(context.watch<NotificationProvider>().allNotifications, now),
+                    ),
                   ),
                 ),
               ),

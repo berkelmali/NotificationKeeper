@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import '../../data/repositories/notification_repository.dart';
 import '../../domain/models/app_info_model.dart';
 import '../../domain/text/text_folding.dart';
@@ -40,6 +40,17 @@ class AppListProvider extends ChangeNotifier {
       _isLoading = false;
       notifyListeners();
     }
+  }
+
+  /// Looks for apps that were installed or removed since. The list on show
+  /// stays as it is meanwhile, and when nothing changed.
+  Future<void> refresh() async {
+    if (_isLoading || _allApps.isEmpty) return;
+    final apps = await _repository.getMonitoredApps(includeSystem: _showSystemApps);
+    if (apps.isEmpty || setEquals({for (final a in apps) a.packageName}, {for (final a in _allApps) a.packageName})) return;
+    _allApps = apps;
+    _applyFilters();
+    notifyListeners();
   }
 
   Future<void> setShowSystemApps(bool show) async {

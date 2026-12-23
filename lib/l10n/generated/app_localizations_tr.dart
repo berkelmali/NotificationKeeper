@@ -1726,4 +1726,118 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get captureSwept => 'Bir kural telefonun bildirimlerinden temizledi';
+
+  @override
+  String get searchFilters =>
+      'uygulama: kimden: durum:okunmamış durum:yıldızlı durum:silinmiş içerik:foto içerik:ses içerik:bağlantı içerik:kod önce: sonra:';
+
+  @override
+  String get pickedLabel => 'Seçildi';
+
+  @override
+  String get copyTextAction => 'Metni kopyala';
+
+  @override
+  String get markUnreadAction => 'Okunmadı olarak işaretle';
+
+  @override
+  String selectionDeleted(int count) {
+    return '$count bildirim silindi';
+  }
+
+  @override
+  String get shredAllAction => 'Bütün kodları şimdi imha et';
+
+  @override
+  String shredAllTitle(int count) {
+    return '$count kod imha edilsin mi?';
+  }
+
+  @override
+  String get shredAllBody =>
+      'Rakamlar arşivden kalıcı olarak silinir. Mesajlar kalır.';
+
+  @override
+  String get shredAllDone => 'Kodlar imha edildi';
+
+  @override
+  String codeMinutesLeft(int minutes) {
+    return '$minutes dk kaldı';
+  }
+
+  @override
+  String get replyHint => 'Yanıtla';
+
+  @override
+  String get replySend => 'Gönder';
+
+  @override
+  String get replyFailed =>
+      'Gönderilemedi: bildirim artık yok. Yanıtlamak için sohbeti aç.';
+
+  @override
+  String weekHeatmapTitle(int days) {
+    return 'Hafta boyunca, son $days günde';
+  }
+
+  @override
+  String weekHeatmapPeak(String day, String hour) {
+    return 'En yoğun: $day $hour';
+  }
+
+  @override
+  String get weekHeatmapEmpty => 'Son 30 günde bir şey yok.';
+
+  @override
+  String get blackThemeTitle => 'Tam siyah';
+
+  @override
+  String get blackThemeSubtitle =>
+      'Koyu tema için. OLED ekranda pil tasarrufu sağlar.';
+
+  @override
+  String get wallpaperColorTitle => 'Renkler duvar kâğıdından';
+
+  @override
+  String get wallpaperColorSubtitle => 'Uygulamanın kendi moru yerine';
+
+  @override
+  String get clearClipboardTitle => 'Koddan sonra panoyu boşalt';
+
+  @override
+  String get clearClipboardSubtitle =>
+      'Kod kopyalandıktan bir dakika sonra. Android o sırada panoda ne olduğunu göstermediği için arada kopyaladığın başka bir şey de gider.';
+
+  @override
+  String get keepRunningSamsung =>
+      'Uygulama ayarlarında Pil\'i açıp Kısıtlanmamış\'ı seç. Sonra Ayarlar > Pil > Arka plan kullanım sınırları altında “Asla uyku moduna geçmeyen uygulamalar”a ekle. Yoksa telefon uygulamayı uyutabilir ve bildirimler saklanmaz olur.';
+
+  @override
+  String get keepRunningHuawei =>
+      'Telefonun ayarlarında Uygulamalar > Uygulama başlatma\'yı aç, Notification Keeper için otomatik yönetimi kapat, Otomatik başlatma ve Arka planda çalışma\'ya izin ver. Yoksa telefon uygulamayı durdurabilir ve bildirimler saklanmaz olur.';
+
+  @override
+  String get keepRunningOppo =>
+      'Uygulama ayarlarında Pil kullanımı\'nı açıp arka plan etkinliğine ve otomatik başlatmaya izin ver. Yoksa telefon uygulamayı durdurabilir ve bildirimler saklanmaz olur.';
+
+  @override
+  String get keepRunningVivo =>
+      'Telefonun ayarlarında Notification Keeper için Otomatik başlatma\'ya, Pil altında da yüksek arka plan güç tüketimine izin ver. Yoksa telefon uygulamayı durdurabilir ve bildirimler saklanmaz olur.';
+
+  @override
+  String get listenerDownBodyMaker =>
+      'Telefon Notification Keeper\'ı arka planda durdurdu, bu yüzden yeni bir şey saklanmıyor.';
+
+  @override
+  String get appDeleteAllAction => 'Bu uygulamadan gelen her şeyi sil';
+
+  @override
+  String appDeleteAllTitle(String app) {
+    return '$app geçmişi silinsin mi?';
+  }
+
+  @override
+  String appDeleteAllBody(int count) {
+    return '$count bildirim, fotoğrafları ve dosyalarıyla kalıcı olarak silinir. Yenileri saklanmaya devam eder.';
+  }
 }

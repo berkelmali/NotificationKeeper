@@ -28,6 +28,10 @@ class ConversationsScreen extends StatefulWidget {
   /// Switches to the Apps tab, for the empty state's "Choose apps".
   final VoidCallback? onChooseApps;
 
+  /// Counts up when something outside, such as a shortcut on the app's icon,
+  /// asks for the search.
+  static final ValueNotifier<int> search = ValueNotifier(0);
+
   const ConversationsScreen({super.key, this.onChooseApps});
 
   @override
@@ -36,12 +40,25 @@ class ConversationsScreen extends StatefulWidget {
 
 class _ConversationsScreenState extends State<ConversationsScreen> {
   final _search = TextEditingController();
+  final _searchFocus = FocusNode();
   String _query = '';
   String? _app;
   bool _hiddenShown = false;
 
   @override
+  void initState() {
+    super.initState();
+    ConversationsScreen.search.addListener(_startSearch);
+  }
+
+  void _startSearch() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _searchFocus.requestFocus();
+      });
+
+  @override
   void dispose() {
+    ConversationsScreen.search.removeListener(_startSearch);
+    _searchFocus.dispose();
     _search.dispose();
     super.dispose();
   }
@@ -84,6 +101,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                 padding: const EdgeInsets.fromLTRB(Space.page, 0, Space.page, Space.sm),
                 child: AppSearchField(
                   controller: _search,
+                  focusNode: _searchFocus,
                   hintText: l10n.chatsSearchHint,
                   onChanged: (value) => setState(() => _query = value),
                 ),

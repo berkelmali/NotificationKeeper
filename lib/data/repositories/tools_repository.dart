@@ -74,6 +74,25 @@ class ToolsRepository {
             ),
       ];
 
+  // --- Codes, answers, colours ---
+
+  /// Destroys every code there is now, whatever their age.
+  Future<void> shredAllCodes() => _ask<bool>('shredAllCodes');
+
+  /// Whether the clipboard is emptied a minute after a code was copied.
+  Future<bool> clearClipboard() async => await _ask<bool>('clearClipboard') ?? false;
+
+  Future<void> setClearClipboard(bool on) => _ask<bool>('setClearClipboard', {'on': on});
+
+  /// Whether the notification a message came with is still there and takes an answer.
+  Future<bool> canReply(int id) async => await _ask<bool>('canReply', {'id': id}) ?? false;
+
+  /// Answers a message through its notification. False when that is gone.
+  Future<bool> reply(int id, String text) async => await _ask<bool>('reply', {'id': id, 'text': text}) ?? false;
+
+  /// The colour Android 12 and later take from the wallpaper.
+  Future<int?> systemColor() => _ask<int>('systemColor');
+
   /// Where in the app a notification or a shortcut leads. It is handed out once.
   Future<String?> takeOpenPlace() => _ask<String>('takeOpenPlace');
 
@@ -81,6 +100,10 @@ class ToolsRepository {
 
   /// Deletes the photos and files of these notifications, not the notifications.
   Future<bool> deleteFiles(Iterable<int> ids) async => await _ask<bool>('deleteFiles', {'ids': ids.toList()}) ?? false;
+
+  /// Deletes everything kept from one app, with its photos and files.
+  Future<bool> deleteFrom(String packageName) async =>
+      await _ask<bool>('deleteFrom', {'packageName': packageName}) ?? false;
 
   /// Shows a file in another app. False when there is none for it.
   Future<bool> openFile(String path, String? type) async =>

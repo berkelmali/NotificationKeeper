@@ -7,6 +7,7 @@ import com.example.notification_keeper.data.database.AppDatabase
 import com.example.notification_keeper.service.CodeExtractor
 import com.example.notification_keeper.rules.Planner
 import com.example.notification_keeper.service.NotificationEvents
+import com.example.notification_keeper.widget.CodeWidgetProvider
 import com.example.notification_keeper.widget.NotificationWidgetProvider
 
 /**
@@ -69,7 +70,13 @@ object CodeShredder {
         val minutes = prefs.getInt(PREF_KEY, 0)
         if (minutes <= 0) return 0
 
-        val cutoff = System.currentTimeMillis() - minutes * 60_000L
+        return shredBefore(context, System.currentTimeMillis() - minutes * 60_000L)
+    }
+
+    /** Shreds every code there is, whatever its age: the user said so. */
+    suspend fun shredAll(context: Context): Int = shredBefore(context, Long.MAX_VALUE)
+
+    private suspend fun shredBefore(context: Context, cutoff: Long): Int {
         val dao = AppDatabase.getDatabase(context.applicationContext).notificationDao()
 
         var shredded = 0
@@ -105,6 +112,7 @@ class CodeShredWorker(appContext: Context, workerParams: WorkerParameters) :
     override suspend fun doWork(): Result {
         return try {
             CodeShredder.shredExpired(applicationContext)
+            CodeWidgetProvider.requestUpdate(applicationContext)
             // A digest or a reminder whose alarm the phone dropped.
             Planner.run(applicationContext)
             Result.success()

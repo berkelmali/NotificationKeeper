@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'conversation_screen.dart';
 import 'digest_screen.dart';
+import 'gallery_screen.dart';
 import 'conversations_screen.dart';
 import 'archive_screen.dart';
 import 'apps_screen.dart';
@@ -182,6 +183,14 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver, Si
     switch (place) {
       case 'digest':
         DigestScreen.open(navigator.context);
+      case 'gallery':
+        GalleryScreen.open(navigator.context);
+      case 'deleted':
+        context.read<NotificationProvider>().setFilterMode('recalled');
+        _onItemTapped(1);
+      case 'search':
+        _onItemTapped(0);
+        ConversationsScreen.search.value++;
     }
   }
 
@@ -204,6 +213,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver, Si
   void _onItemTapped(int index) {
     if (index == _selectedIndex) return;
     if (_screens[index] is AppsScreen) {
+      context.read<AppListProvider>().refresh();
       final archive = context.read<NotificationProvider>();
       // Nothing to go by before the archive has been read.
       if (archive.allNotifications.isNotEmpty) context.read<AppListProvider>().arrange(archive.countByApp);

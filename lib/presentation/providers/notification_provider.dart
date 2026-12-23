@@ -6,8 +6,9 @@ import '../../data/repositories/notification_repository.dart';
 import '../../data/repositories/tools_repository.dart';
 import '../../domain/models/chat_book.dart';
 import '../../domain/models/conversation.dart';
+import '../../domain/apps/known_apps.dart';
 import '../../domain/models/notification_model.dart';
-import '../../domain/text/text_folding.dart';
+import '../../domain/text/search_query.dart';
 
 class NotificationProvider extends ChangeNotifier {
   final NotificationRepository _repository = NotificationRepository();
@@ -187,6 +188,10 @@ class NotificationProvider extends ChangeNotifier {
     return generation == _fetchGeneration;
   }
 
+  /// What an app is called, for "app:" in a search. The archive knows better
+  /// once it is on screen.
+  String Function(String packageName) appLabel = KnownApps.labelFor;
+
   void search(String query) {
     _searchQuery = query;
     _applyFilters();
@@ -282,6 +287,12 @@ class NotificationProvider extends ChangeNotifier {
       _archiveChanged();
       notifyListeners();
     }
+  }
+
+  /// Deletes everything kept from one app.
+  Future<void> deleteFrom(String packageName) async {
+    await const ToolsRepository().deleteFrom(packageName);
+    await fetchNotifications(silent: true);
   }
 
   Future<void> toggleStar(int id) async {
@@ -419,15 +430,8 @@ class NotificationProvider extends ChangeNotifier {
     }
 
     // Search
-    final query = foldText(_searchQuery.trim());
-    if (query.isNotEmpty) {
-      filtered = filtered
-          .where((n) =>
-              n.foldedText.contains(query) ||
-              n.packageName.toLowerCase().contains(query) ||
-              foldText(n.tags ?? '').contains(query))
-          .toList();
-    }
+    final query = SearchQuery.parse(_searchQuery);
+    if (!query.isEmpty) filtered = filtered.where((n) => query.matches(n, appLabel)).toList();
 
     // Sort by timestamp desc
     filtered.sort((a, b) => b.timestamp.compareTo(a.timestamp));

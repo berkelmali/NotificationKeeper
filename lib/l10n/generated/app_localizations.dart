@@ -3019,6 +3019,186 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cleared from the phone\'s notifications by a rule'**
   String get captureSwept;
+
+  /// No description provided for @searchFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'app: from: is:unread is:starred is:deleted has:photo has:voice has:link has:code before: after:'**
+  String get searchFilters;
+
+  /// No description provided for @pickedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected'**
+  String get pickedLabel;
+
+  /// No description provided for @copyTextAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy text'**
+  String get copyTextAction;
+
+  /// No description provided for @markUnreadAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as unread'**
+  String get markUnreadAction;
+
+  /// No description provided for @selectionDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 notification deleted} other{{count} notifications deleted}}'**
+  String selectionDeleted(int count);
+
+  /// No description provided for @shredAllAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Destroy all codes now'**
+  String get shredAllAction;
+
+  /// No description provided for @shredAllTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Destroy 1 code?} other{Destroy {count} codes?}}'**
+  String shredAllTitle(int count);
+
+  /// No description provided for @shredAllBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The digits are removed from the archive for good. The messages stay.'**
+  String get shredAllBody;
+
+  /// No description provided for @shredAllDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Codes destroyed'**
+  String get shredAllDone;
+
+  /// No description provided for @codeMinutesLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min left'**
+  String codeMinutesLeft(int minutes);
+
+  /// No description provided for @replyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply'**
+  String get replyHint;
+
+  /// No description provided for @replySend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get replySend;
+
+  /// No description provided for @replyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent: the notification is gone. Open the chat to answer.'**
+  String get replyFailed;
+
+  /// No description provided for @weekHeatmapTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The week, over the last {days} days'**
+  String weekHeatmapTitle(int days);
+
+  /// No description provided for @weekHeatmapPeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Busiest: {day} at {hour}'**
+  String weekHeatmapPeak(String day, String hour);
+
+  /// No description provided for @weekHeatmapEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing in the last 30 days.'**
+  String get weekHeatmapEmpty;
+
+  /// No description provided for @blackThemeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'True black'**
+  String get blackThemeTitle;
+
+  /// No description provided for @blackThemeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'For the dark theme. Saves power on OLED screens.'**
+  String get blackThemeSubtitle;
+
+  /// No description provided for @wallpaperColorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Colours from the wallpaper'**
+  String get wallpaperColorTitle;
+
+  /// No description provided for @wallpaperColorSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Instead of the app\'s own indigo'**
+  String get wallpaperColorSubtitle;
+
+  /// No description provided for @clearClipboardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty the clipboard after a code'**
+  String get clearClipboardTitle;
+
+  /// No description provided for @clearClipboardSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A minute after a code was copied. Android does not let the app see what is on the clipboard by then, so something copied since goes too.'**
+  String get clearClipboardSubtitle;
+
+  /// No description provided for @keepRunningSamsung.
+  ///
+  /// In en, this message translates to:
+  /// **'In app settings, open Battery and choose Unrestricted. Then add the app to “Never sleeping apps” under Settings > Battery > Background usage limits. Otherwise the phone may put it to sleep and notifications stop being kept.'**
+  String get keepRunningSamsung;
+
+  /// No description provided for @keepRunningHuawei.
+  ///
+  /// In en, this message translates to:
+  /// **'In the phone\'s settings, open Apps > App launch, switch off automatic management for Notification Keeper, and allow Auto-launch and Run in background. Otherwise the phone may stop it and notifications stop being kept.'**
+  String get keepRunningHuawei;
+
+  /// No description provided for @keepRunningOppo.
+  ///
+  /// In en, this message translates to:
+  /// **'In app settings, open Battery usage and allow background activity and auto-launch. Otherwise the phone may stop the app and notifications stop being kept.'**
+  String get keepRunningOppo;
+
+  /// No description provided for @keepRunningVivo.
+  ///
+  /// In en, this message translates to:
+  /// **'In the phone\'s settings, allow Autostart for Notification Keeper, and high background power use under Battery. Otherwise the phone may stop it and notifications stop being kept.'**
+  String get keepRunningVivo;
+
+  /// No description provided for @listenerDownBodyMaker.
+  ///
+  /// In en, this message translates to:
+  /// **'The phone stopped Notification Keeper in the background, so nothing new is being kept.'**
+  String get listenerDownBodyMaker;
+
+  /// No description provided for @appDeleteAllAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete all from this app'**
+  String get appDeleteAllAction;
+
+  /// No description provided for @appDeleteAllTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete everything from {app}?'**
+  String appDeleteAllTitle(String app);
+
+  /// No description provided for @appDeleteAllBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 notification goes for good, with what it brought.} other{{count} notifications go for good, with their photos and files.}} New ones are still kept.'**
+  String appDeleteAllBody(int count);
 }
 
 class _AppLocalizationsDelegate

@@ -32,6 +32,10 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- What a long press on the icon offers -->
+            <meta-data
+              android:name="android.app.shortcuts"
+              android:resource="@xml/shortcuts" />
         </activity>
         
         <service android:name="com.example.notification_keeper.service.NotificationListener"
@@ -40,6 +44,17 @@
                  android:exported="true">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!-- "Copy last code" in Quick Settings -->
+        <service android:name="com.example.notification_keeper.service.CodeTileService"
+                 android:label="@string/tile_code"
+                 android:icon="@drawable/ic_code"
+                 android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+                 android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
 
@@ -75,6 +90,17 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/notification_widget_info" />
+        </receiver>
+
+        <receiver android:name="com.example.notification_keeper.widget.CodeWidgetProvider"
+                  android:label="@string/tile_code"
+                  android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/code_widget_info" />
         </receiver>
     </application>
     <!-- Required to query activities that can process text, see:

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../data/repositories/notification_repository.dart';
+import '../../data/repositories/tools_repository.dart';
 import '../../data/services/alert_permission.dart';
 import '../../data/services/backup_service.dart';
 
@@ -50,6 +51,34 @@ class SettingsProvider extends ChangeNotifier {
 
   // ─── New feature: multi-language support. null = follow system language ───
   Locale? _appLocale;
+
+  // Appearance: true black, and the colour Android takes from the wallpaper.
+  bool _blackTheme = false;
+  bool _useWallpaperColor = false;
+  int? _systemColor;
+
+  bool get blackTheme => _blackTheme;
+  bool get useWallpaperColor => _useWallpaperColor;
+
+  /// Whether Android has such a colour (12 and later).
+  bool get hasSystemColor => _systemColor != null;
+
+  /// The colour to build the theme from, or null for the app's own.
+  int? get wallpaperColor => _useWallpaperColor ? _systemColor : null;
+
+  Future<void> setBlackTheme(bool on) async {
+    _blackTheme = on;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('blackTheme', on);
+  }
+
+  Future<void> setUseWallpaperColor(bool on) async {
+    _useWallpaperColor = on;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('useWallpaperColor', on);
+  }
 
   ThemeMode get themeMode => _themeMode;
   bool get isLoaded => _isLoaded;
@@ -101,6 +130,16 @@ class SettingsProvider extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     final themeModeStr = prefs.getString('themeMode') ?? 'dark';
     _themeMode = _themeModeFromString(themeModeStr);
+    _blackTheme = prefs.getBool('blackTheme') ?? false;
+    _useWallpaperColor = prefs.getBool('useWallpaperColor') ?? false;
+    _systemColor = prefs.getInt('systemColor');
+    // It changes with the wallpaper. What it was last time will do until Android answers.
+    const ToolsRepository().systemColor().then((color) async {
+      if (color == null || color == _systemColor) return;
+      _systemColor = color;
+      notifyListeners();
+      await prefs.setInt('systemColor', color);
+    });
 
     // Quiet Hours
     _quietHoursEnabled = prefs.getBool('quietHoursEnabled') ?? false;

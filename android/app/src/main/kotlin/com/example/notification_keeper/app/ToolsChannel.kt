@@ -3,6 +3,7 @@ package com.example.notification_keeper.app
 import android.app.Activity
 import android.content.Context
 import android.media.MediaPlayer
+import android.os.Build
 import android.util.Log
 import androidx.activity.result.contract.ActivityResultContracts
 import com.example.notification_keeper.data.database.AppDatabase
@@ -11,6 +12,10 @@ import com.example.notification_keeper.media.KeptFileProvider
 import com.example.notification_keeper.media.KeptFiles
 import com.example.notification_keeper.rules.Planner
 import com.example.notification_keeper.service.CaptureLog
+import com.example.notification_keeper.service.NotificationListener
+import com.example.notification_keeper.widget.NotificationWidgetProvider
+import com.example.notification_keeper.worker.ClipboardClearWorker
+import com.example.notification_keeper.worker.CodeShredder
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import kotlinx.coroutines.CoroutineScope
@@ -56,6 +61,14 @@ class ToolsChannel(private val activity: MainActivity, private val scope: Corout
                 dao.clearFiles(ids)
                 true
             }
+            // Everything kept from one app, with its photos and files.
+            "deleteFrom" -> answer(result) {
+                val packageName = call.argument<String>("packageName")!!
+                dao.getFilesFrom(packageName).forEach(KeptFiles::delete)
+                dao.deleteFrom(packageName)
+                NotificationWidgetProvider.requestUpdate(context)
+                true
+            }
             "openFile" -> result.success(
                 KeptFileProvider.open(activity, call.argument<String>("path")!!, call.argument<String>("type"))
             )
@@ -82,6 +95,28 @@ class ToolsChannel(private val activity: MainActivity, private val scope: Corout
             }
             "captureLog" -> result.success(
                 CaptureLog.entries().map { mapOf("at" to it.at, "packageName" to it.packageName, "outcome" to it.outcome.name) }
+            )
+            // --- Codes, answers, colours ---
+            "shredAllCodes" -> answer(result) {
+                CodeShredder.shredAll(context)
+                NotificationWidgetProvider.requestUpdate(context)
+            }
+            "clearClipboard" -> result.success(prefs.getBoolean(ClipboardClearWorker.PREF, false))
+            "setClearClipboard" -> {
+                prefs.edit().putBoolean(ClipboardClearWorker.PREF, call.argument<Boolean>("on") == true).apply()
+                result.success(true)
+            }
+            "canReply" -> answer(result) {
+                dao.getByIds(listOf(call.argument<Number>("id")!!.toLong())).firstOrNull()
+                    ?.let(NotificationListener::canReply) ?: false
+            }
+            "reply" -> answer(result) {
+                dao.getByIds(listOf(call.argument<Number>("id")!!.toLong())).firstOrNull()
+                    ?.let { NotificationListener.reply(context, it, call.argument<String>("text")!!) } ?: false
+            }
+            // The colour Android 12 and later take from the wallpaper.
+            "systemColor" -> result.success(
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) context.getColor(android.R.color.system_accent1_500) else null
             )
             "takeOpenPlace" -> {
                 result.success(openPlace)
