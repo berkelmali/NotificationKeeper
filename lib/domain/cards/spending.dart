@@ -23,10 +23,19 @@ final _amount = RegExp('$_sign\\s?$_figure(?![\\d%])|$_figure\\s?$_sign', caseSe
 
 // Folded, like the text they are looked for in.
 final _spent = RegExp(
-  r'harcama|alisveris|odeme(?:niz)? (?:yapildi|gerceklesti|alindi|basarili)|odemeniz|tutar(?:inda|li) (?:bir )?(?:islem|odeme|alis)|satin al|cekildi|purchase|spent|you paid|payment (?:of|to)|charged',
+  r'harcama|harcad|alisveris|islem yapil|cekil(?:di|mis)|para cekme|nakit cekim|oden(?:di|mis)|odedin|odeme(?:niz)? (?:yapildi|gerceklesti|alindi|basarili)|odemeniz|tutar(?:inda|li) (?:bir )?(?:islem|odeme|alis)|satin al|purchase|spent|you paid|payment (?:of|to)|charged',
 );
 final _notSpent = RegExp(
-  r'iade|iptal|reddedildi|onaylanmadi|yetersiz|basarisiz|gerceklestirilemedi|yatirildi|yatti|hesabiniza|size gonder|son odeme|asgari|ekstre|kampanya|kazan|firsat|varan|indirim|kredi teklif|refund|declined|cancell?ed|failed|statement|received|offer',
+  // The code that a payment asks for comes before the payment.
+  r'sifre|onay kod|dogrulama kod|tek kullanimlik|one-time|taksite bol|taksitlendir|\bhavale|\beft\b|\bfast\b|maas|'
+  r'iade|iptal|reddedildi|onaylanmadi|yetersiz|basarisiz|gerceklestirilemedi|yatirildi|yatti|hesabiniza|size gonder|son odeme|asgari|ekstre|kredi teklif|refund|declined|cancell?ed|failed|statement|received|offer',
+);
+
+/// An offer, unless the message also says that something was paid: points come
+/// with a payment, too.
+final _offer = RegExp(r'kampanya|kazan|firsat|varan|indirim|puan|bonus|ozel');
+final _paid = RegExp(
+  r'(?:harcama|alisveris|odeme|islem)(?:niz|iniz)? (?:yapil|yapti(?!k|gi)|gerceklesti(?!r)|gerceklesmis|alindi|alinmis|onaylan(?!ma))|harcad|cekil(?:di|mis)|oden(?:di|mis)|odedin|spent|you paid|charged',
 );
 
 /// An amount after one of these is what is left, not what was spent.
@@ -88,6 +97,7 @@ Payment? _paymentIn(NotificationModel n) {
   final text = n.content ?? '';
   final folded = foldText('${n.title ?? ''}\n$text');
   if (!_spent.hasMatch(folded) || _notSpent.hasMatch(folded)) return null;
+  if (_offer.hasMatch(folded) && !_paid.hasMatch(folded)) return null;
   for (final m in _amount.allMatches(text)) {
     if (_left.hasMatch(foldText(text.substring(0, m.start)))) continue;
     final amount = parseAmount(m[2] ?? m[3]!);

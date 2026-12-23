@@ -28,7 +28,7 @@ const _carriers = {
   'mng kargo': 'MNG Kargo',
   'dhl ecommerce': 'DHL eCommerce',
   'surat kargo': 'Sürat Kargo',
-  'ptt kargo': 'PTT Kargo',
+  'ptt': 'PTT Kargo',
   'trendyol express': 'Trendyol Express',
   'hepsijet': 'hepsiJET',
   'kolay gelsin': 'Kolay Gelsin',
@@ -42,14 +42,19 @@ const _carriers = {
 // In this order: "teslim edilemedi" is not delivered, and what is out for
 // delivery today says "teslim edilecek".
 final _statuses = [
-  (ParcelStatus.notDelivered, RegExp(r'teslim edilemedi|teslim edilememistir|adres(?:te|inizde) bulunama|could not be delivered|delivery failed')),
-  (ParcelStatus.delivered, RegExp(r'teslim edildi|teslim edilmistir|teslim alindi|(?:has been|was) delivered|^delivered')),
-  (ParcelStatus.outForDelivery, RegExp(r'dagitim(?:a|da)|kurye(?:de|miz)|bugun teslim|teslimata cikti|out for delivery')),
+  (ParcelStatus.notDelivered, RegExp(r'teslim edileme|adres(?:te|inizde) bulunama|sizi bulama|could not be delivered|delivery failed')),
+  // Handed to the courier is not delivered yet, nor is handed to the carrier.
+  (ParcelStatus.outForDelivery, RegExp(r'(?:dagiticiya|kuryeye|kuryemize) (?:teslim edil|veril)')),
+  (ParcelStatus.shipped, RegExp(r'(?:kargoya|subeye|subemize) teslim edil')),
+  (ParcelStatus.delivered, RegExp(r'teslim edildi|teslim edilmistir|teslimat[a-z]* (?:gerceklesti|tamamlandi)|teslim alindi|(?:has been|was) delivered|^delivered')),
+  (ParcelStatus.outForDelivery, RegExp(r'dagitim(?:a|da)|bugun kapi|kurye(?:de|miz)|bugun teslim|teslimata cikti|out for delivery')),
   (ParcelStatus.shipped, RegExp(r'kargoya (?:verildi|verilmistir|teslim)|yola cikti|teslim almistir|subemize ulas|shipped|on its way|in transit')),
   (ParcelStatus.preparing, RegExp(r'hazirlaniyor|hazirlanmaktadir|being prepared|preparing')),
 ];
 
 final _number = RegExp(
+  // "1029384756 nolu gönderiniz", and what post offices everywhere write: "RR123456789TR".
+  r'\b(?:([a-z]{2}\d{9}[a-z]{2})\b|(\d{8,22}) (?:nolu|numarali|barkodlu|takip))|'
   r'(?:takip|gonderi|kargo|barkod|tracking)\s*(?:no|num|numara[a-z]*|kod[a-z]*|number|id)?\s*[:.#-]?\s*([a-z0-9]{8,22})\b',
 );
 final _deliveryCode = RegExp(
@@ -79,7 +84,7 @@ List<Parcel> parcelsIn(Iterable<NotificationModel> notifications, DateTime now) 
     if (name.isEmpty) continue;
     final number = [
       for (final m in _number.allMatches(text))
-        if (RegExp(r'\d').allMatches(m[1]!).length >= 6) m[1]!.toUpperCase(),
+        if (m[1] ?? m[2] ?? m[3] case final number? when RegExp(r'\d').allMatches(number).length >= 6) number.toUpperCase(),
     ].firstOrNull;
     final status = _statuses.where((s) => s.$2.hasMatch(text)).firstOrNull?.$1;
     // A friend asking whether the parcel came names the carrier as well.
