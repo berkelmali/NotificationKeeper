@@ -7,6 +7,8 @@ import '../../data/repositories/tools_repository.dart';
 import '../../domain/models/chat_book.dart';
 import '../../domain/models/conversation.dart';
 import '../../domain/apps/known_apps.dart';
+import '../../domain/cards/parcels.dart';
+import '../../domain/cards/spending.dart';
 import '../../domain/models/notification_model.dart';
 import '../../domain/text/search_query.dart';
 
@@ -92,6 +94,52 @@ class NotificationProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  // --- Apps behind the vault's PIN ---
+
+  Set<String> _hiddenApps = const {};
+  bool _hiddenShown = false;
+
+  /// The apps nothing here shows, until [showHidden].
+  Set<String> get hiddenApps => _hiddenApps;
+
+  /// The PIN was entered for them: for now they are shown like any other.
+  bool get hiddenShown => _hiddenShown;
+
+  bool isHidden(String packageName) => !_hiddenShown && _hiddenApps.contains(packageName);
+
+  /// Before the first list is read, or it would show them for a moment.
+  Future<void> loadHiddenApps() async => _hiddenApps = await const ToolsRepository().hiddenApps();
+
+  Future<void> setHiddenApps(Set<String> apps) async {
+    _hiddenApps = apps;
+    if (apps.isEmpty) _hiddenShown = false;
+    _dropHidden();
+    await const ToolsRepository().setHiddenApps(apps);
+    await fetchNotifications(silent: true);
+  }
+
+  Future<void> showHidden(bool show) async {
+    if (_hiddenShown == show) return;
+    _hiddenShown = show;
+    // Out of sight at once; into sight once they are read.
+    _dropHidden();
+    if (show) await fetchNotifications(silent: true);
+  }
+
+  void _dropHidden() {
+    _allNotifications = _allNotifications.where((n) => !isHidden(n.packageName)).toList();
+    if (_selectedApp case final app? when isHidden(app)) _selectedApp = null;
+    _archiveChanged();
+    notifyListeners();
+  }
+
+  // --- Read out of the notifications (see ParcelsCard, SpendingCard) ---
+
+  List<Parcel>? _parcels;
+  List<Payment>? _payments;
+  List<Parcel> get parcels => _parcels ??= parcelsIn(_allNotifications, DateTime.now());
+  List<Payment> get payments => _payments ??= paymentsIn(_allNotifications);
+
   /// The chat that is called [title] in the app [packageName], or that it was
   /// merged into.
   Conversation? chatCalled(String packageName, String title) {
@@ -175,7 +223,7 @@ class NotificationProvider extends ChangeNotifier {
       final rows = await _repository.getAllNotifications();
       if (generation != _fetchGeneration) return false; // a newer reload is under way
       // Rows the user just deleted stay hidden while their undo window runs.
-      _allNotifications = rows.where((n) => !_pendingDeletes.containsKey(n.id)).toList();
+      _allNotifications = rows.where((n) => !_pendingDeletes.containsKey(n.id) && !isHidden(n.packageName)).toList();
       _archiveChanged();
     } catch (e) {
       debugPrint("Error fetching notifications: $e");
@@ -247,6 +295,7 @@ class NotificationProvider extends ChangeNotifier {
     final pending = _pendingDeletes.remove(id);
     if (pending == null) return false;
     pending.timer.cancel();
+    if (isHidden(pending.item.packageName)) return true; // Not deleted, and not to be seen.
     _allNotifications.insert(pending.index.clamp(0, _allNotifications.length), pending.item);
     _archiveChanged();
     notifyListeners();
@@ -383,6 +432,8 @@ class NotificationProvider extends ChangeNotifier {
   /// The archive itself changed, so everything worked out from it has to be
   /// worked out again. A filter or a search only needs [_applyFilters].
   void _archiveChanged() {
+    _parcels = null;
+    _payments = null;
     _conversations = null;
     _countByApp = null;
     _appsByActivity = null;

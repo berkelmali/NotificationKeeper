@@ -479,6 +479,42 @@ void main() {
     });
   });
 
+  // Android writes the automatic backup without the app (BackupWriter.kt). This
+  // file came from there; its own tests check that it still writes the same.
+  test('what Android writes on its own is restored like any other backup', () async {
+    final tools = <String, Object?>{};
+    const toolsChannel = MethodChannel('com.example.notification_keeper/tools');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(toolsChannel, (call) async {
+      tools[call.method] = call.arguments;
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(toolsChannel, null));
+
+    final service = quickBackups();
+    const path = 'test/fixtures/auto_backup.nkbackup';
+    final wrong = await service.restoreBackup(filePath: path, passphrase: 'Parola');
+    expect(wrong.failure, RestoreFailure.wrongPassphraseOrChanged);
+    expect(nativeCalls, isEmpty);
+
+    final result = await service.restoreBackup(filePath: path, passphrase: 'parola');
+    expect(result.isSuccess, isTrue);
+    final rows = (nativeCalls.singleWhere((c) => c.method == 'restoreNotifications').arguments['notifications'] as List)
+        .cast<Map<Object?, Object?>>();
+    expect(rows, hasLength(3));
+    expect(rows.last['content'], 'Mesaj 2 🙂 "tırnak"');
+    expect(rows.last['isOwn'], isTrue);
+    expect(rows.first['tags'], 'iş');
+    expect(rows[1]['recalledAt'], 1800000005000);
+    expect(result.settings!.quietHoursEnabled, isTrue);
+    expect(result.settings!.quietHoursStart, 23 * 60);
+    expect(result.settings!.priorityKeywords, unorderedEquals(['kargo', 'acil']));
+    expect(result.settings!.retentionDays, 90);
+    expect(result.chats.toJson()['pinned'], hasLength(1));
+    expect((tools['setRules'] as Map)['rules'], contains('Kargo'));
+    expect((tools['setDigestTimes'] as Map)['times'], [540, 1080]);
+  });
+
   group('BackupService settings', () {
     test('a backup carries the Settings choices, and a restore gives them back', () async {
       final service = quickBackups();

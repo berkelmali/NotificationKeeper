@@ -1947,4 +1947,209 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0 New ones are still kept.';
   }
+
+  @override
+  String get linkNotOpened => 'No app for it here, so it was copied.';
+
+  @override
+  String get sectionCards => 'Put together for you';
+
+  @override
+  String get parcelsTitle => 'Parcels';
+
+  @override
+  String get parcelsSubtitle =>
+      'What carriers write about a parcel, in one row at the top of Notifications';
+
+  @override
+  String get parcelPreparing => 'Being prepared';
+
+  @override
+  String get parcelShipped => 'On its way';
+
+  @override
+  String get parcelOutForDelivery => 'Out for delivery';
+
+  @override
+  String get parcelNotDelivered => 'Not delivered';
+
+  @override
+  String get parcelDelivered => 'Delivered';
+
+  @override
+  String parcelCode(String code) {
+    return 'Code for the courier: $code';
+  }
+
+  @override
+  String get parcelCopyNumber => 'Copy the tracking number';
+
+  @override
+  String showAllCount(int count) {
+    return 'Show all $count';
+  }
+
+  @override
+  String get showLessAction => 'Show fewer';
+
+  @override
+  String get spendingTitle => 'Spending';
+
+  @override
+  String get spendingSubtitle =>
+      'This month\'s total from your banks\' notifications, in Statistics';
+
+  @override
+  String get spendingNone => 'No spending seen this month.';
+
+  @override
+  String spendingCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count payments this month',
+      one: '1 payment this month',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String spendingLastMonth(String sum) {
+    return 'Last month: $sum';
+  }
+
+  @override
+  String get spendingNote =>
+      'Read from notifications, on this phone only. A payment your bank does not write about is missing here, so your statement is what counts.';
+
+  @override
+  String get hiddenAppsTitle => 'Hidden apps';
+
+  @override
+  String get hiddenAppsSubtitle => 'Shown nowhere until you enter the PIN';
+
+  @override
+  String get hiddenAppsIntro =>
+      'What these apps send is kept, but it is not in Chats, Notifications, Statistics, the gallery, a search, the widgets or an export. Alerts say only that something came.';
+
+  @override
+  String get hiddenAppsShow => 'Show them for now';
+
+  @override
+  String get hiddenAppsShowSubtitle =>
+      'Until you leave the app or lock the vault';
+
+  @override
+  String get hiddenAppsLimits =>
+      'The phone itself still shows their notifications; that is up to Android\'s settings. A backup has them in it. Turning the vault off shows them again.';
+
+  @override
+  String get vaultFailuresTitle => 'Wrong PINs';
+
+  @override
+  String vaultFailuresLast(String time) {
+    return 'Last one: $time';
+  }
+
+  @override
+  String vaultWrongPins(int count, String time) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'A wrong PIN was entered $count times since you were last here, last on $time',
+      one: 'A wrong PIN was entered since you were last here: $time',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get autoBackupTitle => 'Automatic backup';
+
+  @override
+  String get autoBackupSubtitle => 'Encrypted, into a folder you choose';
+
+  @override
+  String get autoBackupIntro =>
+      'Writes the whole archive into a folder you choose, without the app being open. The app has no internet access: to have a copy elsewhere, choose a folder that your cloud or computer app keeps in step.';
+
+  @override
+  String get autoBackupNote =>
+      'The last five are kept, older ones are deleted. Restore one with “Restore from backup”. Photos and files are not in it.';
+
+  @override
+  String get autoBackupPassword => 'Password';
+
+  @override
+  String get autoBackupPasswordAgain => 'The same again';
+
+  @override
+  String get autoBackupPasswordNote =>
+      'Write it down: without it nobody can open the backup, not even you.';
+
+  @override
+  String autoBackupPasswordShort(int count) {
+    return 'At least $count characters';
+  }
+
+  @override
+  String get autoBackupPasswordDiffers => 'The two are not the same';
+
+  @override
+  String get showPassword => 'Show the password';
+
+  @override
+  String get hidePassword => 'Hide the password';
+
+  @override
+  String get autoBackupDaily => 'Daily';
+
+  @override
+  String get autoBackupWeekly => 'Weekly';
+
+  @override
+  String get autoBackupMonthly => 'Monthly';
+
+  @override
+  String get autoBackupStart => 'Choose a folder and start';
+
+  @override
+  String get autoBackupDone => 'Backup written';
+
+  @override
+  String get autoBackupFolderFailed =>
+      'The folder could not be written to. Choose another one.';
+
+  @override
+  String get autoBackupOn => 'On';
+
+  @override
+  String get autoBackupFailed => 'The last backup could not be written';
+
+  @override
+  String autoBackupLast(String time, String size) {
+    return 'Last one: $time, $size';
+  }
+
+  @override
+  String autoBackupFolder(String name) {
+    return 'Folder: $name';
+  }
+
+  @override
+  String get autoBackupNowSubtitle =>
+      'Into the same folder, with the same password';
+
+  @override
+  String get autoBackupChange => 'Change the folder or the password';
+
+  @override
+  String get autoBackupChangeSubtitle =>
+      'The backups there now keep the old password';
+
+  @override
+  String get autoBackupStop => 'Stop the automatic backup';
+
+  @override
+  String get autoBackupStopped => 'Off. The backups in the folder stay there.';
 }

@@ -3199,6 +3199,330 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 notification goes for good, with what it brought.} other{{count} notifications go for good, with their photos and files.}} New ones are still kept.'**
   String appDeleteAllBody(int count);
+
+  /// No description provided for @linkNotOpened.
+  ///
+  /// In en, this message translates to:
+  /// **'No app for it here, so it was copied.'**
+  String get linkNotOpened;
+
+  /// No description provided for @sectionCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Put together for you'**
+  String get sectionCards;
+
+  /// No description provided for @parcelsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Parcels'**
+  String get parcelsTitle;
+
+  /// No description provided for @parcelsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What carriers write about a parcel, in one row at the top of Notifications'**
+  String get parcelsSubtitle;
+
+  /// No description provided for @parcelPreparing.
+  ///
+  /// In en, this message translates to:
+  /// **'Being prepared'**
+  String get parcelPreparing;
+
+  /// No description provided for @parcelShipped.
+  ///
+  /// In en, this message translates to:
+  /// **'On its way'**
+  String get parcelShipped;
+
+  /// No description provided for @parcelOutForDelivery.
+  ///
+  /// In en, this message translates to:
+  /// **'Out for delivery'**
+  String get parcelOutForDelivery;
+
+  /// No description provided for @parcelNotDelivered.
+  ///
+  /// In en, this message translates to:
+  /// **'Not delivered'**
+  String get parcelNotDelivered;
+
+  /// No description provided for @parcelDelivered.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivered'**
+  String get parcelDelivered;
+
+  /// No description provided for @parcelCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Code for the courier: {code}'**
+  String parcelCode(String code);
+
+  /// No description provided for @parcelCopyNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy the tracking number'**
+  String get parcelCopyNumber;
+
+  /// No description provided for @showAllCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all {count}'**
+  String showAllCount(int count);
+
+  /// No description provided for @showLessAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Show fewer'**
+  String get showLessAction;
+
+  /// No description provided for @spendingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Spending'**
+  String get spendingTitle;
+
+  /// No description provided for @spendingSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This month\'s total from your banks\' notifications, in Statistics'**
+  String get spendingSubtitle;
+
+  /// No description provided for @spendingNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No spending seen this month.'**
+  String get spendingNone;
+
+  /// No description provided for @spendingCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 payment this month} other{{count} payments this month}}'**
+  String spendingCount(int count);
+
+  /// No description provided for @spendingLastMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Last month: {sum}'**
+  String spendingLastMonth(String sum);
+
+  /// No description provided for @spendingNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Read from notifications, on this phone only. A payment your bank does not write about is missing here, so your statement is what counts.'**
+  String get spendingNote;
+
+  /// No description provided for @hiddenAppsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden apps'**
+  String get hiddenAppsTitle;
+
+  /// No description provided for @hiddenAppsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shown nowhere until you enter the PIN'**
+  String get hiddenAppsSubtitle;
+
+  /// No description provided for @hiddenAppsIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'What these apps send is kept, but it is not in Chats, Notifications, Statistics, the gallery, a search, the widgets or an export. Alerts say only that something came.'**
+  String get hiddenAppsIntro;
+
+  /// No description provided for @hiddenAppsShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show them for now'**
+  String get hiddenAppsShow;
+
+  /// No description provided for @hiddenAppsShowSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Until you leave the app or lock the vault'**
+  String get hiddenAppsShowSubtitle;
+
+  /// No description provided for @hiddenAppsLimits.
+  ///
+  /// In en, this message translates to:
+  /// **'The phone itself still shows their notifications; that is up to Android\'s settings. A backup has them in it. Turning the vault off shows them again.'**
+  String get hiddenAppsLimits;
+
+  /// No description provided for @vaultFailuresTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong PINs'**
+  String get vaultFailuresTitle;
+
+  /// No description provided for @vaultFailuresLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Last one: {time}'**
+  String vaultFailuresLast(String time);
+
+  /// No description provided for @vaultWrongPins.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{A wrong PIN was entered since you were last here: {time}} other{A wrong PIN was entered {count} times since you were last here, last on {time}}}'**
+  String vaultWrongPins(int count, String time);
+
+  /// No description provided for @autoBackupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic backup'**
+  String get autoBackupTitle;
+
+  /// No description provided for @autoBackupSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted, into a folder you choose'**
+  String get autoBackupSubtitle;
+
+  /// No description provided for @autoBackupIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Writes the whole archive into a folder you choose, without the app being open. The app has no internet access: to have a copy elsewhere, choose a folder that your cloud or computer app keeps in step.'**
+  String get autoBackupIntro;
+
+  /// No description provided for @autoBackupNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The last five are kept, older ones are deleted. Restore one with “Restore from backup”. Photos and files are not in it.'**
+  String get autoBackupNote;
+
+  /// No description provided for @autoBackupPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get autoBackupPassword;
+
+  /// No description provided for @autoBackupPasswordAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'The same again'**
+  String get autoBackupPasswordAgain;
+
+  /// No description provided for @autoBackupPasswordNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Write it down: without it nobody can open the backup, not even you.'**
+  String get autoBackupPasswordNote;
+
+  /// No description provided for @autoBackupPasswordShort.
+  ///
+  /// In en, this message translates to:
+  /// **'At least {count} characters'**
+  String autoBackupPasswordShort(int count);
+
+  /// No description provided for @autoBackupPasswordDiffers.
+  ///
+  /// In en, this message translates to:
+  /// **'The two are not the same'**
+  String get autoBackupPasswordDiffers;
+
+  /// No description provided for @showPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the password'**
+  String get showPassword;
+
+  /// No description provided for @hidePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide the password'**
+  String get hidePassword;
+
+  /// No description provided for @autoBackupDaily.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily'**
+  String get autoBackupDaily;
+
+  /// No description provided for @autoBackupWeekly.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly'**
+  String get autoBackupWeekly;
+
+  /// No description provided for @autoBackupMonthly.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly'**
+  String get autoBackupMonthly;
+
+  /// No description provided for @autoBackupStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a folder and start'**
+  String get autoBackupStart;
+
+  /// No description provided for @autoBackupDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup written'**
+  String get autoBackupDone;
+
+  /// No description provided for @autoBackupFolderFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The folder could not be written to. Choose another one.'**
+  String get autoBackupFolderFailed;
+
+  /// No description provided for @autoBackupOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get autoBackupOn;
+
+  /// No description provided for @autoBackupFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The last backup could not be written'**
+  String get autoBackupFailed;
+
+  /// No description provided for @autoBackupLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Last one: {time}, {size}'**
+  String autoBackupLast(String time, String size);
+
+  /// No description provided for @autoBackupFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder: {name}'**
+  String autoBackupFolder(String name);
+
+  /// No description provided for @autoBackupNowSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Into the same folder, with the same password'**
+  String get autoBackupNowSubtitle;
+
+  /// No description provided for @autoBackupChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the folder or the password'**
+  String get autoBackupChange;
+
+  /// No description provided for @autoBackupChangeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The backups there now keep the old password'**
+  String get autoBackupChangeSubtitle;
+
+  /// No description provided for @autoBackupStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop the automatic backup'**
+  String get autoBackupStop;
+
+  /// No description provided for @autoBackupStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Off. The backups in the folder stay there.'**
+  String get autoBackupStopped;
 }
 
 class _AppLocalizationsDelegate

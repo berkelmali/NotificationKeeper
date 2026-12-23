@@ -152,4 +152,42 @@ void main() {
       expect((await vault.verifyPin('0000')).retryIn, VaultService.lockoutSteps[1]);
     });
   });
+
+  group('wrong PINs', () {
+    test('are kept with their time, the last ones', () async {
+      final vault = open();
+      await vault.setPin('1234');
+      for (var i = 0; i < 3; i++) {
+        await vault.verifyPin('0000');
+      }
+      expect(open().failures, hasLength(3));
+      expect(DateTime.now().difference(open().failures.first), lessThan(const Duration(minutes: 1)));
+
+      // More tries than are kept.
+      await prefs.setStringList('vaultFailures', [for (var i = 1; i <= VaultService.maxFailures; i++) '$i']);
+      await open().verifyPin('0000');
+      expect(open().failures, hasLength(VaultService.maxFailures));
+      expect(open().failures.last.millisecondsSinceEpoch, 2);
+    });
+
+    test('are told of once, and not the ones the owner has just made', () async {
+      final vault = open();
+      await vault.setPin('1234');
+      await vault.verifyPin('0000');
+      final now = DateTime.now();
+      expect(await vault.takeNewFailures(now: now), isEmpty);
+      await prefs.remove('vaultFailuresSeen');
+      expect(await vault.takeNewFailures(now: now.add(const Duration(hours: 1))), hasLength(1));
+      expect(await vault.takeNewFailures(now: now.add(const Duration(hours: 2))), isEmpty);
+      expect(vault.failures, hasLength(1));
+    });
+
+    test('go with the PIN', () async {
+      final vault = open();
+      await vault.setPin('1234');
+      await vault.verifyPin('0000');
+      await vault.clearPin();
+      expect(vault.failures, isEmpty);
+    });
+  });
 }

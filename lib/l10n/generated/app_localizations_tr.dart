@@ -1840,4 +1840,208 @@ class AppLocalizationsTr extends AppLocalizations {
   String appDeleteAllBody(int count) {
     return '$count bildirim, fotoğrafları ve dosyalarıyla kalıcı olarak silinir. Yenileri saklanmaya devam eder.';
   }
+
+  @override
+  String get linkNotOpened => 'Bunu açacak uygulama yok, kopyalandı.';
+
+  @override
+  String get sectionCards => 'Senin için derlenenler';
+
+  @override
+  String get parcelsTitle => 'Kargolar';
+
+  @override
+  String get parcelsSubtitle =>
+      'Kargo firmalarının yazdıkları, Bildirimler sekmesinin başında tek satırda';
+
+  @override
+  String get parcelPreparing => 'Hazırlanıyor';
+
+  @override
+  String get parcelShipped => 'Yolda';
+
+  @override
+  String get parcelOutForDelivery => 'Dağıtımda';
+
+  @override
+  String get parcelNotDelivered => 'Teslim edilemedi';
+
+  @override
+  String get parcelDelivered => 'Teslim edildi';
+
+  @override
+  String parcelCode(String code) {
+    return 'Kurye kodu: $code';
+  }
+
+  @override
+  String get parcelCopyNumber => 'Takip numarasını kopyala';
+
+  @override
+  String showAllCount(int count) {
+    return 'Hepsini göster ($count)';
+  }
+
+  @override
+  String get showLessAction => 'Daha az göster';
+
+  @override
+  String get spendingTitle => 'Harcamalar';
+
+  @override
+  String get spendingSubtitle =>
+      'Bankalarının bildirimlerinden bu ayın toplamı, İstatistik ekranında';
+
+  @override
+  String get spendingNone => 'Bu ay harcama bildirimi görülmedi.';
+
+  @override
+  String spendingCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Bu ay $count ödeme',
+      one: 'Bu ay 1 ödeme',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String spendingLastMonth(String sum) {
+    return 'Geçen ay: $sum';
+  }
+
+  @override
+  String get spendingNote =>
+      'Bildirimlerden, yalnızca bu telefonda okunuyor. Bankanın bildirmediği ödeme burada yok; doğrusu için hesap özetine bak.';
+
+  @override
+  String get hiddenAppsTitle => 'Gizli uygulamalar';
+
+  @override
+  String get hiddenAppsSubtitle => 'PIN girilmeden hiçbir yerde görünmezler';
+
+  @override
+  String get hiddenAppsIntro =>
+      'Bu uygulamalardan gelenler saklanır ama Sohbetler\'de, Bildirimler\'de, İstatistik\'te, galeride, aramada, widget\'larda ve dışa aktarmada görünmez. Uyarılar yalnızca bir şey geldiğini söyler.';
+
+  @override
+  String get hiddenAppsShow => 'Şimdilik göster';
+
+  @override
+  String get hiddenAppsShowSubtitle =>
+      'Uygulamadan çıkana ya da kasayı kilitleyene kadar';
+
+  @override
+  String get hiddenAppsLimits =>
+      'Bildirimleri telefon göstermeye devam eder; o Android\'in ayarlarındadır. Yedeğin içinde bulunurlar. Kasa kapatılınca yeniden görünürler.';
+
+  @override
+  String get vaultFailuresTitle => 'Yanlış PIN denemeleri';
+
+  @override
+  String vaultFailuresLast(String time) {
+    return 'Sonuncusu: $time';
+  }
+
+  @override
+  String vaultWrongPins(int count, String time) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Son girişinden beri $count kez yanlış PIN denendi, sonuncusu $time',
+      one: 'Son girişinden beri yanlış bir PIN denendi: $time',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get autoBackupTitle => 'Otomatik yedek';
+
+  @override
+  String get autoBackupSubtitle => 'Şifreli, seçtiğin klasöre';
+
+  @override
+  String get autoBackupIntro =>
+      'Bütün arşivi, uygulama açık olmasa da, seçtiğin klasöre yazar. Uygulamanın internet izni yok: kopyası başka yerde de dursun istersen, bulut ya da bilgisayar uygulamanın eşitlediği bir klasör seç.';
+
+  @override
+  String get autoBackupNote =>
+      'Son beş yedek kalır, eskileri silinir. Geri yüklemek için “Yedekten geri yükle”yi kullan. Fotoğraflar ve dosyalar yedekte yoktur.';
+
+  @override
+  String get autoBackupPassword => 'Parola';
+
+  @override
+  String get autoBackupPasswordAgain => 'Parola, bir daha';
+
+  @override
+  String get autoBackupPasswordNote =>
+      'Bir yere yaz: o olmadan yedeği kimse açamaz, sen de.';
+
+  @override
+  String autoBackupPasswordShort(int count) {
+    return 'En az $count karakter';
+  }
+
+  @override
+  String get autoBackupPasswordDiffers => 'İkisi aynı değil';
+
+  @override
+  String get showPassword => 'Parolayı göster';
+
+  @override
+  String get hidePassword => 'Parolayı gizle';
+
+  @override
+  String get autoBackupDaily => 'Her gün';
+
+  @override
+  String get autoBackupWeekly => 'Haftalık';
+
+  @override
+  String get autoBackupMonthly => 'Aylık';
+
+  @override
+  String get autoBackupStart => 'Klasör seç ve başlat';
+
+  @override
+  String get autoBackupDone => 'Yedek yazıldı';
+
+  @override
+  String get autoBackupFolderFailed =>
+      'Klasöre yazılamadı. Başka bir klasör seç.';
+
+  @override
+  String get autoBackupOn => 'Açık';
+
+  @override
+  String get autoBackupFailed => 'Son yedek yazılamadı';
+
+  @override
+  String autoBackupLast(String time, String size) {
+    return 'Sonuncusu: $time, $size';
+  }
+
+  @override
+  String autoBackupFolder(String name) {
+    return 'Klasör: $name';
+  }
+
+  @override
+  String get autoBackupNowSubtitle => 'Aynı klasöre, aynı parolayla';
+
+  @override
+  String get autoBackupChange => 'Klasörü ya da parolayı değiştir';
+
+  @override
+  String get autoBackupChangeSubtitle =>
+      'Şimdiki yedekler eski parolayla kalır';
+
+  @override
+  String get autoBackupStop => 'Otomatik yedeği kapat';
+
+  @override
+  String get autoBackupStopped => 'Kapatıldı. Klasördeki yedekler duruyor.';
 }

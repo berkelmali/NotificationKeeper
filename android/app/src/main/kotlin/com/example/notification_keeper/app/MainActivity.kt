@@ -28,6 +28,7 @@ import com.example.notification_keeper.data.restore.RestoreDedup
 import com.example.notification_keeper.media.KeptFiles
 import com.example.notification_keeper.rules.Planner
 import com.example.notification_keeper.service.EditHistory
+import com.example.notification_keeper.service.HiddenApps
 import com.example.notification_keeper.service.NotificationEvents
 import com.example.notification_keeper.service.NotificationListener
 import com.example.notification_keeper.service.OpenRequest
@@ -189,7 +190,8 @@ class MainActivity: FlutterFragmentActivity() {
                             val db = AppDatabase.getDatabase(applicationContext)
                             val dao = db.notificationDao()
                             
-                            val totalCount = dao.getCount()
+                            val hidden = HiddenApps.of(applicationContext)
+                            val totalCount = dao.getCount(hidden)
                             
                             val todayCal = Calendar.getInstance().apply {
                                 set(Calendar.HOUR_OF_DAY, 0)
@@ -197,7 +199,7 @@ class MainActivity: FlutterFragmentActivity() {
                                 set(Calendar.SECOND, 0)
                                 set(Calendar.MILLISECOND, 0)
                             }
-                            val todayCount = dao.getTodayCount(todayCal.timeInMillis)
+                            val todayCount = dao.getTodayCount(todayCal.timeInMillis, hidden)
                             
                             val weekCal = Calendar.getInstance().apply {
                                 add(Calendar.DAY_OF_YEAR, -7)
@@ -206,9 +208,9 @@ class MainActivity: FlutterFragmentActivity() {
                                 set(Calendar.SECOND, 0)
                                 set(Calendar.MILLISECOND, 0)
                             }
-                            val weekCount = dao.getWeekCount(weekCal.timeInMillis)
+                            val weekCount = dao.getWeekCount(weekCal.timeInMillis, hidden)
                             
-                            val appCounts = dao.getCountByApp()
+                            val appCounts = dao.getCountByApp(hidden)
                             val appCountMap = appCounts.associate { it.packageName to it.count }
                             
                             val dailyCounts = mutableListOf<Map<String, Any>>()
@@ -227,14 +229,14 @@ class MainActivity: FlutterFragmentActivity() {
                                     set(Calendar.SECOND, 59)
                                     set(Calendar.MILLISECOND, 999)
                                 }
-                                val count = dao.countBetween(dayStart.timeInMillis, dayEnd.timeInMillis)
+                                val count = dao.countBetween(dayStart.timeInMillis, dayEnd.timeInMillis, hidden)
                                 dailyCounts.add(mapOf(
                                     "date" to dayStart.timeInMillis,
                                     "count" to count
                                 ))
                             }
 
-                            val todayNotifications = dao.getTodayNotifications(todayCal.timeInMillis)
+                            val todayNotifications = dao.getTodayNotifications(todayCal.timeInMillis, hidden)
                             val hourlyCounts = mutableMapOf<Int, Int>()
                             for (hour in 0..23) {
                                 hourlyCounts[hour] = 0
@@ -264,7 +266,7 @@ class MainActivity: FlutterFragmentActivity() {
                                 } else 0
 
                             // New feature A: how many messages were withdrawn today
-                            val recalledTodayCount = dao.getRecalledCountSince(todayCal.timeInMillis)
+                            val recalledTodayCount = dao.getRecalledCountSince(todayCal.timeInMillis, hidden)
 
                             val statsMap = mapOf(
                                 "totalCount" to totalCount,
@@ -445,7 +447,9 @@ class MainActivity: FlutterFragmentActivity() {
                     scope.launch(Dispatchers.IO) {
                         try {
                             val db = AppDatabase.getDatabase(applicationContext)
-                            val notifications = db.notificationDao().getAll()
+                            // An export can be read by anybody: what is hidden stays out.
+                            val hidden = HiddenApps.of(applicationContext)
+                            val notifications = db.notificationDao().getAll().filter { it.packageName !in hidden }
 
                             val file: File
                             if (format == "csv") {
@@ -495,7 +499,7 @@ class MainActivity: FlutterFragmentActivity() {
                             val db = AppDatabase.getDatabase(applicationContext)
                             val catalog = AppCatalog(applicationContext)
                             val launchable = catalog.launchablePackages()
-                            val countMap = db.notificationDao().getCountByApp()
+                            val countMap = db.notificationDao().getCountByApp(HiddenApps.of(applicationContext))
                                 .associate { it.packageName to it.count }
                             val prefsMap = db.appPreferenceDao().getAll().associateBy { it.packageName }
 

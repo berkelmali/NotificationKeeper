@@ -16,6 +16,7 @@ object OpenRequest {
     // The places in the app that something outside it leads to.
     // Others are named in res/xml/shortcuts.xml.
     const val DIGEST = "digest"
+    const val BACKUP = "backup"
 
     /**
      * The tap that opens [id], or just the app without one. [requestCode] tells

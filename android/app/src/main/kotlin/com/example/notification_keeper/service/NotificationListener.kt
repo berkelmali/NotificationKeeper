@@ -1028,11 +1028,6 @@ class NotificationListener : NotificationListenerService() {
             .apply()
     }
 
-    /** Whether the vault is on (set by MainActivity; the widget reads it too). */
-    private fun vaultOn(): Boolean =
-        applicationContext.getSharedPreferences(PREFS, MODE_PRIVATE)
-            .getBoolean(NotificationWidgetProvider.PREF_VAULT_ON, false)
-
     /** Photo vault switch, Settings > Photos. On by default. */
     private fun photoCaptureEnabled(): Boolean =
         applicationContext.getSharedPreferences("notification_keeper_prefs", MODE_PRIVATE)
@@ -1068,7 +1063,7 @@ class NotificationListener : NotificationListenerService() {
         )
         // What it may say (see InstantAlertPlan): with the vault on, neither
         // the code nor the title, and no "Copy code" button.
-        val plan = InstantAlertPlan.capture(row.isOtp, row.title, row.extractedCode, vaultOn())
+        val plan = InstantAlertPlan.capture(row.isOtp, row.title, row.extractedCode, HiddenApps.isQuiet(applicationContext, row.packageName))
         val alertText = when (val body = plan.body) {
             is InstantAlertPlan.Body.Code -> getString(R.string.alert_code_body, body.code)
             is InstantAlertPlan.Body.Text -> body.text
@@ -1133,7 +1128,7 @@ class NotificationListener : NotificationListenerService() {
             )
             .setContentText(
                 // Who deleted it - unless the vault is on (see InstantAlertPlan).
-                when (val body = InstantAlertPlan.recall(row.messagingUser ?: row.title, vaultOn())) {
+                when (val body = InstantAlertPlan.recall(row.messagingUser ?: row.title, HiddenApps.isQuiet(applicationContext, row.packageName))) {
                     is InstantAlertPlan.Body.Text -> getString(
                         if (certain) R.string.recall_alert_body else R.string.recall_maybe_body, body.text
                     )

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:app/domain/models/chat_book.dart';
 import 'package:app/domain/models/conversation.dart';
+import 'package:app/domain/models/notification_model.dart';
 import 'package:app/domain/rules/rule.dart';
 import 'package:app/l10n/generated/app_localizations.dart';
 import 'package:app/presentation/providers/app_list_provider.dart';
@@ -16,6 +17,7 @@ import 'package:app/presentation/providers/stats_provider.dart';
 import 'package:app/presentation/providers/vault_provider.dart';
 import 'package:app/presentation/screens/apps_screen.dart';
 import 'package:app/presentation/screens/archive_screen.dart';
+import 'package:app/presentation/screens/auto_backup_screen.dart';
 import 'package:app/presentation/screens/capture_log_screen.dart';
 import 'package:app/presentation/screens/chat_photos_screen.dart';
 import 'package:app/presentation/screens/conversation_screen.dart';
@@ -23,12 +25,15 @@ import 'package:app/presentation/screens/conversations_screen.dart';
 import 'package:app/presentation/screens/digest_screen.dart';
 import 'package:app/presentation/screens/downloaded_media_screen.dart';
 import 'package:app/presentation/screens/gallery_screen.dart';
+import 'package:app/presentation/screens/hidden_apps_screen.dart';
 import 'package:app/presentation/screens/merge_chat_screen.dart';
 import 'package:app/presentation/screens/rules_screen.dart';
 import 'package:app/presentation/screens/settings_screen.dart';
 import 'package:app/presentation/screens/statistics_screen.dart';
 import 'package:app/presentation/theme/app_theme.dart';
+import 'package:app/presentation/widgets/link_chips.dart';
 import 'package:app/presentation/widgets/listener_down_banner.dart';
+import 'package:app/presentation/widgets/notification_detail_sheet.dart';
 
 /// The design audit, run on the rendered screens rather than on a stylesheet:
 /// every main screen, in both themes, against Flutter's own accessibility
@@ -111,15 +116,29 @@ void main() {
       ...row(13, 'com.android.shell', 'Fatura', 'Son ödeme günü yarın', age: const Duration(hours: 5), message: false),
       'remindAt': now.add(const Duration(days: 1)).millisecondsSinceEpoch,
     },
+    row(14, 'com.android.shell', 'Aras Kargo', 'Gönderiniz dağıtıma çıktı. Teslimat kodu: 4821', age: const Duration(hours: 6),
+        message: false),
+    row(15, 'com.android.shell', 'MNG Kargo', 'Adresinizde bulunamadınız, teslim edilemedi', age: const Duration(hours: 7),
+        message: false),
+    row(16, 'com.garanti.cepsubesi', 'Garanti BBVA', 'MIGROS işyerinde 1.250,75 TL harcama yapıldı', age: Duration.zero,
+        message: false),
+    row(17, 'com.android.shell', 'Randevu', 'Bilgi: https://example.com/randevu, 0212 555 10 20', age: const Duration(hours: 8),
+        message: false),
   ];
 
+  var backup = const <String, Object?>{};
+
   setUp(() {
-    SharedPreferences.setMockInitialValues({'appPickerDone': true});
+    SharedPreferences.setMockInitialValues({'appPickerDone': true, 'parcelsCard': true, 'spendingCard': true});
+    backup = const {};
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
       tools,
       (call) async => switch (call.method) {
         'mediaFolders' => {'com.whatsapp': true},
         'mediaLimit' => 0,
+        'canReply' => true,
+        'hiddenApps' => ['com.example.secret'],
+        'autoBackup' => backup,
         'rules' => Rule.encode(rules),
         'digestTimes' => [540, 1080],
         'captureLog' => [
@@ -258,6 +277,8 @@ void main() {
     'A timed rule': () => RuleEditorScreen(rule: rules.last, isNew: false),
     'The digest': () => const DigestScreen(),
     'Why it was not kept': () => const CaptureLogScreen(),
+    'Hidden apps': () => const HiddenAppsScreen(),
+    'The automatic backup, off': () => const AutoBackupScreen(),
     'Notifications': () => const ArchiveScreen(),
     'Apps': () => const AppsScreen(),
     'Statistics': () => const StatisticsScreen(),
@@ -325,7 +346,7 @@ void main() {
         await pumpScreen(tester, const ConversationScreen(packageName: 'com.whatsapp', title: 'Aile'), brightness);
         await tester.tap(find.byTooltip(l10n.chatSearchAction));
         await tester.pumpAndSettle();
-        await tester.enterText(find.byType(TextField), 'an');
+        await tester.enterText(find.descendant(of: find.byType(AppBar), matching: find.byType(TextField)), 'an');
         await tester.pumpAndSettle();
         expect(find.text(l10n.chatSearchCount(2)), findsOneWidget);
         await audit(tester);
@@ -350,9 +371,40 @@ void main() {
         await pumpScreen(tester, const ConversationScreen(packageName: 'com.whatsapp', title: 'Can'), brightness);
         await tester.tap(find.byTooltip(l10n.chatSearchAction));
         await tester.pumpAndSettle();
-        await tester.enterText(find.byType(TextField), 'sekiz');
+        await tester.enterText(find.descendant(of: find.byType(AppBar), matching: find.byType(TextField)), 'sekiz');
         await tester.pumpAndSettle();
         expect(find.text(l10n.editedBefore), findsOneWidget);
+        await audit(tester);
+      });
+
+      testWidgets('The automatic backup, on and failed, passes the same checks', (tester) async {
+        for (final failed in [false, true]) {
+          backup = {'on': true, 'days': 7, 'folder': 'Yedekler', 'last': ago(Duration.zero), 'size': 48000, 'failed': failed};
+          await pumpScreen(tester, AutoBackupScreen(key: UniqueKey()), brightness);
+          expect(find.text(failed ? l10n.autoBackupFailed : l10n.autoBackupOn), findsOneWidget);
+          await audit(tester);
+        }
+      });
+
+      testWidgets('Picked notifications, a parcel and links pass the same checks', (tester) async {
+        await pumpScreen(tester, const ArchiveScreen(), brightness);
+        await tester.tap(find.textContaining(l10n.parcelNotDelivered));
+        await tester.pumpAndSettle();
+        await meetsAllGuidelines(tester);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        await tester.longPress(find.text('Akşam sekizde buluşuyor muyuz?'));
+        await tester.pumpAndSettle();
+        await meetsAllGuidelines(tester);
+      });
+
+      testWidgets('The links in a notification pass the same checks', (tester) async {
+        await pumpScreen(
+          tester,
+          Scaffold(body: SingleChildScrollView(child: NotificationDetailSheet(notification: NotificationModel.fromMap(notifications.last)))),
+          brightness,
+        );
+        expect(find.descendant(of: find.byType(LinkChips), matching: find.byType(ActionChip)), findsNWidgets(2));
         await audit(tester);
       });
 

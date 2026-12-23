@@ -97,6 +97,12 @@ class VaultProvider extends ChangeNotifier {
   /// Biometric unlock is only ever offered on top of a PIN.
   bool get biometricEnabled => hasPin && _biometricEnabled;
 
+  /// When a wrong PIN was entered, the last one first.
+  List<DateTime> get failures => _service?.failures ?? const [];
+
+  /// Those since the vault was last opened, once.
+  Future<List<DateTime>> takeNewFailures() async => await _service?.takeNewFailures() ?? const [];
+
   /// How long until the PIN may be tried again, or null when it may be now.
   Future<Duration?> lockoutRemaining() async => _service?.lockoutRemaining();
 

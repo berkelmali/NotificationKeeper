@@ -13,6 +13,7 @@ import '../widgets/date_header.dart';
 import '../widgets/mark_read_button.dart';
 import '../widgets/notification_card.dart';
 import '../widgets/notification_detail_sheet.dart';
+import '../widgets/parcels_card.dart';
 import '../widgets/recent_codes_widget.dart';
 import '../widgets/search_tips.dart';
 import '../widgets/selection_bar.dart';
@@ -214,6 +215,12 @@ class _ArchiveScreenState extends State<ArchiveScreen> with AutomaticKeepAliveCl
                   shredMinutes: context.select<SettingsProvider, int>((s) => s.otpShredMinutes),
                 ),
               ),
+              if (range == null &&
+                  provider.searchQuery.isEmpty &&
+                  provider.filterMode == 'all' &&
+                  provider.selectedApp == null &&
+                  context.select<SettingsProvider, bool>((s) => s.parcelsCard))
+                SliverToBoxAdapter(child: ParcelsCard(parcels: provider.parcels)),
               if (provider.isLoading)
                 const SliverToBoxAdapter(child: ShimmerLoading())
               else if (provider.notifications.isEmpty)

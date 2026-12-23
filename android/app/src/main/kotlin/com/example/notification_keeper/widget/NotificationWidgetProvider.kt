@@ -8,6 +8,7 @@ import android.content.Intent
 import android.widget.RemoteViews
 import com.example.notification_keeper.app.R
 import com.example.notification_keeper.data.database.AppDatabase
+import com.example.notification_keeper.service.HiddenApps
 import com.example.notification_keeper.service.OpenRequest
 import com.example.notification_keeper.service.TextClip
 import kotlinx.coroutines.CoroutineScope
@@ -58,7 +59,7 @@ class NotificationWidgetProvider : AppWidgetProvider() {
         val vaultOn = context.getSharedPreferences("notification_keeper_prefs", Context.MODE_PRIVATE)
             .getBoolean(PREF_VAULT_ON, false)
         val recent = if (vaultOn) emptyList() else
-            AppDatabase.getDatabase(context.applicationContext).notificationDao().getRecent(4)
+            AppDatabase.getDatabase(context.applicationContext).notificationDao().getRecent(4, HiddenApps.of(context))
 
         if (vaultOn) {
             freshViews.setViewVisibility(R.id.widget_empty_state, android.view.View.VISIBLE)

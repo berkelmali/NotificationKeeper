@@ -90,6 +90,7 @@ out/
 # Application & Backup Specific
 # -----------------------------------------------------------------------------
 *.nkbackup
+!test/fixtures/*.nkbackup
 *.csv
 *.json.bak
 *.log

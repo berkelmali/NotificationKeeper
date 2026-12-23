@@ -76,6 +76,34 @@ class VaultService {
   static const _kLockoutStart = 'vaultLockoutStart';
   static const _kLockoutFrom = 'vaultLockoutFrom';
 
+  // When a wrong PIN was entered, in ms, and when the owner was last told.
+  static const _kFailures = 'vaultFailures';
+  static const _kFailuresSeen = 'vaultFailuresSeen';
+  static const maxFailures = 20;
+
+  /// When a wrong PIN was entered, the last one first.
+  List<DateTime> get failures => [
+        for (final at in (_prefs.getStringList(_kFailures) ?? const <String>[]).reversed)
+          DateTime.fromMillisecondsSinceEpoch(int.parse(at)),
+      ];
+
+  Future<void> _recordFailure() async {
+    final at = [...?_prefs.getStringList(_kFailures), '${DateTime.now().millisecondsSinceEpoch}'];
+    await _prefs.setStringList(_kFailures, at.length > maxFailures ? at.sublist(at.length - maxFailures) : at);
+  }
+
+  /// The wrong tries since the vault was last opened, once. Those of the last
+  /// minute are the owner's own, who has just opened it.
+  Future<List<DateTime>> takeNewFailures({DateTime? now}) async {
+    final until = now ?? DateTime.now();
+    final since = _prefs.getInt(_kFailuresSeen) ?? 0;
+    await _prefs.setInt(_kFailuresSeen, until.millisecondsSinceEpoch);
+    return [
+      for (final at in failures)
+        if (at.millisecondsSinceEpoch > since && until.difference(at) > const Duration(minutes: 1)) at,
+    ];
+  }
+
   bool get hasPin => _prefs.getString(_kHash) != null;
 
   int get failedAttempts => _prefs.getInt(_kFailed) ?? 0;
@@ -116,6 +144,7 @@ class VaultService {
       return const PinCheck(PinCheckResult.ok);
     }
 
+    await _recordFailure();
     final failed = failedAttempts + 1;
     await _prefs.setInt(_kFailed, failed);
     if (failed >= freeAttempts) {
@@ -164,6 +193,7 @@ class VaultService {
     await _prefs.remove(_kHash);
     await _prefs.remove(_kSalt);
     await _prefs.remove(_kIterations);
+    await _prefs.remove(_kFailures);
     await resetAttempts();
   }
 

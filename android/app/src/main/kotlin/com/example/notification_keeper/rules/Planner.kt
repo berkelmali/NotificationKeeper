@@ -14,6 +14,7 @@ import androidx.core.app.NotificationCompat
 import com.example.notification_keeper.app.R
 import com.example.notification_keeper.data.database.AppDatabase
 import com.example.notification_keeper.data.entity.NotificationEntity
+import com.example.notification_keeper.service.HiddenApps
 import com.example.notification_keeper.service.NotificationEvents
 import com.example.notification_keeper.service.OpenRequest
 import com.example.notification_keeper.widget.NotificationWidgetProvider
@@ -89,7 +90,8 @@ object Planner {
                 val held = dao.getHeld()
                 if (held.isNotEmpty()) {
                     dao.closeDigest(now)
-                    postDigest(app, held)
+                    val hidden = HiddenApps.of(app)
+                    held.filter { it.packageName !in hidden }.takeIf { it.isNotEmpty() }?.let { postDigest(app, it) }
                     NotificationEvents.emit(NotificationEvents.UPDATED)
                 }
                 prefs(app).edit().putLong(PREF_DIGEST_LAST, now).apply()
@@ -137,7 +139,7 @@ object Planner {
     }
 
     private fun postReminder(context: Context, row: NotificationEntity) {
-        val vaultOn = prefs(context).getBoolean(NotificationWidgetProvider.PREF_VAULT_ON, false)
+        val quiet = HiddenApps.isQuiet(context, row.packageName)
         val id = "reminder_${row.id}".hashCode()
         val later = PendingIntent.getBroadcast(
             context, id,
@@ -148,9 +150,9 @@ object Planner {
         post(
             context, id,
             builder(context, REMINDER_CHANNEL)
-                .setContentTitle(if (vaultOn || title == null) context.getString(R.string.reminder_title) else title)
-                .setContentText(if (vaultOn) context.getString(R.string.alert_locked_body) else row.content)
-                .setSubText(if (vaultOn || title == null) null else context.getString(R.string.reminder_title))
+                .setContentTitle(if (quiet || title == null) context.getString(R.string.reminder_title) else title)
+                .setContentText(if (quiet) context.getString(R.string.alert_locked_body) else row.content)
+                .setSubText(if (quiet || title == null) null else context.getString(R.string.reminder_title))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setContentIntent(OpenRequest.pendingIntent(context, id, row.id))
                 .addAction(0, context.getString(R.string.reminder_later), later)

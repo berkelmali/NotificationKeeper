@@ -14,6 +14,7 @@ import '../util/undo_message.dart';
 import 'app_icon_widget.dart';
 import 'kept_file_tile.dart';
 import 'kept_picture.dart';
+import 'link_chips.dart';
 import 'tag_chips.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../providers/app_registry.dart';
@@ -225,6 +226,7 @@ class NotificationDetailSheet extends StatelessWidget {
                       ),
                       const SizedBox(height: Space.md),
                     ],
+                    LinkChips(text: n.content),
                     if (n.isEdited) ...[
                       _EarlierTexts(texts: n.earlierTexts),
                       const SizedBox(height: Space.md),

@@ -66,6 +66,26 @@ class SettingsProvider extends ChangeNotifier {
   /// The colour to build the theme from, or null for the app's own.
   int? get wallpaperColor => _useWallpaperColor ? _systemColor : null;
 
+  // Cards that put notifications together: parcels, and what was spent.
+  bool _parcelsCard = false;
+  bool _spendingCard = false;
+  bool get parcelsCard => _parcelsCard;
+  bool get spendingCard => _spendingCard;
+
+  Future<void> setParcelsCard(bool on) async {
+    _parcelsCard = on;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('parcelsCard', on);
+  }
+
+  Future<void> setSpendingCard(bool on) async {
+    _spendingCard = on;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('spendingCard', on);
+  }
+
   Future<void> setBlackTheme(bool on) async {
     _blackTheme = on;
     notifyListeners();
@@ -131,6 +151,8 @@ class SettingsProvider extends ChangeNotifier {
     final themeModeStr = prefs.getString('themeMode') ?? 'dark';
     _themeMode = _themeModeFromString(themeModeStr);
     _blackTheme = prefs.getBool('blackTheme') ?? false;
+    _parcelsCard = prefs.getBool('parcelsCard') ?? false;
+    _spendingCard = prefs.getBool('spendingCard') ?? false;
     _useWallpaperColor = prefs.getBool('useWallpaperColor') ?? false;
     _systemColor = prefs.getInt('systemColor');
     // It changes with the wallpaper. What it was last time will do until Android answers.

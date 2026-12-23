@@ -7,6 +7,7 @@ import 'gallery_screen.dart';
 import 'conversations_screen.dart';
 import 'archive_screen.dart';
 import 'apps_screen.dart';
+import 'auto_backup_screen.dart';
 import 'settings_screen.dart';
 import 'permission_screen.dart';
 import 'app_picker_screen.dart';
@@ -64,6 +65,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver, Si
     _tabScale = Tween<double>(begin: 0.985, end: 1).animate(_tabCurve);
     WidgetsBinding.instance.addObserver(this);
     _vaultInFront.addListener(_openRequested);
+    _vaultInFront.addListener(_hideAgain);
     _checkPermission();
   }
 
@@ -71,6 +73,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver, Si
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _vaultInFront.removeListener(_openRequested);
+    _vaultInFront.removeListener(_hideAgain);
     _liveUpdates?.cancel();
     _refreshTimer?.cancel();
     _tabCurve.dispose();
@@ -90,7 +93,22 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver, Si
       // Commit deletes still inside their undo window, in case Android kills
       // the process while the app is in the background.
       context.read<NotificationProvider>().flushPendingDeletes();
+      _putAway();
     }
+  }
+
+  void _hideAgain() {
+    if (_vaultInFront.value) _putAway();
+  }
+
+  /// What the PIN was entered for is out of sight again once the app is left or
+  /// locked, along with every screen that may still show it.
+  void _putAway() {
+    if (!mounted) return;
+    final archive = context.read<NotificationProvider>();
+    if (!archive.hiddenShown) return;
+    archive.showHidden(false);
+    Navigator.of(context).popUntil((route) => route.isFirst);
   }
   
   /// Quiet reload of everything the archive and dashboard show. Bursts (a chat
@@ -183,6 +201,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver, Si
     switch (place) {
       case 'digest':
         DigestScreen.open(navigator.context);
+      case 'backup':
+        AutoBackupScreen.open(navigator.context);
       case 'gallery':
         GalleryScreen.open(navigator.context);
       case 'deleted':

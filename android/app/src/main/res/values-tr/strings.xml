@@ -48,4 +48,8 @@
     <string name="shortcut_search">Ara</string>
     <string name="shortcut_deleted">Silinenler</string>
     <string name="shortcut_gallery">Galeri</string>
+    <!-- The automatic backup -->
+    <string name="backup_channel">Yedek</string>
+    <string name="backup_failed_title">Otomatik yedek alınamadı</string>
+    <string name="backup_failed_body">Klasöre yazılamadı. Yeniden seçmek için dokun.</string>
 </resources>

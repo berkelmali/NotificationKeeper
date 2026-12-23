@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 import '../../data/repositories/tools_repository.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../providers/app_registry.dart';
+import '../providers/notification_provider.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/app_icon_widget.dart';
 
@@ -28,7 +30,9 @@ class _CaptureLogScreenState extends State<CaptureLogScreen> {
 
   Future<void> _load() async {
     final entries = await const ToolsRepository().captureLog();
-    if (mounted) setState(() => _entries = entries);
+    if (!mounted) return;
+    final archive = context.read<NotificationProvider>();
+    setState(() => _entries = [for (final e in entries) if (!archive.isHidden(e.packageName)) e]);
   }
 
   static String _reason(AppLocalizations l10n, String outcome) => switch (outcome) {

@@ -11,6 +11,20 @@ class CaptureLogEntry {
   const CaptureLogEntry({required this.at, required this.packageName, required this.outcome});
 }
 
+/// The automatic backup, as it is set up.
+class AutoBackup {
+  final bool on;
+  final int days;
+  final String? folder;
+  final DateTime? last;
+  final int size;
+
+  /// The last one could not be written.
+  final bool failed;
+
+  const AutoBackup({this.on = false, this.days = 7, this.folder, this.last, this.size = 0, this.failed = false});
+}
+
 /// What the app asks of Android beyond the archive itself: the folders chat apps
 /// download to, playing and opening what is kept, rules and reminders. A call that fails, or that
 /// this phone does not know, answers with nothing rather than an error.
@@ -95,6 +109,42 @@ class ToolsRepository {
 
   /// Where in the app a notification or a shortcut leads. It is handed out once.
   Future<String?> takeOpenPlace() => _ask<String>('takeOpenPlace');
+
+  // --- Behind the PIN ---
+
+  /// The apps the user keeps behind the vault's PIN.
+  Future<Set<String>> hiddenApps() async => {...?(await _ask<List<Object?>>('hiddenApps'))?.cast<String>()};
+
+  Future<void> setHiddenApps(Set<String> apps) => _ask<bool>('setHiddenApps', {'packages': apps.toList()});
+
+  // --- The automatic backup ---
+
+  Future<AutoBackup> autoBackup() async {
+    final state = await _ask<Map<Object?, Object?>>('autoBackup') ?? const {};
+    final last = state['last'] as int?;
+    return AutoBackup(
+      on: state['on'] == true,
+      days: state['days'] as int? ?? 7,
+      folder: state['folder'] as String?,
+      last: last == null ? null : DateTime.fromMillisecondsSinceEpoch(last),
+      size: state['size'] as int? ?? 0,
+      failed: state['failed'] == true,
+    );
+  }
+
+  /// Lets the user pick a folder and writes the first backup there. Null when
+  /// none was picked, false when it could not be written to.
+  Future<bool?> startAutoBackup(String password, int days) =>
+      _ask<bool>('startAutoBackup', {'password': password, 'days': days});
+
+  Future<void> setAutoBackupDays(int days) => _ask<bool>('setAutoBackupDays', {'days': days});
+
+  Future<bool> backUpNow() async => await _ask<bool>('backUpNow') ?? false;
+
+  Future<void> stopAutoBackup() => _ask<bool>('stopAutoBackup');
+
+  /// Hands a link to the browser, the mail app or the dialler. False without one.
+  Future<bool> openLink(Uri uri) async => await _ask<bool>('openLink', {'uri': uri.toString()}) ?? false;
 
   // --- What is kept ---
 

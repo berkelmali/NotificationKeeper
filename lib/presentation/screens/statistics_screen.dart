@@ -12,6 +12,8 @@ import '../widgets/animated_counter.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_icon_widget.dart';
 import '../widgets/hourly_heatmap.dart';
+import '../providers/settings_provider.dart';
+import '../widgets/spending_card.dart';
 import '../widgets/weekly_heatmap.dart';
 import 'app_detail_screen.dart';
 
@@ -126,6 +128,15 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                   ),
                 ),
               ),
+              if (context.select<SettingsProvider, bool>((s) => s.spendingCard)) ...[
+                SliverToBoxAdapter(child: section(l10n.spendingTitle)),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: Space.page),
+                    child: SpendingCard(payments: context.watch<NotificationProvider>().payments, now: now),
+                  ),
+                ),
+              ],
               if (stats.dailyCounts.isNotEmpty) ...[
                 SliverToBoxAdapter(child: section(l10n.weeklyTrend)),
                 SliverToBoxAdapter(

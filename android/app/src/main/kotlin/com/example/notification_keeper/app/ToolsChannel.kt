@@ -2,16 +2,20 @@ package com.example.notification_keeper.app
 
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.media.MediaPlayer
+import android.net.Uri
 import android.os.Build
 import android.util.Log
 import androidx.activity.result.contract.ActivityResultContracts
+import com.example.notification_keeper.backup.AutoBackup
 import com.example.notification_keeper.data.database.AppDatabase
 import com.example.notification_keeper.media.DownloadedMedia
 import com.example.notification_keeper.media.KeptFileProvider
 import com.example.notification_keeper.media.KeptFiles
 import com.example.notification_keeper.rules.Planner
 import com.example.notification_keeper.service.CaptureLog
+import com.example.notification_keeper.service.HiddenApps
 import com.example.notification_keeper.service.NotificationListener
 import com.example.notification_keeper.widget.NotificationWidgetProvider
 import com.example.notification_keeper.worker.ClipboardClearWorker
@@ -44,7 +48,15 @@ class ToolsChannel(private val activity: MainActivity, private val scope: Corout
             "mediaFolders" -> answer(result) {
                 DownloadedMedia.folders(context).keys.associateWith { DownloadedMedia.isReadable(context, it) }
             }
-            "linkMediaFolder" -> pickFolder(call.argument<String>("packageName")!!, result)
+            "linkMediaFolder" -> {
+                val packageName = call.argument<String>("packageName")!!
+                pickFolder(DownloadedMedia.pickIntent(packageName), result) { tree ->
+                    DownloadedMedia.link(context, packageName, tree)
+                    // What came in the last day may still be there.
+                    DownloadedMedia.take(context, packageName)
+                    true
+                }
+            }
             "unlinkMediaFolder" -> answer(result) {
                 DownloadedMedia.unlink(context, call.argument<String>("packageName")!!)
                 true
@@ -114,6 +126,27 @@ class ToolsChannel(private val activity: MainActivity, private val scope: Corout
                 dao.getByIds(listOf(call.argument<Number>("id")!!.toLong())).firstOrNull()
                     ?.let { NotificationListener.reply(context, it, call.argument<String>("text")!!) } ?: false
             }
+            // --- Behind the PIN ---
+            "hiddenApps" -> result.success(HiddenApps.of(context).toList())
+            "setHiddenApps" -> answer(result) {
+                HiddenApps.set(context, call.argument<List<String>>("packages").orEmpty())
+                NotificationWidgetProvider.requestUpdate(context)
+            }
+            // --- The automatic backup ---
+            "autoBackup" -> answer(result) { AutoBackup.state(context) }
+            "startAutoBackup" -> {
+                val password = call.argument<String>("password")!!
+                val days = call.argument<Int>("days")!!
+                pickFolder(AutoBackup.pickIntent(), result) {
+                    // Whatever goes wrong here is a folder that did not do, not one that was not picked.
+                    runCatching { AutoBackup.turnOn(context, it, password, days) }.getOrDefault(false)
+                }
+            }
+            "setAutoBackupDays" -> answer(result) { AutoBackup.setDays(context, call.argument<Int>("days")!!) }
+            "backUpNow" -> answer(result) { AutoBackup.run(context) }
+            "stopAutoBackup" -> answer(result) { AutoBackup.turnOff(context) }
+            // --- Links in a text ---
+            "openLink" -> result.success(openLink(call.argument<String>("uri")!!))
             // The colour Android 12 and later take from the wallpaper.
             "systemColor" -> result.success(
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) context.getColor(android.R.color.system_accent1_500) else null
@@ -147,29 +180,42 @@ class ToolsChannel(private val activity: MainActivity, private val scope: Corout
 
     // --- Android's folder picker ---
 
-    private var picking: Pair<String, MethodChannel.Result>? = null
+    private var picking: Pair<suspend (Uri) -> Any?, MethodChannel.Result>? = null
 
     private val picker = activity.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { picked ->
-        val (packageName, result) = picking ?: return@registerForActivityResult
+        val (use, result) = picking ?: return@registerForActivityResult
         picking = null
         val tree = picked.data?.data?.takeIf { picked.resultCode == Activity.RESULT_OK }
-        if (tree == null) result.success(false)
-        else answer(result) {
-            DownloadedMedia.link(context, packageName, tree)
-            // What came in the last day may still be there.
-            DownloadedMedia.take(context, packageName)
-            true
+        // Null is for no folder; false for one that did not do.
+        if (tree == null) result.success(null) else answer(result) { use(tree) }
+    }
+
+    /** Lets the user pick a folder, and answers with what [use] makes of it. */
+    private fun pickFolder(intent: Intent, result: MethodChannel.Result, use: suspend (Uri) -> Any?) {
+        picking?.second?.success(null)
+        picking = use to result
+        try {
+            picker.launch(intent)
+        } catch (e: Exception) {
+            picking = null
+            result.success(null)
         }
     }
 
-    private fun pickFolder(packageName: String, result: MethodChannel.Result) {
-        picking?.second?.success(false)
-        picking = packageName to result
-        try {
-            picker.launch(DownloadedMedia.pickIntent(packageName))
+    /** Shows a page, starts a mail, or fills in a number to call. The user does the rest there. */
+    private fun openLink(link: String): Boolean {
+        val uri = Uri.parse(link)
+        val action = when (uri.scheme) {
+            "http", "https" -> Intent.ACTION_VIEW
+            "mailto" -> Intent.ACTION_SENDTO
+            "tel" -> Intent.ACTION_DIAL
+            else -> return false
+        }
+        return try {
+            activity.startActivity(Intent(action, uri))
+            true
         } catch (e: Exception) {
-            picking = null
-            result.success(false)
+            false
         }
     }
 

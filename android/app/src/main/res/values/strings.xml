@@ -60,4 +60,8 @@
     <string name="shortcut_search">Search</string>
     <string name="shortcut_deleted">Deleted</string>
     <string name="shortcut_gallery">Gallery</string>
+    <!-- The automatic backup -->
+    <string name="backup_channel">Backup</string>
+    <string name="backup_failed_title">No automatic backup</string>
+    <string name="backup_failed_body">The folder could not be written to. Tap to choose it again.</string>
 </resources>

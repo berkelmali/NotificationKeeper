@@ -31,6 +31,7 @@ void main() async {
 
   final notificationProvider = NotificationProvider();
   await notificationProvider.loadBook();
+  await notificationProvider.loadHiddenApps();
 
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 

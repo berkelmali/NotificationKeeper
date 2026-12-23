@@ -61,8 +61,8 @@ interface NotificationDao {
         for (part in ids.chunked(500)) clearPart(part)
     }
 
-    @Query("SELECT * FROM notifications WHERE extractedCode IS NOT NULL AND codeShredded = 0 AND timestamp >= :since ORDER BY timestamp DESC LIMIT 1")
-    suspend fun getLastCode(since: Long): NotificationEntity?
+    @Query("SELECT * FROM notifications WHERE extractedCode IS NOT NULL AND codeShredded = 0 AND timestamp >= :since AND packageName NOT IN (:hidden) ORDER BY timestamp DESC LIMIT 1")
+    suspend fun getLastCode(since: Long, hidden: Set<String> = emptySet()): NotificationEntity?
 
     @Query("SELECT * FROM notifications WHERE packageName = :packageName AND (imagePath IS NOT NULL OR attachmentPath IS NOT NULL)")
     suspend fun getFilesFrom(packageName: String): List<NotificationEntity>
@@ -90,14 +90,18 @@ interface NotificationDao {
     @Insert
     suspend fun insertAll(notifications: List<NotificationEntity>)
 
+    // For the automatic backup, which never has the whole archive in memory.
+    @Query("SELECT * FROM notifications WHERE id > :last ORDER BY id LIMIT :limit")
+    suspend fun getPageAfter(last: Long, limit: Int): List<NotificationEntity>
+
     @Query("SELECT * FROM notifications ORDER BY timestamp DESC")
     suspend fun getAll(): List<NotificationEntity>
 
     // Home screen widget only ever shows a handful of rows - fetching just those
     // beats loading the whole archive into memory on every widget refresh. It is
     // about what arrived, so not about what the owner answered.
-    @Query("SELECT * FROM notifications WHERE isOwn = 0 ORDER BY timestamp DESC LIMIT :limit")
-    suspend fun getRecent(limit: Int): List<NotificationEntity>
+    @Query("SELECT * FROM notifications WHERE isOwn = 0 AND packageName NOT IN (:hidden) ORDER BY timestamp DESC LIMIT :limit")
+    suspend fun getRecent(limit: Int, hidden: Set<String> = emptySet()): List<NotificationEntity>
 
     @Query("SELECT * FROM notifications WHERE packageName = :packageName ORDER BY timestamp DESC")
     suspend fun getByApp(packageName: String): List<NotificationEntity>
@@ -150,20 +154,21 @@ interface NotificationDao {
     )
     suspend fun namesSenders(packageName: String, owner: String?): Boolean
 
-    @Query("SELECT COUNT(*) FROM notifications")
-    suspend fun getCount(): Int
+    // The numbers of Statistics leave out the apps the user hides (see HiddenApps).
+    @Query("SELECT COUNT(*) FROM notifications WHERE packageName NOT IN (:hidden)")
+    suspend fun getCount(hidden: Set<String> = emptySet()): Int
 
-    @Query("SELECT COUNT(*) FROM notifications WHERE timestamp >= :startOfDay")
-    suspend fun getTodayCount(startOfDay: Long): Int
+    @Query("SELECT COUNT(*) FROM notifications WHERE timestamp >= :startOfDay AND packageName NOT IN (:hidden)")
+    suspend fun getTodayCount(startOfDay: Long, hidden: Set<String> = emptySet()): Int
 
-    @Query("SELECT COUNT(*) FROM notifications WHERE timestamp >= :startOfWeek")
-    suspend fun getWeekCount(startOfWeek: Long): Int
+    @Query("SELECT COUNT(*) FROM notifications WHERE timestamp >= :startOfWeek AND packageName NOT IN (:hidden)")
+    suspend fun getWeekCount(startOfWeek: Long, hidden: Set<String> = emptySet()): Int
 
-    @Query("SELECT packageName, COUNT(*) as count FROM notifications GROUP BY packageName ORDER BY count DESC")
-    suspend fun getCountByApp(): List<AppNotificationCount>
+    @Query("SELECT packageName, COUNT(*) as count FROM notifications WHERE packageName NOT IN (:hidden) GROUP BY packageName ORDER BY count DESC")
+    suspend fun getCountByApp(hidden: Set<String> = emptySet()): List<AppNotificationCount>
 
-    @Query("SELECT COUNT(*) FROM notifications WHERE timestamp BETWEEN :start AND :end")
-    suspend fun countBetween(start: Long, end: Long): Int
+    @Query("SELECT COUNT(*) FROM notifications WHERE timestamp BETWEEN :start AND :end AND packageName NOT IN (:hidden)")
+    suspend fun countBetween(start: Long, end: Long, hidden: Set<String> = emptySet()): Int
 
     @Query("DELETE FROM notifications WHERE id = :id")
     suspend fun deleteById(id: Long)
@@ -217,8 +222,8 @@ interface NotificationDao {
     suspend fun updateTags(id: Long, tags: String?)
 
     // Feature 2: Get hourly distribution for today
-    @Query("SELECT * FROM notifications WHERE timestamp >= :startOfDay ORDER BY timestamp ASC")
-    suspend fun getTodayNotifications(startOfDay: Long): List<NotificationEntity>
+    @Query("SELECT * FROM notifications WHERE timestamp >= :startOfDay AND packageName NOT IN (:hidden) ORDER BY timestamp ASC")
+    suspend fun getTodayNotifications(startOfDay: Long, hidden: Set<String> = emptySet()): List<NotificationEntity>
 
     // --- Merged from base.apk (com.example.fluter) ---
 
@@ -252,8 +257,8 @@ interface NotificationDao {
     @Query("UPDATE notifications SET recalledAt = :recalledAt WHERE id = :id")
     suspend fun markRecalled(id: Long, recalledAt: Long)
 
-    @Query("SELECT COUNT(*) FROM notifications WHERE recalledAt >= :since")
-    suspend fun getRecalledCountSince(since: Long): Int
+    @Query("SELECT COUNT(*) FROM notifications WHERE recalledAt >= :since AND packageName NOT IN (:hidden)")
+    suspend fun getRecalledCountSince(since: Long, hidden: Set<String> = emptySet()): Int
 
     // --- New feature B: Code Shredder ---
 

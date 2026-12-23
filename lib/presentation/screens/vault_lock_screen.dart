@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:provider/provider.dart';
 import '../../data/services/vault_service.dart';
@@ -236,7 +237,19 @@ class _VaultLockScreenState extends State<VaultLockScreen> with WidgetsBindingOb
     _letGoBack();
     if (first != null) _first ??= first().whenComplete(() => _first = null);
     await _first;
-    if (mounted && !_locked) _inFront.value = false;
+    if (!mounted || _locked) return;
+    _inFront.value = false;
+    await _tellOfFailures();
+  }
+
+  /// Somebody tried to get in while the owner was away. Said once, calmly; the
+  /// times are in Settings.
+  Future<void> _tellOfFailures() async {
+    final l10n = AppLocalizations.of(context)!;
+    final locale = Localizations.localeOf(context).toString();
+    final failures = await context.read<VaultProvider>().takeNewFailures();
+    if (failures.isEmpty || !mounted || _locked) return;
+    _snack(l10n.vaultWrongPins(failures.length, DateFormat.MMMd(locale).add_Hm().format(failures.first)));
   }
 
   Future<void> _onLocked({bool prompt = true}) async {

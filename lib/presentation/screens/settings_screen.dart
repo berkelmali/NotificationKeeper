@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:file_picker/file_picker.dart';
@@ -15,6 +16,8 @@ import '../widgets/app_card.dart';
 import '../widgets/settings_tile.dart';
 import 'downloaded_media_screen.dart';
 import 'gallery_screen.dart';
+import 'hidden_apps_screen.dart';
+import 'auto_backup_screen.dart';
 import 'capture_log_screen.dart';
 import 'digest_screen.dart';
 import 'rules_screen.dart';
@@ -338,6 +341,8 @@ class SettingsScreen extends StatelessWidget {
                     ],
                   ),
                 ),
+                SectionHeader(title: l10n.sectionCards),
+                const _CardsCard(),
                 SectionHeader(title: l10n.sectionPhotos),
                 _PhotoVaultCard(repo: repo),
                 SectionHeader(title: l10n.sectionStorage),
@@ -413,6 +418,13 @@ class SettingsScreen extends StatelessWidget {
                         title: l10n.restoreFromBackupTitle,
                         subtitle: l10n.restoreFromBackupSubtitle,
                         onTap: () => _showRestoreDialog(context, repo),
+                      ),
+                      Divider(height: 1, color: context.colors.outlineVariant, indent: 72),
+                      SettingsTile(
+                        icon: Icons.update_rounded,
+                        title: l10n.autoBackupTitle,
+                        subtitle: l10n.autoBackupSubtitle,
+                        onTap: () => AutoBackupScreen.open(context),
                       ),
                     ],
                   ),
@@ -769,6 +781,44 @@ class SettingsScreen extends StatelessWidget {
           TextButton(onPressed: () => apply(60), child: Text(l10n.codeShredHour)),
           TextButton(onPressed: () => apply(1440), child: Text(l10n.codeShredDay)),
           TextButton(onPressed: () => apply(0), child: Text(l10n.codeShredOff)),
+        ],
+      ),
+    );
+  }
+}
+
+/// What the app can put together from several notifications. Off until chosen.
+class _CardsCard extends StatelessWidget {
+  const _CardsCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final settings = context.watch<SettingsProvider>();
+    return AppCard(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Column(
+        children: [
+          SwitchListTile(
+            secondary: TileIcon(
+              Icons.local_shipping_outlined,
+              tone: settings.parcelsCard ? TileTone.active : TileTone.neutral,
+            ),
+            title: Text(l10n.parcelsTitle),
+            subtitle: Text(l10n.parcelsSubtitle, style: Theme.of(context).textTheme.bodySmall),
+            value: settings.parcelsCard,
+            onChanged: settings.setParcelsCard,
+          ),
+          SwitchListTile(
+            secondary: TileIcon(
+              Icons.payments_outlined,
+              tone: settings.spendingCard ? TileTone.active : TileTone.neutral,
+            ),
+            title: Text(l10n.spendingTitle),
+            subtitle: Text(l10n.spendingSubtitle, style: Theme.of(context).textTheme.bodySmall),
+            value: settings.spendingCard,
+            onChanged: settings.setSpendingCard,
+          ),
         ],
       ),
     );
@@ -1364,10 +1414,30 @@ class _VaultCardState extends State<_VaultCard> with WidgetsBindingObserver {
       _snack(l10n.vaultSetupDone);
       return;
     }
+    final archive = context.read<NotificationProvider>();
     if (vault.hasPin && !await _confirmPin()) return;
     await vault.disable();
     await settings.setBiometricLockEnabled(false);
+    // Without a PIN there is nothing to keep them behind.
+    if (archive.hiddenApps.isNotEmpty) await archive.setHiddenApps({});
     if (mounted) _snack(l10n.vaultTurnedOff);
+  }
+
+  Future<void> _hiddenApps() async {
+    if (await _confirmPin() && mounted) await HiddenAppsScreen.open(context);
+  }
+
+  void _showFailures(List<DateTime> failures) {
+    final l10n = AppLocalizations.of(context)!;
+    final format = DateFormat.yMMMMd(Localizations.localeOf(context).toString()).add_Hms();
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.vaultFailuresTitle),
+        content: SingleChildScrollView(child: Text([for (final at in failures) format.format(at)].join('\n'))),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l10n.closeAction))],
+      ),
+    );
   }
 
   Future<void> _changePin() async {
@@ -1455,6 +1525,27 @@ class _VaultCardState extends State<_VaultCard> with WidgetsBindingObserver {
               onTap: vault.lockNow,
             ),
           ],
+          if (vault.hasPin)
+            ListTile(
+              leading: icon(Icons.visibility_off_outlined, true),
+              title: Text(l10n.hiddenAppsTitle),
+              subtitle: Text(l10n.hiddenAppsSubtitle, style: Theme.of(context).textTheme.bodySmall),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: _hiddenApps,
+            ),
+          if (vault.failures case final failures when vault.hasPin && failures.isNotEmpty)
+            ListTile(
+              leading: icon(Icons.gpp_maybe_outlined, false),
+              title: Text(l10n.vaultFailuresTitle),
+              subtitle: Text(
+                l10n.vaultFailuresLast(
+                  DateFormat.MMMd(Localizations.localeOf(context).toString()).add_Hm().format(failures.first),
+                ),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => _showFailures(failures),
+            ),
           if (vault.hasPin)
             ListTile(
               leading: icon(Icons.pin_rounded, true),

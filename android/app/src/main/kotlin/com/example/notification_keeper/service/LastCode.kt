@@ -19,7 +19,7 @@ object LastCode {
     suspend fun get(context: Context, now: Long = System.currentTimeMillis()): NotificationEntity? =
         if (isLocked(context)) null
         else AppDatabase.getDatabase(context.applicationContext).notificationDao()
-            .getLastCode(now - FRESH_MS)
+            .getLastCode(now - FRESH_MS, HiddenApps.of(context))
 
     /** Copies it out of sight. False when there is none. */
     suspend fun copy(context: Context): Boolean {
