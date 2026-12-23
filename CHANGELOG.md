@@ -1912,3 +1912,27 @@ resimlerin ise yalnızca adı vardı.
 | `flutter test` | **574 geçti** (önce 570) |
 | Kotlin birim testleri | **203/203 geçti** (önce 199) |
 | Emülatör (Android 16) | Hareketli çıkartma oynadı; bildirimde olmayan fotoğraf, klasör seçilince geriye dönük geldi |
+
+---
+
+# Faz 27 — Sürüm 2.6.2: Eksik resmi bul
+
+2.6.1'i telefonumda denedim: iki fotoğraf hâlâ yalnızca yazıydı ve uygulama
+nedenini söylemiyordu.
+
+- Resmi gelmemiş bir mesajın ayrıntısında ve sohbetin üstünde artık "Resmi veya
+  dosyayı bul" var. Klasöre yeniden bakıyor, mesajdan sonra inen dosyaları küçük
+  resimleriyle gösteriyor, doğru olana dokununca mesaja ekliyor
+- Klasörde bir şey yoksa bunu ve hangi klasöre baktığını söylüyor. Yanlış klasör
+  seçildiyse oradan değiştiriliyor
+- Son çare olarak telefondaki herhangi bir resim seçilebiliyor; bunun için izin
+  gerekmiyor
+- Eksik: dosya mesajdan 15 dakikadan geç inerse kendiliğinden eşleşmiyor, çünkü
+  yanlış resim takılabilir. Elle seçmek bunun için
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
+| `flutter test` | **577 geçti** (önce 574) |
+| Kotlin birim testleri | **204/204 geçti** (önce 203) |
+| Emülatör (Android 16) | Geç inen fotoğraf listeden, bir başkası telefondan seçildi; ikisi de sohbete geldi |
