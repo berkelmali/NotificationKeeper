@@ -1853,3 +1853,37 @@ bildirimlerini gösteriyor, saklanacak bir şey olmuyor.
 | `flutter test` | **565 geçti** (önce 508) |
 | Kotlin birim testleri | **199/199 geçti** (önce 198) |
 | Görüntüleyici, telefon boyutunda (Chromium) | 306 kayıtlık yedeği açtı, sunucu kapalıyken de. Yanlış parolayı reddetti; dışarı bağlanma denemeleri engellendi. Gerçek iPhone'da ve Safari'de denenmedi |
+
+---
+
+# Faz 25 — Sürüm 2.6.0: 3D objeler
+
+Logo metal, mavi ışıklı ve üç boyutluydu; uygulamanın içi ise düz simgelerden
+oluşuyordu. Artık aynı ürün gibi duruyorlar.
+
+## A. Nerede
+
+- **Kasa:** metal bir asma kilit. Doğru PIN'de açılıyor ve yarım saniyede
+  soluyor. Bekletmiyor: arşiv o sırada açılmış ve dokunulabilir oluyor
+- **İlk açılış:** zarf ve zil, mektup dolu kutu, kilit
+- **Henüz sohbet yokken:** boş kutu
+- **Gürültüyü patlat:** baloncukların yüzeyi cam oldu
+
+Sohbetlere, bildirim listesine ve ayarlara koymadım. Oralara okumak için
+giriliyor.
+
+## B. Nasıl
+
+- Objeleri Blender'da kodla modelledim (`tools/art`). Uygulamaya hazır resim
+  olarak giriyorlar: beşi toplam 194 KB. 3D motoru yok
+- Animasyonlar kapalıysa hareket etmiyorlar; ekran okuyucu onları atlıyor
+- Kısa ekranda kilit küçülüyor, "Aç" düğmesi yerinde kalıyor
+
+## C. Doğrulama
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
+| `flutter test` | **570 geçti** (önce 565) |
+| Kotlin birim testleri | **199/199 geçti** |
+| Emülatör (Android 16) | 2.5.1'in üstüne kuruldu; kilit, açılışı, tanıtım sayfaları ve baloncuklar denendi |

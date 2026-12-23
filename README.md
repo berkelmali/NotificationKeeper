@@ -8,7 +8,7 @@
 *Built with Flutter, Kotlin, Room DB and Material 3.*
 
 [![CI](https://github.com/berkelmali/NotificationKeeper/actions/workflows/ci.yml/badge.svg)](https://github.com/berkelmali/NotificationKeeper/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-2.5.1-6366F1)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.6.0-6366F1)](CHANGELOG.md)
 [![GitHub License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Dart SDK](https://img.shields.io/badge/Dart%20SDK-%5E3.10.7-02569B?logo=dart)](https://dart.dev)
 [![Kotlin](https://img.shields.io/badge/Kotlin-Android-7F52FF?logo=kotlin)](https://kotlinlang.org)
@@ -391,6 +391,8 @@ NotificationKeeper/
 │   └── main.dart                                   # App entrypoint & theme initialization
 ├── test/                                           # Automated unit and widget tests
 ├── tools/notification_simulator/                   # Test app that posts & unsends photo messages
+├── assets/art/                                     # The 3D pictures: padlock, envelope and bell, boxes, glass
+├── tools/art/                                      # Draws them: Blender 5.3 runs objects.py, then pack.py
 ├── tools/backup_viewer/                            # Reads a backup in a browser or on an iPhone, offline
 ├── .github/workflows/ci.yml                        # CI: analyze, tests, Kotlin unit tests
 ├── pubspec.yaml                                    # Dependencies & asset declarations
@@ -438,6 +440,7 @@ Test suite includes:
 - **`accessibility_test.dart`**: The design audit — Chats, a chat with a deleted message, Notifications, Apps, Statistics, Settings, the notifications-not-arriving banner, and a group with an emoji, a deletion and a photo, each rendered in the dark and the light theme in Turkish with realistic data, against Flutter's text-contrast (WCAG AA), 48 dp touch-target and tap-label guidelines.
 - **`privacy_test.dart`**: Hidden apps are nowhere until they are asked for and gone again at once, also one that was deleted and brought back; the automatic backup wants a long enough password twice, and tells no folder picked from one that cannot be written to; a link nothing opens is copied; this month's spending next to last month's.
 - **`message_samples_test.dart`** / **`MessageSamplesTest.kt`**: 119 messages in the style of banks, carriers and sign-ins (`test/fixtures/messages.tsv`), half of them traps: return codes, postcodes, customer numbers, offers. One that the app reads wrongly belongs in that file first, and then the rule is changed.
+- **`art_test.dart`**: The 3D pictures are there, stay under 1 MB together, and the padlock's strip holds the frames it is cut into.
 - **`cards_test.dart`** / **`text_links_test.dart`**: What carriers and banks write, in Turkish and English, and what only looks like it: refunds, refusals, limits, friends who owe money; links without the sentence's punctuation, phone numbers, IBANs whose check digits are right.
 - **`archive_test.dart`** / **`search_query_test.dart`** / **`tools_test.dart`**: Search filters in English and Turkish, tapped or typed; picking several, one undo for all; answering through the notification, and keeping what was typed when it is gone; the week in Statistics.
 - **`rule_test.dart`** / **`rules_test.dart`** / **`reminder_test.dart`**: What a rule fits, over midnight too; making, switching off, deleting and bringing back one; the digest and its times; when a reminder can be set for.
