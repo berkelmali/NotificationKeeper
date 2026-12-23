@@ -9,6 +9,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../providers/settings_provider.dart';
 import '../providers/vault_provider.dart';
 import '../theme/app_tokens.dart';
+import '../widgets/art.dart';
 import '../widgets/pin_pad.dart';
 import 'vault_setup_screen.dart';
 
@@ -77,7 +78,14 @@ class LockedBack with WidgetsBindingObserver {
   }
 }
 
-class _VaultLockScreenState extends State<VaultLockScreen> with WidgetsBindingObserver {
+class _VaultLockScreenState extends State<VaultLockScreen>
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
+  /// The padlock opens and the lock fades, over an app that can be used already.
+  late final AnimationController _opening;
+
+  /// How often the vault has been locked: every time with an empty PIN pad.
+  int _lockCount = 0;
+
   final LocalAuthentication _auth = LocalAuthentication();
 
   /// The PIN pad (or the old prompt) is showing.
@@ -125,6 +133,7 @@ class _VaultLockScreenState extends State<VaultLockScreen> with WidgetsBindingOb
   @override
   void initState() {
     super.initState();
+    _opening = AnimationController(vsync: this, duration: const Duration(milliseconds: 480), value: 1);
     WidgetsBinding.instance.addObserver(this);
     _inFront.value = _lockState.value = _locked = _vaultOn;
     _lockState.addListener(_lockRequested);
@@ -136,6 +145,7 @@ class _VaultLockScreenState extends State<VaultLockScreen> with WidgetsBindingOb
     WidgetsBinding.instance.removeObserver(this);
     _lockState.removeListener(_lockRequested);
     _lockoutTicker?.cancel();
+    _opening.dispose();
     super.dispose();
   }
 
@@ -198,8 +208,10 @@ class _VaultLockScreenState extends State<VaultLockScreen> with WidgetsBindingOb
   void _lock({bool prompt = true}) {
     setState(() {
       _locked = true;
+      _lockCount++;
       _error = null;
     });
+    _opening.value = 1;
     _inFront.value = _lockState.value = true;
     _letGoBack();
     WidgetsBinding.instance.addPostFrameCallback((_) => _onLocked(prompt: prompt));
@@ -233,6 +245,11 @@ class _VaultLockScreenState extends State<VaultLockScreen> with WidgetsBindingOb
       _forgotProblem = null;
       _lockoutLeft = null;
     });
+    if (!MediaQuery.disableAnimationsOf(context)) {
+      _opening.forward(from: 0).then((_) {
+        if (mounted) setState(() {});
+      });
+    }
     _lockState.value = false;
     _letGoBack();
     if (first != null) _first ??= first().whenComplete(() => _first = null);
@@ -310,6 +327,7 @@ class _VaultLockScreenState extends State<VaultLockScreen> with WidgetsBindingOb
   }
 
   Future<void> _submitPin(String pin) async {
+    if (!_locked) return;
     final l10n = AppLocalizations.of(context)!;
     final vault = context.read<VaultProvider>();
     setState(() {
@@ -482,10 +500,15 @@ class _VaultLockScreenState extends State<VaultLockScreen> with WidgetsBindingOb
             ),
           ),
         ),
-        if (locked)
-          _LockLayer(
-            child: vault.hasPin
+        if (locked || (vaultOn && _opening.isAnimating))
+          _Leaving(
+            key: ValueKey(_lockCount),
+            leaving: !locked,
+            progress: _opening,
+            child: _LockLayer(
+              child: vault.hasPin
                 ? _PinLock(
+                    opening: locked ? const AlwaysStoppedAnimation(0) : _opening,
                     busy: _busy,
                     error: _lockoutLeft != null
                         ? AppLocalizations.of(context)!.vaultLockedOut(formatLockoutTime(_lockoutLeft!))
@@ -498,9 +521,44 @@ class _VaultLockScreenState extends State<VaultLockScreen> with WidgetsBindingOb
                     onBiometric: vault.biometricEnabled && !_biometricSuspended ? _biometricUnlock : null,
                     onForgot: _forgotPin,
                   )
-                : _LegacyLock(busy: _busy, error: _error, onUnlock: _legacyUnlock),
+                : _LegacyLock(
+                    opening: locked ? const AlwaysStoppedAnimation(0) : _opening,
+                    busy: _busy,
+                    error: _error,
+                    onUnlock: _legacyUnlock,
+                  ),
+            ),
           ),
       ],
+    );
+  }
+}
+
+/// The lock on its way out. It is only a picture by then: touches, the keyboard
+/// and screen readers are with the app underneath.
+class _Leaving extends StatelessWidget {
+  final bool leaving;
+  final Animation<double> progress;
+  final Widget child;
+
+  const _Leaving({super.key, required this.leaving, required this.progress, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      ignoring: leaving,
+      child: ExcludeSemantics(
+        excluding: leaving,
+        child: ExcludeFocus(
+          excluding: leaving,
+          child: FadeTransition(
+            opacity: leaving
+                ? CurvedAnimation(parent: progress, curve: const Interval(0.4, 1)).drive(Tween(begin: 1, end: 0))
+                : const AlwaysStoppedAnimation(1),
+            child: child,
+          ),
+        ),
+      ),
     );
   }
 }
@@ -530,6 +588,7 @@ class _LockLayer extends StatelessWidget {
 }
 
 class _PinLock extends StatelessWidget {
+  final Animation<double> opening;
   final bool busy;
   final String? error;
   final int errorSignal;
@@ -541,6 +600,7 @@ class _PinLock extends StatelessWidget {
   final VoidCallback onForgot;
 
   const _PinLock({
+    required this.opening,
     required this.busy,
     required this.error,
     required this.errorSignal,
@@ -558,8 +618,9 @@ class _PinLock extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.lock_rounded, size: 40, color: context.colors.primary),
-        const SizedBox(height: 16),
+        // Smaller where the PIN pad needs the height.
+        LockArt(opening: opening, size: MediaQuery.sizeOf(context).height < 700 ? 48 : 128),
+        const SizedBox(height: 8),
         if (biometricSuspended) ...[
           _Notice(text: l10n.vaultBiometricChanged),
           const SizedBox(height: 16),
@@ -620,11 +681,12 @@ class _Notice extends StatelessWidget {
 
 /// The pre-PIN lock: one button that raises Android's own prompt.
 class _LegacyLock extends StatelessWidget {
+  final Animation<double> opening;
   final bool busy;
   final String? error;
   final VoidCallback onUnlock;
 
-  const _LegacyLock({required this.busy, required this.error, required this.onUnlock});
+  const _LegacyLock({required this.opening, required this.busy, required this.error, required this.onUnlock});
 
   @override
   Widget build(BuildContext context) {
@@ -632,8 +694,7 @@ class _LegacyLock extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(error == null ? Icons.fingerprint_rounded : Icons.lock_outline_rounded,
-            size: 72, color: error == null ? context.colors.primary : context.colors.error),
+        LockArt(opening: opening, size: 160),
         const SizedBox(height: 24),
         Text(l10n.lockedTitle,
             style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: 4)),

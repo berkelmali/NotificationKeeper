@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../data/repositories/notification_repository.dart';
-import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
+import '../widgets/art.dart';
 import '../../l10n/generated/app_localizations.dart';
 
 class PermissionScreen extends StatefulWidget {
@@ -21,6 +21,7 @@ class _PermissionScreenState extends State<PermissionScreen> {
   final NotificationRepository _repo = NotificationRepository();
   final PageController _pageController = PageController();
   int _currentPage = 0;
+  static const double _pictureSize = 208;
   // BUG FIX: tracks whether a recheck is in flight, so the button can show
   // a "Checking..." state and, if it still comes back false, tell the user
   // clearly instead of appearing to do nothing.
@@ -31,22 +32,17 @@ class _PermissionScreenState extends State<PermissionScreen> {
   // compile-time constants.
   List<_OnboardingPage> _pages(AppLocalizations l10n) => [
     _OnboardingPage(
-      icon: Icons.notifications_rounded,
-      gradient: AppColors.primaryGradient,
+      picture: const ArtPicture(Art.mail, size: _pictureSize),
       title: l10n.onboardTitle1,
       description: l10n.onboardDesc1,
     ),
     _OnboardingPage(
-      icon: Icons.history_rounded,
-      gradient: AppColors.accentGradient,
+      picture: const ArtPicture(Art.archive, size: _pictureSize),
       title: l10n.onboardTitle2,
       description: l10n.onboardDesc2,
     ),
     _OnboardingPage(
-      icon: Icons.security_rounded,
-      gradient: LinearGradient(
-        colors: [context.tokens.recalled, const Color(0xFFFF9F43)],
-      ),
+      picture: const LockArt(size: _pictureSize),
       title: l10n.onboardTitle3,
       description: l10n.onboardDesc3,
     ),
@@ -198,80 +194,58 @@ class _PermissionScreenState extends State<PermissionScreen> {
   }
 
   Widget _buildPage(_OnboardingPage page) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 32),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          // Animated icon container
-          TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0.0, end: 1.0),
-            duration: const Duration(milliseconds: 600),
-            curve: Curves.easeOutBack,
-            builder: (context, value, child) {
-              return Transform.scale(
-                scale: value,
-                child: child,
-              );
-            },
-            child: Container(
-              width: 120,
-              height: 120,
-              decoration: BoxDecoration(
-                gradient: page.gradient,
-                borderRadius: BorderRadius.circular(32),
-                boxShadow: [
-                  BoxShadow(
-                    color: (page.gradient as LinearGradient)
-                        .colors
-                        .first
-                        .withValues(alpha: 0.4),
-                    blurRadius: 24,
-                    offset: const Offset(0, 10),
-                  ),
-                ],
-              ),
-              child: Icon(
-                page.icon,
-                size: 52,
-                color: Colors.white,
-              ),
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Arrives once, then stands still.
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0.0, end: 1.0),
+              duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 600),
+              curve: Curves.easeOutBack,
+              builder: (context, value, child) {
+                return Transform.scale(
+                  scale: value,
+                  child: child,
+                );
+              },
+              child: page.picture,
             ),
-          ),
-          const SizedBox(height: 40),
-          Text(
-            page.title,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            page.description,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  color: Theme.of(context).brightness == Brightness.dark
-                      ? context.colors.onSurfaceVariant
-                      : context.colors.onSurfaceVariant,
-                  height: 1.5,
-                ),
-          ),
-        ],
+            const SizedBox(height: 24),
+            Text(
+              page.title,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              page.description,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? context.colors.onSurfaceVariant
+                        : context.colors.onSurfaceVariant,
+                    height: 1.5,
+                  ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
 class _OnboardingPage {
-  final IconData icon;
-  final Gradient gradient;
+  final Widget picture;
   final String title;
   final String description;
 
   const _OnboardingPage({
-    required this.icon,
-    required this.gradient,
+    required this.picture,
     required this.title,
     required this.description,
   });

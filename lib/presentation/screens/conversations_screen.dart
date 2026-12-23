@@ -9,6 +9,7 @@ import '../theme/app_tokens.dart';
 import '../util/chat_time.dart';
 import '../util/message_label.dart';
 import '../widgets/app_icon_widget.dart';
+import '../widgets/art.dart';
 import '../widgets/app_search_field.dart';
 import '../widgets/chat_arrange_sheet.dart';
 import '../widgets/chat_avatar.dart';
@@ -370,13 +371,8 @@ class _EmptyChats extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Container(
-            width: 88,
-            height: 88,
-            decoration: BoxDecoration(color: cs.secondaryContainer, shape: BoxShape.circle),
-            child: Icon(Icons.forum_outlined, size: 40, color: cs.onSecondaryContainer),
-          ),
-          const SizedBox(height: Space.xl),
+          const ArtPicture(Art.emptyBox, size: 168),
+          const SizedBox(height: Space.md),
           Text(l10n.chatsEmptyTitle, style: context.text.titleLarge, textAlign: TextAlign.center),
           const SizedBox(height: Space.sm),
           Text(

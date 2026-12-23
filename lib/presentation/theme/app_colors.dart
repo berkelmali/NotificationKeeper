@@ -15,19 +15,6 @@ class AppColors {
   static const Color primaryStart = Color(0xFF6366F1);
   static const Color primaryEnd = Color(0xFF8B5CF6);
 
-  /// For brand moments only (onboarding artwork), never behind text.
-  static const LinearGradient primaryGradient = LinearGradient(
-    colors: [primaryStart, primaryEnd],
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-  );
-
-  static const LinearGradient accentGradient = LinearGradient(
-    colors: [Color(0xFF06B6D4), Color(0xFF3B82F6)],
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-  );
-
   static const List<Color> _playful = [
     Color(0xFF6366F1),
     Color(0xFF8B5CF6),

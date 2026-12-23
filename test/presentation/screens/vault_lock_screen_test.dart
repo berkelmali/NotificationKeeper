@@ -180,6 +180,8 @@ void main() {
 
       await enterPin(tester, '1234');
       expect(find.text('Archive home'), findsOneWidget);
+      // The padlock opens over it, for half a second.
+      await tester.pumpAndSettle();
       expect(find.text('Vault locked'), findsNothing);
     });
 
@@ -264,6 +266,8 @@ void main() {
 
       await leaveAndComeBack(tester);
       expect(find.text('Archive home'), findsOneWidget);
+      // The padlock opens over it, for half a second.
+      await tester.pumpAndSettle();
       expect(find.text('Vault locked'), findsNothing);
     });
 

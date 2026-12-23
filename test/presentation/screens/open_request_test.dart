@@ -17,6 +17,7 @@ import 'package:app/presentation/screens/digest_screen.dart';
 import 'package:app/presentation/screens/home_screen.dart';
 import 'package:app/presentation/screens/vault_lock_screen.dart';
 import 'package:app/presentation/theme/app_theme.dart';
+import 'package:app/presentation/widgets/art.dart';
 import 'package:app/presentation/widgets/notification_detail_sheet.dart';
 
 /// Tapping an alert or a widget row opens what it was about.
@@ -140,6 +141,18 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// The rest of the PIN, and one frame.
+  Future<void> enterPinTail(WidgetTester tester) async {
+    await tester.pump();
+    for (final digit in '234'.split('')) {
+      await tester.tap(find.text(digit));
+      await tester.pump();
+    }
+    await tester.tap(find.text('Unlock'));
+    await tester.pump();
+    await tester.pump();
+  }
+
   testWidgets('a message is shown in its chat, when the app starts with it', (tester) async {
     requested = 20;
     await pumpApp(tester);
@@ -219,6 +232,44 @@ void main() {
     await archive.arrangeChats(archive.book.withHidden(chat.key, true));
     await tester.pumpAndSettle();
     expect(tester.widget<Badge>(badge.first).isLabelVisible ? count() : 0, before - chat.unreadCount);
+  });
+
+  testWidgets('the padlock opens over an app that can be used already', (tester) async {
+    final vault = _FakeVault(on: true);
+    await pumpApp(tester, vault: vault);
+    for (final digit in '1234'.split('')) {
+      await tester.tap(find.text(digit));
+      await tester.pump();
+    }
+    await tester.tap(find.text('Unlock'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(LockArt), findsOneWidget, reason: 'it is on its way out');
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Apps')));
+    await tester.pumpAndSettle();
+    expect(find.byType(LockArt), findsNothing);
+    expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 2);
+
+    // Locked again halfway out: shut, whole, and without the digits of before.
+    vault.lockNow();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1'));
+    await enterPinTail(tester);
+    await tester.pump(const Duration(milliseconds: 100));
+    vault.lockNow();
+    await tester.pump();
+    expect(tester.widget<LockArt>(find.byType(LockArt)).opening.value, 0);
+    await enterPin(tester);
+    expect(find.byType(LockArt), findsNothing);
+  });
+
+  testWidgets('with animations off, the lock is gone at once', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await pumpApp(tester, vault: _FakeVault(on: true));
+    await tester.tap(find.text('1'));
+    await enterPinTail(tester);
+    expect(find.byType(LockArt), findsNothing);
   });
 
   testWidgets('after "forgot PIN", the new PIN comes first', (tester) async {
