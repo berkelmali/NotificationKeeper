@@ -1650,9 +1650,9 @@ da siliyor. Bu sürüm onları da saklıyor.
 
 - Bir bildirimin ayrıntılarında: 30 dakika sonra, 2 saat sonra, bu akşam, yarın
   ya da seçilen zaman. Gelince "1 saat sonra" düğmesi var
-- Kesin alarm izni istemiyor, o yüzden birkaç dakika gecikebilir. Telefon
-  yeniden başlasa da kaçan hatırlatma, dinleyici bağlanınca ya da uygulama
-  açılınca geliyor
+- Kesin alarm izni istemiyor, o yüzden on dakika kadar gecikebilir; telefon uzun
+  süre dokunulmadan duruyorsa bir saate kadar. Telefon yeniden başlasa da kaçan
+  hatırlatma, dinleyici bağlanınca ya da uygulama açılınca geliyor
 
 ## D. Neden saklanmadı?
 
@@ -1764,7 +1764,29 @@ da siliyor. Bu sürüm onları da saklıyor.
 - İkisi de başta kapalı ve yalnızca telefonda hesaplanıyor
 - Bildirim ayrıntılarında bağlantı, telefon, e-posta ve IBAN'a dokunulabiliyor
 
-## E. Bilinen sınırlar
+## E. Kod denetiminde düzelttiklerim
+
+- "Saklama" kuralı, takip ettiğim kelimeyi içeren bildirimi de atıyordu. Artık
+  kelime ağır basıyor
+- Kural, duraklatma sırasında gelip saklanmamış mesajı ya da okunamamış fotoğrafı
+  olan bir sohbeti telefondan temizleyebiliyordu. Artık yerinde bırakıyor
+- Android bu uygulamanın bildirimlerini engelliyorsa hatırlatma ve özet sessizce
+  kayboluyordu. Artık izin istiyor ve izin gelene kadar bekliyorlar
+- Hatırlatma ve özet bir saate kadar gecikebiliyordu; on dakikaya indi
+- Android, uygulama aksini söylemedikçe her uygulamanın verisini Google hesabına
+  yedekliyor. Arşiv artık bunun dışında. Telefondan telefona taşırken (Android
+  12 ve sonrası) yine geliyor
+- Kasa açılınca ya da bir uygulama gizlenince, metni görünen eski uyarılar
+  telefonun bildirimlerinden kalkıyor
+- "Bütün kodları yok et" gizli uygulamaların kodlarına, görünmüyorlarsa dokunmuyor
+- "150,00TL" gibi bitişik yazılan tutarlar harcamalara, "ARASKARGO" gibi bitişik
+  yazılan firmalar kargolara girmiyordu
+- Kod imhası, kargonun teslimat kodunu da birkaç dakika sonra siliyordu; kurye
+  kapıda sorduğunda kod yoktu. Artık üç gün kalıyor
+- Kaçan bir hatırlatma, uygulama arka plandan öne geldiğinde de yetişiyor;
+  önceden baştan açılması ya da 15 dakikalık işin sırası gerekiyordu
+
+## F. Bilinen sınırlar
 
 - Fotoğraflar ve dosyalar yedekte yok
 - Gizli uygulamalar yedeğin içinde bulunuyor ve bildirimlerini telefonun kendisi
@@ -1772,11 +1794,12 @@ da siliyor. Bu sürüm onları da saklıyor.
 - Kargo ve harcama metinden okunuyor: başka türlü yazan firma ya da banka
   gözden kaçar
 
-## F. Doğrulama
+## G. Doğrulama
 
 | Kontrol | Sonuç |
 |---|---|
 | `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
-| `flutter test` | **504 geçti** (önce 468) |
-| Kotlin birim testleri | **193/193 geçti** (önce 185) |
+| `flutter test` | **508 geçti** (önce 468) |
+| Kotlin birim testleri | **198/198 geçti** (önce 185) |
+| Emülatör (Android 16) | 2.2.0'ın üstüne kuruldu, arşiv ve sohbet düzeni yerinde. Yanıt, kural, özet, hatırlatma, kod düğmesi, yedek alma ve geri yükleme, gizli uygulama, yanlış PIN, panonun boşalması, inen ses kaydı ve gönderenin sildiği belge denendi |
 | Yedek görüntüleyici | Android'in yazdığı şifreli dosyayı açtı; yanlış parolayı reddetti |

@@ -85,7 +85,7 @@ Four tabs, each answering one question:
 - **Configurable Protection**: Toggle security on/off directly from Settings.
 - **Hidden Apps**: Apps you pick stay out of the chats, the archive, Statistics, the gallery, every search, the widgets and exports, until the PIN is entered for them; leaving the app hides them again at once. Their notifications are kept all the while, and alerts for them say only that something came. A backup has them in it, and the phone's own shade still shows them.
 - **Wrong PINs Are Told About**: After unlocking, the app says once how often a wrong PIN was tried since you were last here, and when. The last twenty are listed in Settings.
-- **Quiet Alerts**: While the vault is on, alerts only say that something arrived — no code, no title, not who deleted a message, and no *Copy code* button.
+- **Quiet Alerts**: While the vault is on, alerts only say that something arrived — no code, no title, not who deleted a message, and no *Copy code* button. Switching it on takes back the alerts from before.
 - **Widget Included**: While the vault is on, the home screen widget shows that the archive is locked instead of the latest notifications.
 
 ### 📊 5. Comprehensive Analytics & Heatmap
@@ -119,7 +119,7 @@ Four tabs, each answering one question:
 - **Quiet Hours (Do Not Disturb)**: Schedule quiet windows where notifications keep being archived but no instant alert popup is raised. Nothing is dropped — Statistics shows how many were captured quietly.
 - **Rules**: *Settings > Less noise > Rules* does something with every notification that fits, by app, by words and by time of day: star it, tag it, always alert, keep it and clear it from the phone's shade, hold it for the digest, or do not keep it at all. The screen says how many notifications in the archive a rule fits before it is saved, and ready-made ones for parcels, ads, spending and nights are a start. A verification code, or anything with one of your keywords in it, is never cleared or left out.
 - **Digest**: What rules hold back is told about together, at the times you choose, instead of one sound at a time.
-- **Remind Me**: Any notification can come back in half an hour, tonight, tomorrow or at a time you pick, and once more an hour later with one tap. No exact-alarm permission: it may be a few minutes late.
+- **Remind Me**: Any notification can come back in half an hour, tonight, tomorrow or at a time you pick, and once more an hour later with one tap. No exact-alarm permission: it can be up to ten minutes late, or an hour while the phone lies untouched and sleeps deeply. While Android blocks the app's notifications, reminders and the digest wait instead of getting lost, and the app says so.
 - **Why Was It Not Kept?**: What became of the last 200 notifications: kept, app switched off, paused, a progress bar, a group header… Without their texts, in memory only. One that is not even listed there never reached the app.
 
 ### 🧹 8. Automated Data Hygiene & Retention
@@ -129,7 +129,7 @@ Four tabs, each answering one question:
 
 ### 💾 9. Backup, Restore & Export
 - **Encrypted Round-Trip Backups**: Export your entire archive to a portable `.nkbackup` file, together with the kept apps and the settings: Keyword Radar, cleanup, quiet hours, code shredder, photo vault and alerts, how the chats are named, merged, pinned and hidden, and the rules. Restoring puts them all back, in Settings too; backups from earlier versions still restore what they carry.
-- **Automatic Backup**: Daily, weekly or monthly, into a folder you pick in Android's own folder picker, without the app being open. Always encrypted; the last five are kept. If that folder is one your cloud or computer app keeps in step, the copy leaves the phone, and still without this app having internet access. A notification says so when it can no longer be written.
+- **Automatic Backup**: Daily, weekly or monthly, into a folder you pick in Android's own folder picker, without the app being open. Always encrypted; the last five of this phone are kept. If that folder is one your cloud or computer app keeps in step, the copy leaves the phone, and still without this app having internet access. A notification says so when it can no longer be written.
 - **Read It on a Computer**: [`tools/backup_viewer/index.html`](tools/backup_viewer/index.html) opens a backup in the browser: chats, search, deleted messages, CSV and print. One file, nothing to install, and the page itself forbids the browser any network access.
 - **AES-256-CBC Encryption, Authenticated**: Optional passphrase protection, with the keys stretched through PBKDF2-HMAC-SHA256 over a per-file random salt, and an HMAC-SHA256 over the whole file: a backup changed in any way is refused before anything is restored.
 - **No Duplicates**: Restoring the same backup twice — or onto the phone it came from — adds nothing; the message says how many were already there.
@@ -163,7 +163,8 @@ Four tabs, each answering one question:
 - **Self-Destructing OTPs**: A one-time code is useless a minute after it arrives but stays dangerous forever. Choose a shred window (5 minutes, 15 minutes, 1 hour, 1 day, or off) and expired codes destroy themselves.
 - **Real Destruction, Not Masking**: The digits are `UPDATE`d out of the database row — `extractedCode` is nulled and every code in the body (4-8 digits in a row, or split in two like `482 913`) is replaced with bullets, and in the title too when one stands there; the home screen widget and an open archive update at once. They are gone from the archive, from CSV/JSON exports, and from any backup taken afterwards.
 - **History Survives**: The notification row is kept, so the archive still records *that* a code arrived, from whom and when. The sender's number is not a secret and stays, so the codes of different numbers do not end up in one chat. Only the secret is destroyed.
-- **Runs While Closed**: A WorkManager job shreds on a schedule; the app also runs a pass on launch and on every archive refresh, so nothing expired is ever drawn on screen.
+- **Runs While Closed**: A WorkManager job shreds on a schedule; the app also runs a pass whenever it comes to the front and on every archive refresh, so nothing expired is ever drawn on screen.
+- **Except for the Courier**: A parcel's delivery code (*teslimat kodu*) opens no account and is asked for at the door, so it stays for three days, whatever the window.
 - **All of Them Now**: *Destroy all codes now* does not wait for the window, and next to each recent code stands how many minutes it has left.
 - **Off by Default**: Destroying data is never turned on behind a user's back.
 
@@ -235,7 +236,7 @@ flowchart TD
 
 ## 🔒 Security & Privacy-First Architecture
 
-1. **Zero Cloud Dependencies**: The app operates completely offline. No tracking SDKs, no analytics endpoints, no third-party ads.
+1. **Zero Cloud Dependencies**: The app operates completely offline. No tracking SDKs, no analytics endpoints, no third-party ads. Android's own cloud backup of apps, which is on unless an app says otherwise, leaves the archive out; moving straight from one phone to another takes it along (Android 12 and later).
 2. **Encrypted Backups**: Backup files (`.nkbackup`) can be encrypted with AES-256-CBC under keys derived with **PBKDF2-HMAC-SHA256 (120,000 iterations, random 16-byte salt)**, plus a randomly generated IV per backup, and authenticated with **HMAC-SHA256 over the whole file (encrypt-then-MAC)**, checked in constant time before anything is decrypted. The salt and iteration count travel in the file (inside the MAC), so the cost can be raised later without stranding existing backups — and files written by older versions (2.0.0 without a MAC, unsalted SHA-256 before that) still restore.
 3. **Vault**: A PIN of its own (salted PBKDF2-HMAC-SHA256, persisted attempt limit), with fingerprint unlock through `BiometricPrompt` and a `CryptoObject` over an Android Keystore key that is invalidated whenever a biometric is enrolled — only the fingers that were on the phone when fingerprint unlock was switched on can open it until the PIN is entered again. Re-locks after 30 seconds in the background, or as soon or late as chosen.
 4. **Sandboxed Media**: Kept photos are stored in `context.filesDir/notification_images/`, videos, voice messages and documents in `context.filesDir/notification_files/` — isolated from the public gallery and invisible to other apps. The chat app's folder is only read through the access Android's folder picker grants, which can be taken back at any time.
@@ -463,8 +464,8 @@ The Kotlin code extractor, keyword matcher, code shredder masking, alert plan, c
 - **`NotificationListenerTest.kt`**: Real notifications through the real listener: bursts, edits by Telegram's and by Signal's way, deletions next to edits, the owner's answers, codes changed by an edit, a restart of the app, pauses, and reading a chat in its own app.
 - **`RuleTest.kt`** / **`RulesInListenerTest.kt`**: The same rules on Android's side, on real notifications: starred, tagged, cleared from the shade, held for the digest, left out, and never a code or a keyword.
 - **`MediaMatcherTest.kt`** / **`DownloadedMediaTest.kt`**: Which downloaded file belongs to which message, and a private copy that stays when the original goes.
-- **`LastCodeTest.kt`** / **`ReplyTest.kt`**: The last code for the tile and the widget, not with the vault on or once it is old; an answer that goes out through the notification's own reply button.
-- **`HiddenAppsTest.kt`**: Hidden apps are kept, but in no count, widget, tile or digest, and an alert or a reminder says nothing of what they sent.
+- **`LastCodeTest.kt`** / **`ReplyTest.kt`**: The last code for the tile and the widget, not with the vault on or once it is old; what the shredder destroys, and the delivery code it leaves for three days; an answer that goes out through the notification's own reply button.
+- **`HiddenAppsTest.kt`**: Hidden apps are kept, but in no count, widget, tile or digest, an alert or a reminder says nothing of what they sent, and alerts from before are taken back.
 - **`AutoBackupTest.kt`**: The keys are PBKDF2's, the file is one the app restores, half a file is not left behind, and only the oldest of its own backups are removed.
 - **`AppDatabaseUpgradeTest.kt`**: Archives made by the first version and by version 7 come through every upgrade in a real SQLite with nothing lost, and end up like a new one.
 
