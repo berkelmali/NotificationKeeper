@@ -22,6 +22,7 @@ import '../widgets/code_chip.dart';
 import '../widgets/highlighted_text.dart';
 import '../widgets/kept_file_tile.dart';
 import '../widgets/kept_picture.dart';
+import '../widgets/missing_media_hint.dart';
 import '../widgets/notification_detail_sheet.dart';
 import '../widgets/reply_bar.dart';
 
@@ -307,21 +308,28 @@ class _ConversationScreenState extends State<ConversationScreen> {
             ),
           _ => null,
         },
-        body: Stack(
-          fit: StackFit.expand,
+        body: Column(
           children: [
-            // Stays where it was under what a search finds, but lends no photo
-            // to it: the same photo may be in both.
-            Visibility(
-              visible: isWhole,
-              maintainState: true,
-              child: HeroMode(
-                enabled: isWhole,
-                child: chat == null ? const SizedBox.shrink() : _whole(chat),
+            if (isWhole) MissingMediaHint(packageName: widget.packageName, messages: messages),
+            Expanded(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  // Stays where it was under what a search finds, but lends no photo
+                  // to it: the same photo may be in both.
+                  Visibility(
+                    visible: isWhole,
+                    maintainState: true,
+                    child: HeroMode(
+                      enabled: isWhole,
+                      child: chat == null ? const SizedBox.shrink() : _whole(chat),
+                    ),
+                  ),
+                  if (searching && query.isNotEmpty) _found(chat, query),
+                  if (excerpt != null) _list(chat!, chat.messages.where(excerpt.has).toList()),
+                ],
               ),
             ),
-            if (searching && query.isNotEmpty) _found(chat, query),
-            if (excerpt != null) _list(chat!, chat.messages.where(excerpt.has).toList()),
           ],
         ),
       ),

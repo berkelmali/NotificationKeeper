@@ -7,6 +7,7 @@ void main() {
       for (final text in [
         '📷 Photo', '📷 Fotoğraf', '📷 FOTOĞRAF', '📷 Image', '📷 Resim', '📷', '📷\uFE0F', '🖼\uFE0F', '🖼 Görsel', //
         'Photo', 'Fotoğraf', 'Sticker', 'Çıkartma', '💟 Çıkartma', '💟 Sticker', '😂 Sticker', '👨‍👩‍👧‍👦 Çıkartma', '', '  ',
+        '💟 Bir çıkartma gönderdi', '📷 Bir fotoğraf gönderdi', '📷 Sent a photo', '💟 Sent a sticker',
       ]) {
         expect(isPicturePlaceholder(text), isTrue, reason: '"$text"');
       }
@@ -16,6 +17,7 @@ void main() {
       for (final text in [
         '📷 Çok güzel çıktı!', '📷 Fotoğraf çok güzel', '📷 😂', '😂', 'Photo?', '2 Photo', 'Resim yaptım', //
         'Fotoğrafı gördün mü', '📹 Video', 'GIF', '📷 1',
+        'Bir fotoğraf gönderdi', '📷 Bir fotoğraf gönderdi mi', '📷 Annem bir fotoğraf gönderdi',
       ]) {
         expect(isPicturePlaceholder(text), isFalse, reason: '"$text"');
       }

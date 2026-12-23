@@ -103,6 +103,22 @@ class DownloadedMediaTest {
     }
 
     @Test
+    fun `the file of a sticker that came with its notification is not the next one's`() = runBlocking {
+        val folder = Folder()
+        val files = NewFiles(folder)
+        val first = message("💟 Bir çıkartma gönderdi", 0)
+        dao.attachImage(first, "/kept.png")
+        val second = message("💟 Bir çıkartma gönderdi", 5_000)
+        folder.put("Stickers/STK-1.webp", T0 + 500)
+        folder.put("Stickers/STK-2.webp", T0 + 5_500)
+        DownloadedMedia.take(context, APP, folder, files, T0 + 9_000)
+        assertEquals("/kept.png", row(first).imagePath)
+        assertEquals("STK-1.webp", row(first).attachmentName)
+        // Robolectric makes a picture of anything, so the name is what tells.
+        assertEquals("STK-2.webp", row(second).attachmentName)
+    }
+
+    @Test
     fun `what the owner sent, status updates and half a file are left alone`() = runBlocking {
         val folder = Folder()
         val video = message("🎥 Video", 0)

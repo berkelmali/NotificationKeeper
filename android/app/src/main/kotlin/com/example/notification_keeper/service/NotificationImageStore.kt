@@ -14,7 +14,9 @@ import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import androidx.annotation.RequiresApi
+import com.example.notification_keeper.media.MovingPicture
 import java.io.File
+import java.io.ByteArrayOutputStream
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
 import java.util.UUID
@@ -41,7 +43,8 @@ import kotlin.math.roundToInt
  * Every picture is decoded and re-encoded rather than copied byte for byte. That
  * bounds storage (long edge capped at [MAX_DIMENSION]), applies the photo's
  * rotation, and drops embedded metadata such as GPS coordinates - a stored copy
- * of someone else's photo should not also keep where it was taken.
+ * of someone else's photo should not also keep where it was taken. Stickers and
+ * GIFs that move are the exception (see [MovingPicture]).
  */
 class NotificationImageStore(private val context: Context) {
 
@@ -104,7 +107,7 @@ class NotificationImageStore(private val context: Context) {
 
         Log.d(TAG, "Reading message photo $uri ($type)")
         return try {
-            decodeUri(uri)?.let(::save)?.also { Log.d(TAG, "Kept message photo as $it") }
+            (keepMoving(uri, type) ?: decodeUri(uri)?.let(::save))?.also { Log.d(TAG, "Kept message photo as $it") }
         } catch (e: SecurityException) {
             // The platform did not grant us this URI (or already revoked it).
             Log.w(TAG, "No read grant for message photo $uri: ${e.message}")
@@ -115,8 +118,39 @@ class NotificationImageStore(private val context: Context) {
         }
     }
 
+    /** Keeps the picture at [uri] as it is, if it moves. */
+    private fun keepMoving(uri: Uri, type: String?): String? {
+        if (type == "image/jpeg" || type == "image/png") return null
+        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+            val start = ByteArrayOutputStream()
+            val buffer = ByteArray(64 * 1024)
+            while (start.size() <= MovingPicture.MAX_BYTES) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                start.write(buffer, 0, read)
+            }
+            start.toByteArray()
+        } ?: return null
+        return keepMoving(bytes)
+    }
+
+    private fun keepMoving(picture: ByteArray): String? {
+        val moving = MovingPicture.of(picture) ?: return null
+        // A moving WebP is a sticker, and shown whole like one.
+        val end = if (moving.extension == "webp") "$CUTOUT.webp" else ".${moving.extension}"
+        val file = File(dir, "${UUID.randomUUID()}$end")
+        return try {
+            file.writeBytes(moving.bytes)
+            file.absolutePath
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to save a moving picture", e)
+            file.delete()
+            null
+        }
+    }
+
     /** Keeps a picture that a chat app downloaded, like one from a notification. */
-    fun keep(picture: ByteArray): String? = try {
+    fun keep(picture: ByteArray): String? = keepMoving(picture) ?: try {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             keep(decode(ImageDecoder.createSource(ByteBuffer.wrap(picture))))
         } else {
@@ -255,7 +289,8 @@ class NotificationImageStore(private val context: Context) {
          * as stickers (hasSeeThroughImage in notification_model.dart). Not just
          * ".png", because before 2.0.6 some photos were kept as PNG too.
          */
-        private const val SEE_THROUGH = "-cutout.png"
+        private const val CUTOUT = "-cutout"
+        private const val SEE_THROUGH = "$CUTOUT.png"
 
         /** Scaling a picture can take a point or two off a pixel's 255. */
         private const val NEARLY_OPAQUE = 250

@@ -2348,6 +2348,18 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 hidden chat} other{{count} hidden chats}}'**
   String chatsHiddenCount(int count);
 
+  /// No description provided for @chatNoneDeletedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No deleted message seen'**
+  String get chatNoneDeletedTitle;
+
+  /// No description provided for @chatNoneDeletedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A message its sender deletes can only be noticed while its notification is still showing. Opening the chat in the chat app, or clearing the notification, ends that: Android says nothing about what is deleted later. The message itself stays here either way.'**
+  String get chatNoneDeletedBody;
+
   /// No description provided for @chatDeletedMessages.
   ///
   /// In en, this message translates to:
@@ -2462,6 +2474,24 @@ abstract class AppLocalizations {
   /// **'{count} selected'**
   String selectedCount(int count);
 
+  /// No description provided for @missingMediaBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{app} did not put this picture or file into its notification. Pick its folder, and copies of what it downloads are kept here; what came today is looked for too.'**
+  String missingMediaBody(String app);
+
+  /// No description provided for @missingMediaDismiss.
+  ///
+  /// In en, this message translates to:
+  /// **'No thanks'**
+  String get missingMediaDismiss;
+
+  /// No description provided for @missingMediaPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick the folder'**
+  String get missingMediaPick;
+
   /// No description provided for @downloadedMediaTitle.
   ///
   /// In en, this message translates to:
@@ -2483,7 +2513,7 @@ abstract class AppLocalizations {
   /// No description provided for @downloadedMediaIntro.
   ///
   /// In en, this message translates to:
-  /// **'Chat apps leave videos, voice messages and documents out of their notifications. They download them to a folder of their own. Choose that folder, and a copy is kept here as soon as something arrives, even if the sender deletes it for everyone.'**
+  /// **'Chat apps leave videos, voice messages and documents out of their notifications, and some photos and stickers. They download them to a folder of their own. Choose that folder, and a copy is kept here as soon as something arrives, even if the sender deletes it for everyone.'**
   String get downloadedMediaIntro;
 
   /// No description provided for @downloadedMediaNoApps.

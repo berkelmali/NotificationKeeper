@@ -1410,6 +1410,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get chatNoneDeletedTitle => 'No deleted message seen';
+
+  @override
+  String get chatNoneDeletedBody =>
+      'A message its sender deletes can only be noticed while its notification is still showing. Opening the chat in the chat app, or clearing the notification, ends that: Android says nothing about what is deleted later. The message itself stays here either way.';
+
+  @override
   String get chatDeletedMessages => 'Deleted messages';
 
   @override
@@ -1497,6 +1504,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String missingMediaBody(String app) {
+    return '$app did not put this picture or file into its notification. Pick its folder, and copies of what it downloads are kept here; what came today is looked for too.';
+  }
+
+  @override
+  String get missingMediaDismiss => 'No thanks';
+
+  @override
+  String get missingMediaPick => 'Pick the folder';
+
+  @override
   String get downloadedMediaTitle => 'Videos, voice messages, documents';
 
   @override
@@ -1516,7 +1534,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get downloadedMediaIntro =>
-      'Chat apps leave videos, voice messages and documents out of their notifications. They download them to a folder of their own. Choose that folder, and a copy is kept here as soon as something arrives, even if the sender deletes it for everyone.';
+      'Chat apps leave videos, voice messages and documents out of their notifications, and some photos and stickers. They download them to a folder of their own. Choose that folder, and a copy is kept here as soon as something arrives, even if the sender deletes it for everyone.';
 
   @override
   String get downloadedMediaNoApps =>

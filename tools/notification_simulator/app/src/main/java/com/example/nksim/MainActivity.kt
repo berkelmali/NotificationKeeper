@@ -60,6 +60,7 @@ class MainActivity : Activity() {
             "photo_unsend" -> steps(delayMs, { postPhoto(id, sender) }, { unsend(id) })
             "emoji" -> { postEmoji(id, sender); finish() }
             "emoji_unsend" -> steps(delayMs, { postText(id, sender, "😂") }, { unsend(id) })
+            "sticker_moving" -> { postSticker(id, sender, moving = true); finish() }
             "sticker_webp" -> { postSticker(id, sender); finish() }
             "photo_delayed_uri" -> photoThatLoadsLate(id, sender, delayMs)
             "multi_photo_burst" -> { postWordlessPhotoAndText(id, sender); finish() }
@@ -139,10 +140,12 @@ class MainActivity : Activity() {
     }
 
     /** A see-through sticker, as WebP: round, with corners that must stay empty. */
-    private fun postSticker(id: Int, sender: String) {
+    private fun postSticker(id: Int, sender: String, moving: Boolean = false) {
         val name = "sticker_${System.currentTimeMillis()}.webp"
-        writeTestSticker(File(ImageProvider.sharedDir(this), name))
-        val sticker = message("💟 Çıkartma", System.currentTimeMillis(), sender)
+        val file = File(ImageProvider.sharedDir(this), name)
+        if (moving) assets.open("moving.webp").use { from -> file.outputStream().use { from.copyTo(it) } }
+        else writeTestSticker(file)
+        val sticker = message("💟 Bir çıkartma gönderdi", System.currentTimeMillis(), sender)
             .setData("image/webp", ImageProvider.uriFor(name))
         post(id, sender, chat(sticker))
     }

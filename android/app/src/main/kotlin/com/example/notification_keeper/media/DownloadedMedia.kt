@@ -164,13 +164,15 @@ object DownloadedMedia {
             }
         }
         if (rows.isEmpty()) return 0
-        val waiting = rows.map {
+        val served = dao.getWithUnnamedPicture(packageName, now - LOOK_BACK_MS).filter { MediaKind.of(it.content) != null }
+        fun waitingFor(row: NotificationEntity) = row.let {
             val came = arrived[it.id] ?: it.timestamp..it.timestamp
             MediaMatcher.Waiting(
                 it.id, MediaKind.of(it.content)!!, it.content.orEmpty(),
                 arrived = came.last, sent = came.first, deleted = it.recalledAt ?: Long.MAX_VALUE
             )
         }
+        val waiting = rows.map(::waitingFor)
         val fresh = files.since(waiting.minOf { it.sent } - MediaMatcher.BEFORE_MS)
         if (fresh == null) {
             Log.w(TAG, "The folder of $packageName cannot be read")
@@ -180,8 +182,9 @@ object DownloadedMedia {
         val candidates = fresh.filter { it.name !in known && it.modified <= now - SETTLE_MS && it.size > 0 }
             .map { MediaMatcher.Found(it.id, it.name, it.modified, it.size) }
         var kept = 0
-        for ((id, file) in MediaMatcher.match(waiting, candidates)) {
-            if (keep(context, tree, rows.first { it.id == id }, file)) kept++
+        for ((id, file) in MediaMatcher.match(waiting + served.map(::waitingFor), candidates)) {
+            if (served.any { it.id == id }) dao.nameFile(id, file.name)
+            else if (keep(context, tree, rows.first { it.id == id }, file)) kept++
         }
         if (kept > 0) {
             Log.d(TAG, "Kept $kept file(s) $packageName downloaded")

@@ -1336,6 +1336,13 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get chatNoneDeletedTitle => 'Silinen mesaj görülmedi';
+
+  @override
+  String get chatNoneDeletedBody =>
+      'Gönderenin sildiği bir mesaj, ancak bildirimi hâlâ ekrandayken fark edilebilir. Sohbeti kendi uygulamasında açınca ya da bildirimi temizleyince bu biter: Android sonradan silineni bildirmez. Mesajın kendisi her durumda burada kalır.';
+
+  @override
   String get chatDeletedMessages => 'Silinen mesajlar';
 
   @override
@@ -1417,6 +1424,17 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String missingMediaBody(String app) {
+    return '$app bu resmi ya da dosyayı bildirimine koymamış. Klasörünü seçersen indirdiklerinin kopyası burada saklanır; bugün gelenler de aranır.';
+  }
+
+  @override
+  String get missingMediaDismiss => 'Gerek yok';
+
+  @override
+  String get missingMediaPick => 'Klasörü seç';
+
+  @override
   String get downloadedMediaTitle => 'Videolar, sesli mesajlar, belgeler';
 
   @override
@@ -1430,7 +1448,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get downloadedMediaIntro =>
-      'Sohbet uygulamaları videoları, sesli mesajları ve belgeleri bildirime koymaz, kendi klasörüne indirir. O klasörü seçersen bir şey gelir gelmez kopyası burada saklanır; gönderen herkesten silse bile kalır.';
+      'Sohbet uygulamaları videoları, sesli mesajları ve belgeleri, bazen fotoğrafları ve çıkartmaları da bildirime koymaz, kendi klasörüne indirir. O klasörü seçersen bir şey gelir gelmez kopyası burada saklanır; gönderen herkesten silse bile kalır.';
 
   @override
   String get downloadedMediaNoApps =>

@@ -64,6 +64,25 @@ class ChatMenu extends StatelessWidget {
     }
   }
 
+  /// Somebody who looks for a deleted message and finds none may have opened the
+  /// chat before it was deleted.
+  static Future<void> _sayWhenSeen(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.chatNoneDeletedTitle),
+        content: Text(l10n.chatNoneDeletedBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(MaterialLocalizations.of(ctx).okButtonLabel),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -84,7 +103,9 @@ class ChatMenu extends StatelessWidget {
           ),
         for (final excerpt in ChatExcerpt.values)
           if (chat.messages.where(excerpt.has).length case final count when count > 0)
-            item(Icon(excerpt.icon), '${excerpt.label(l10n)} ($count)', () => onExcerpt(excerpt)),
+            item(Icon(excerpt.icon), '${excerpt.label(l10n)} ($count)', () => onExcerpt(excerpt))
+          else if (excerpt == ChatExcerpt.deleted)
+            item(Icon(excerpt.icon), '${excerpt.label(l10n)} (0)', () => _sayWhenSeen(context)),
         item(const Icon(Icons.tune_rounded), l10n.chatArrangeAction, () => ChatArrangeSheet.show(context, chat)),
         item(
           const Icon(Icons.description_outlined),

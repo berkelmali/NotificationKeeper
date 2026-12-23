@@ -44,6 +44,7 @@ Every action, driven the same way with `--es action <name>`:
 | `emoji` | A family, a flag, a skin tone, a keycap | Show each one whole, large when alone |
 | `emoji_unsend` | 😂, withdrawn after `delay_ms` | Keep it, marked as deleted |
 | `sticker_webp` | A see-through WebP sticker | Show it whole, without a frame |
+| `sticker_moving` | A WebP sticker that moves, with notes inside | Play it; keep no EXIF |
 | `photo_delayed_uri` | "📷 Fotoğraf" first, the photo `delay_ms` later | One message, with the photo |
 | `multi_photo_burst` | A photo without a word and a text, together | Two messages, the first with its photo |
 | `album` | Three photos of the same second, one more with each post | Three messages, each with its own photo (1, 2, 3) |

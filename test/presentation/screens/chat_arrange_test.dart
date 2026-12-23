@@ -102,6 +102,17 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('a chat without a deleted message says when one can be seen', (tester) async {
+    await pump(tester);
+    await tester.tap(find.text('Mehmet'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(PopupMenuButton<VoidCallback>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('${l10n.chatDeletedMessages} (0)'));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.chatNoneDeletedBody), findsOneWidget);
+  });
+
   testWidgets('a chat goes by the name it is given, and is still found by its own', (tester) async {
     await pump(tester);
     await arrange(tester, 'Ayşe', l10n.chatRenameAction);

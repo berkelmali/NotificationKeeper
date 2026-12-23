@@ -32,6 +32,14 @@ interface NotificationDao {
     @Query("SELECT attachmentName FROM notifications WHERE packageName = :packageName AND timestamp >= :since AND attachmentName IS NOT NULL")
     suspend fun getFileNames(packageName: String, since: Long): List<String>
 
+    // Messages whose picture came with the notification. The chat app downloads it
+    // as well, and that file is no other message's.
+    @Query(
+        "SELECT * FROM notifications WHERE packageName = :packageName AND timestamp >= :since AND isOwn = 0 " +
+        "AND imagePath IS NOT NULL AND attachmentPath IS NULL AND attachmentName IS NULL ORDER BY timestamp"
+    )
+    suspend fun getWithUnnamedPicture(packageName: String, since: Long): List<NotificationEntity>
+
     // Messages that may have brought something that is not kept (yet).
     @Query(
         "SELECT * FROM notifications WHERE packageName = :packageName AND timestamp >= :since AND isOwn = 0 " +

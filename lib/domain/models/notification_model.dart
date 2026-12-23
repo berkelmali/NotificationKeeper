@@ -115,7 +115,7 @@ class NotificationModel {
   /// Whether the kept picture is see-through, which stickers are. The listener
   /// says so in the file's name (NotificationImageStore.SEE_THROUGH); before
   /// 2.0.6 it kept some photos as PNG as well.
-  bool get hasSeeThroughImage => hasImage && imagePath!.endsWith('-cutout.png');
+  bool get hasSeeThroughImage => hasImage && imagePath!.contains('-cutout.');
 
   /// Whether a video, a voice message or a document was kept with it.
   bool get hasFile => attachmentPath != null;
@@ -128,7 +128,13 @@ class NotificationModel {
   String? get keptPath => attachmentPath ?? imagePath;
 
   String get keptType =>
-      attachmentType ?? (imagePath?.endsWith('.png') ?? false ? 'image/png' : 'image/jpeg');
+      attachmentType ??
+      switch (imagePath?.split('.').last) {
+        'png' => 'image/png',
+        'webp' => 'image/webp',
+        'gif' => 'image/gif',
+        _ => 'image/jpeg',
+      };
 
   /// A photo is kept in a type of its own, so its old name may not fit it.
   String? get keptName => hasFile ? attachmentName : null;
