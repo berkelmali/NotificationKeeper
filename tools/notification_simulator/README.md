@@ -60,6 +60,14 @@ Every action, driven the same way with `--es action <name>`:
 | `reply` | A question, then the answer of the phone's owner | The answer on the other side of the chat, without an alert |
 | `progress` | A download, posted again for every tenth | One row, not eleven |
 | `media` | A paused music player | Keep nothing |
+| `voice_attached` | A voice message with its sound attached | Keep the sound, play it in the chat |
+| `download` | A message, and `delay_ms` later the file it is about, in WhatsApp's folders below the simulator's own media folder. `--es kind voice` (default), `photo` or `document` | Keep a copy of the file with its message |
+| `download_delete` | The same; then the file is deleted and "Bu mesaj silindi" takes the message's place | Keep both, marked as deleted |
+
+`download` needs the simulator to be an app whose folder can be picked under
+*Settings > Photos and files*. Build it as one, for an emulator without the real
+app: `assembleDebug -PsimId=com.whatsapp`. Its component is then
+`com.whatsapp/com.example.nksim.MainActivity`.
 
 Let one action finish before the next (up to about five seconds): Android only
 brings the simulator to the front while the last one is still running, and the

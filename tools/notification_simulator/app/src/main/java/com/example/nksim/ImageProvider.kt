@@ -18,7 +18,10 @@ import java.io.FileNotFoundException
  */
 class ImageProvider : ContentProvider() {
 
-    override fun onCreate(): Boolean = true
+    override fun onCreate(): Boolean {
+        authority = "${context!!.packageName}.images"
+        return true
+    }
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         android.util.Log.i("NKSimulator", "openFile $uri mode=$mode by uid=${android.os.Binder.getCallingUid()}")
@@ -52,11 +55,12 @@ class ImageProvider : ContentProvider() {
     ): Int = 0
 
     companion object {
-        const val AUTHORITY = "com.example.nksim.images"
+        /** Named after the app, or two builds of it could not be installed side by side. */
+        private var authority = ""
 
         fun sharedDir(context: android.content.Context): File =
             File(context.cacheDir, "shared").apply { mkdirs() }
 
-        fun uriFor(name: String): Uri = Uri.parse("content://$AUTHORITY/$name")
+        fun uriFor(name: String): Uri = Uri.parse("content://$authority/$name")
     }
 }

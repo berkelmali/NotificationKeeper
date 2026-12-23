@@ -20,6 +20,8 @@ import android.os.Looper
 import android.util.Log
 import java.io.File
 import java.io.FileOutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 /**
  * Headless driver for end-to-end tests of Notification Keeper. It behaves like a
@@ -75,6 +77,9 @@ class MainActivity : Activity() {
             "reply" -> answered(id, sender, delayMs)
             "progress" -> progressBar(id)
             "media" -> { postPlayer(id); finish() }
+            "download" -> downloaded(id, sender, delayMs, intent.getStringExtra("kind") ?: "voice", deletes = false)
+            "download_delete" -> downloaded(id, sender, delayMs, intent.getStringExtra("kind") ?: "voice", deletes = true)
+            "voice_attached" -> { postVoice(id, sender); finish() }
             else -> { Log.w(TAG, "unknown action '$action'"); finish() }
         }
     }
@@ -318,6 +323,60 @@ class MainActivity : Activity() {
             .setContentText("Bir sanatçı")
             .setStyle(Notification.MediaStyle().setMediaSession(session.sessionToken))
             .build())
+    }
+
+    /**
+     * What a chat app downloads on its own, [delayMs] after the notification that
+     * tells of it: in WhatsApp's folders, below this app's own media folder. When
+     * the sender [deletes] it, the file goes and a notice takes the message's place.
+     */
+    private fun downloaded(id: Int, sender: String, delayMs: Long, kind: String, deletes: Boolean) {
+        val now = System.currentTimeMillis()
+        val media = File(externalMediaDirs.first(), "WhatsApp/Media")
+        val (text, file) = when (kind) {
+            "document" -> "📄 Fatura $now.txt (1 sayfa)" to File(media, "WhatsApp Documents/Fatura $now.txt")
+            "photo" -> "📷 Fotoğraf" to File(media, "WhatsApp Images/IMG-$now.png")
+            else -> "🎤 Sesli mesaj (0:03)" to File(media, "WhatsApp Voice Notes/202652/PTT-$now.wav")
+        }
+        val steps = mutableListOf<() -> Unit>(
+            { post(id, sender, chat(message(text, now, sender))) },
+            {
+                file.parentFile!!.mkdirs()
+                when (kind) {
+                    "document" -> file.writeText("Toplam: 1.250,00 TL")
+                    "photo" -> writeTestPhoto(file)
+                    else -> writeTone(file)
+                }
+                Log.i(TAG, "downloaded $file")
+            },
+        )
+        if (deletes) steps += listOf({}, {
+            file.delete()
+            post(id, sender, chat(message("Bu mesaj silindi", now, sender)))
+            Log.i(TAG, "deleted $file")
+        })
+        steps(delayMs, *steps.toTypedArray())
+    }
+
+    /** A voice message that is attached to its notification, as Android allows and few apps do. */
+    private fun postVoice(id: Int, sender: String) {
+        val name = "voice_${System.currentTimeMillis()}.wav"
+        writeTone(File(ImageProvider.sharedDir(this), name))
+        val voice = message("🎤 Sesli mesaj", System.currentTimeMillis(), sender)
+            .setData("audio/x-wav", ImageProvider.uriFor(name))
+        post(id, sender, chat(voice))
+    }
+
+    /** Three seconds of a quiet tone, as a WAV file. */
+    private fun writeTone(file: File) {
+        val rate = 8000
+        val samples = ShortArray(rate * 3) { (Math.sin(it * 2 * Math.PI * 440 / rate) * 6000).toInt().toShort() }
+        val data = ByteBuffer.allocate(44 + samples.size * 2).order(ByteOrder.LITTLE_ENDIAN)
+        data.put("RIFF".toByteArray()).putInt(36 + samples.size * 2).put("WAVEfmt ".toByteArray())
+            .putInt(16).putShort(1).putShort(1).putInt(rate).putInt(rate * 2).putShort(2).putShort(16)
+            .put("data".toByteArray()).putInt(samples.size * 2)
+        samples.forEach { data.putShort(it) }
+        file.writeBytes(data.array())
     }
 
     private fun notify(id: Int, notification: Notification) =

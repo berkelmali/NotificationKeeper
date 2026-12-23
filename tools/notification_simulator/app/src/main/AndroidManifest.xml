@@ -17,7 +17,7 @@
              a URI grant, which NotificationManagerService issues to listeners. -->
         <provider
             android:name=".ImageProvider"
-            android:authorities="com.example.nksim.images"
+            android:authorities="${applicationId}.images"
             android:exported="false"
             android:grantUriPermissions="true" />
     </application>
