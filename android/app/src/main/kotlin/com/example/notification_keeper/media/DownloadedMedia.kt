@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.DocumentsContract
 import android.util.Log
 import com.example.notification_keeper.data.database.AppDatabase
@@ -43,7 +44,7 @@ object DownloadedMedia {
      * a sender who thinks better of it is quick as well.
      */
     private val LOOKS_MS =
-        longArrayOf(1_500, 3_000, 5_000, 8_000, 12_000, 20_000, 30_000, 60_000, 120_000, 300_000, 600_000)
+        longArrayOf(1_500, 3_000, 5_000, 8_000, 12_000, 20_000, 30_000, 45_000, 60_000, 90_000, 120_000, 180_000, 300_000, 600_000)
 
     /** A message older than this gets no file any more. */
     private const val LOOK_BACK_MS = 24 * 60 * 60_000L
@@ -128,10 +129,10 @@ object DownloadedMedia {
         if (arrived.size > 500) arrived.values.removeAll { it.last < now - LOOK_BACK_MS }
         for (row in waiting) arrived[row.id] = (if (live) now else minOf(row.timestamp, now))..now
         looks.put(packageName, scope.launch {
-            var before = 0L
+            val began = SystemClock.elapsedRealtime()
             for (at in LOOKS_MS) {
-                delay(at - before)
-                before = at
+                // From when the message came: a look itself takes a slow phone seconds.
+                delay(began + at - SystemClock.elapsedRealtime())
                 // A newer message starts this over, but never in the middle of a copy.
                 if (withContext(NonCancellable) { take(context, packageName) } == 0) break
             }
