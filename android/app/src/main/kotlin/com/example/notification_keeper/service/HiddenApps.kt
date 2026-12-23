@@ -1,5 +1,6 @@
 package com.example.notification_keeper.service
 
+import android.app.NotificationManager
 import android.content.Context
 import com.example.notification_keeper.widget.NotificationWidgetProvider
 
@@ -18,6 +19,15 @@ object HiddenApps {
 
     fun set(context: Context, packages: Collection<String>) {
         prefs(context).edit().putStringSet(PREF, packages.toSet()).commit()
+        if (packages.isNotEmpty()) takeBackAlerts(context)
+    }
+
+    /**
+     * Clears this app's own notifications: an alert or a digest from before the
+     * vault was on, or the app hidden, still says what it no longer may.
+     */
+    fun takeBackAlerts(context: Context) {
+        context.getSystemService(NotificationManager::class.java)?.cancelAll()
     }
 
     private fun prefs(context: Context) = context.getSharedPreferences("notification_keeper_prefs", Context.MODE_PRIVATE)

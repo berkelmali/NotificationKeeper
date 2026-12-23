@@ -48,6 +48,7 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
     final l10n = AppLocalizations.of(context)!;
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
+    final route = ModalRoute.of(context);
     final sure = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -64,9 +65,10 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
       ),
     );
     if (sure != true) return;
-    await provider.deleteFrom(packageName);
-    navigator.pop();
-    messenger.showSnackBar(SnackBar(content: Text(l10n.selectionDeleted(count))));
+    final deleted = await provider.deleteFrom(packageName);
+    // It takes a while with many files: the user may have left already.
+    if (deleted && (route?.isCurrent ?? false)) navigator.pop();
+    messenger.showSnackBar(SnackBar(content: Text(deleted ? l10n.selectionDeleted(count) : l10n.deleteFailed)));
   }
 
   static String _dayLabel(AppLocalizations l10n, DateTime date, DateTime now) {

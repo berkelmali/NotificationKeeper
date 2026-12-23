@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../data/repositories/tools_repository.dart';
 import '../../data/services/sensitive_clipboard.dart';
+import '../../domain/cards/parcels.dart';
 import '../../domain/models/notification_model.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../providers/app_registry.dart';
@@ -41,7 +42,8 @@ class RecentCodesWidget extends StatelessWidget {
       ),
     );
     if (sure != true) return;
-    await const ToolsRepository().shredAllCodes();
+    // Those of hidden apps were not on the list that was agreed to.
+    await const ToolsRepository().shredAllCodes(withHidden: provider.hiddenShown);
     await provider.fetchNotifications(silent: true);
     messenger.showSnackBar(SnackBar(content: Text(l10n.shredAllDone)));
   }
@@ -101,7 +103,7 @@ class RecentCodesWidget extends StatelessWidget {
                   key: ValueKey('${n.id}_${n.extractedCode}'),
                   code: n.extractedCode!,
                   appLabel: context.appLabel(n.packageName),
-                  minutesLeft: shredMinutes == 0
+                  minutesLeft: shredMinutes == 0 || hasDeliveryCode(n)
                       ? null
                       : DateTime.fromMillisecondsSinceEpoch(n.timestamp)
                           .add(Duration(minutes: shredMinutes))
@@ -121,7 +123,7 @@ class _CodeChip extends StatefulWidget {
   final String code;
   final String appLabel;
 
-  /// Until the shredder takes it, or null while that is off.
+  /// Until the shredder takes it, or null while that is off or leaves it.
   final int? minutesLeft;
 
   const _CodeChip({super.key, required this.code, required this.appLabel, this.minutesLeft});

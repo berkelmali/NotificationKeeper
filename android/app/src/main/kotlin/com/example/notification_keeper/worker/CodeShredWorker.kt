@@ -7,6 +7,7 @@ import com.example.notification_keeper.data.database.AppDatabase
 import com.example.notification_keeper.service.CodeExtractor
 import com.example.notification_keeper.rules.Planner
 import com.example.notification_keeper.service.NotificationEvents
+import com.example.notification_keeper.service.TextFolding
 import com.example.notification_keeper.widget.CodeWidgetProvider
 import com.example.notification_keeper.widget.NotificationWidgetProvider
 
@@ -41,6 +42,17 @@ object CodeShredder {
     private val codeShape = Regex("(?<!\\d)\\d{3}[ -]\\d{3}(?!\\d)|\\d{4,8}")
     private val digit = Regex("\\d")
 
+    // Folded, see TextFolding.
+    private val deliveryCode = Regex("(?:teslimat|teslim|delivery) ?(?:kod|sifre|pin|code)")
+    private const val DELIVERY_KEPT = 3 * 24 * 60 * 60_000L
+
+    /**
+     * What a courier asks for at the door, hours or days after it came. It opens
+     * no account, so it is not gone after minutes like a one-time password.
+     */
+    fun isDeliveryCode(text: String?): Boolean =
+        text != null && deliveryCode.containsMatchIn(TextFolding.fold(text))
+
     /**
      * Replaces the digits of every code-shaped run with bullets, one for one,
      * keeping a split code's space or dash ("482 913" becomes "••• •••").
@@ -70,17 +82,26 @@ object CodeShredder {
         val minutes = prefs.getInt(PREF_KEY, 0)
         if (minutes <= 0) return 0
 
-        return shredBefore(context, System.currentTimeMillis() - minutes * 60_000L)
+        val now = System.currentTimeMillis()
+        return shredBefore(context, now - minutes * 60_000L, keepDeliverySince = now - DELIVERY_KEPT)
     }
 
-    /** Shreds every code there is, whatever its age: the user said so. */
-    suspend fun shredAll(context: Context): Int = shredBefore(context, Long.MAX_VALUE)
+    /** Shreds every code there is, whatever its age: the user said so. Not those of [except], which they did not see. */
+    suspend fun shredAll(context: Context, except: Set<String> = emptySet()): Int =
+        shredBefore(context, Long.MAX_VALUE, except)
 
-    private suspend fun shredBefore(context: Context, cutoff: Long): Int {
+    private suspend fun shredBefore(
+        context: Context,
+        cutoff: Long,
+        except: Set<String> = emptySet(),
+        keepDeliverySince: Long = Long.MAX_VALUE,
+    ): Int {
         val dao = AppDatabase.getDatabase(context.applicationContext).notificationDao()
 
         var shredded = 0
         for (entity in dao.getShreddableCodes(cutoff)) {
+            if (entity.packageName in except) continue
+            if (entity.timestamp >= keepDeliverySince && isDeliveryCode(entity.content)) continue
             dao.shredCode(
                 entity.id,
                 redactTitle(entity.title, entity.extractedCode),
@@ -103,8 +124,8 @@ object CodeShredder {
  * Runs the shred pass on a schedule so codes expire even while the app is
  * closed. 15 minutes is WorkManager's minimum periodic interval; a shorter
  * user-facing window (5 minutes) therefore shreds on the next tick, or
- * immediately the next time the app is opened — MainActivity runs the same
- * pass on startup.
+ * immediately the next time the app comes to the front — MainActivity runs the
+ * same pass then.
  */
 class CodeShredWorker(appContext: Context, workerParams: WorkerParameters) :
     CoroutineWorker(appContext, workerParams) {

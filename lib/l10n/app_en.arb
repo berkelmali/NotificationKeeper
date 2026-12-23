@@ -286,7 +286,7 @@
 
   "codeShredTitle": "Auto-shred codes",
   "codeShredSubtitle": "Destroy captured verification codes once they expire",
-  "codeShredExplainer": "A one-time code is useless a minute after it arrives but stays dangerous forever. When the window passes, the digits are wiped from the archive, from exports and from any later backup. The notification itself is kept.",
+  "codeShredExplainer": "A one-time code is useless a minute after it arrives but stays dangerous forever. When the window passes, the digits are wiped from the archive, from exports and from any later backup. The notification itself is kept. Only a parcel's delivery code stays for three days: the courier asks for it at the door.",
   "codeShredOff": "Keep codes",
   "codeShredMinutes": "After {minutes} minutes",
   "@codeShredMinutes": {
@@ -735,5 +735,8 @@
   "autoBackupChange": "Change the folder or the password",
   "autoBackupChangeSubtitle": "The backups there now keep the old password",
   "autoBackupStop": "Stop the automatic backup",
-  "autoBackupStopped": "Off. The backups in the folder stay there."
+  "autoBackupStopped": "Off. The backups in the folder stay there.",
+  "notificationsBlockedTitle": "Notifications are blocked",
+  "notificationsBlockedBody": "Android does not let this app show notifications, so reminders and the digest cannot appear. They wait until you allow it.",
+  "deleteFailed": "Not deleted: something went wrong"
 }

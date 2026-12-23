@@ -58,6 +58,7 @@ Every action, driven the same way with `--es action <name>`:
 | `edit` | Two messages, then the second with another text at the same time | Two messages, the second edited, with what it said before |
 | `edit_new_time` | The same as Signal does it: the edited message has the time its first version reached the phone | The same, and nothing marked as deleted |
 | `reply` | A question, then the answer of the phone's owner | The answer on the other side of the chat, without an alert |
+| `ask` | A question with a reply button, which shows the answer in the chat | Offer a field to answer it under the chat; the answer once, on the other side of the chat |
 | `progress` | A download, posted again for every tenth | One row, not eleven |
 | `media` | A paused music player | Keep nothing |
 | `voice_attached` | A voice message with its sound attached | Keep the sound, play it in the chat |

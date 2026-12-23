@@ -224,7 +224,7 @@
 
   "codeShredTitle": "Kodları otomatik imha et",
   "codeShredSubtitle": "Yakalanan doğrulama kodlarını süresi dolunca yok et",
-  "codeShredExplainer": "Tek kullanımlık bir kod geldikten bir dakika sonra işe yaramaz hâle gelir ama tehlikeli olmayı sürdürür. Süre dolduğunda rakamlar arşivden, dışa aktarımlardan ve sonraki yedeklerden silinir; bildirimin kendisi kalır.",
+  "codeShredExplainer": "Tek kullanımlık bir kod geldikten bir dakika sonra işe yaramaz hâle gelir ama tehlikeli olmayı sürdürür. Süre dolduğunda rakamlar arşivden, dışa aktarımlardan ve sonraki yedeklerden silinir; bildirimin kendisi kalır. Yalnızca kargonun teslimat kodu üç gün kalır: kurye onu kapıda soruyor.",
   "codeShredOff": "Kodları sakla",
   "codeShredMinutes": "{minutes} dakika sonra",
   "codeShredHour": "1 saat sonra",
@@ -599,5 +599,8 @@
   "autoBackupChange": "Klasörü ya da parolayı değiştir",
   "autoBackupChangeSubtitle": "Şimdiki yedekler eski parolayla kalır",
   "autoBackupStop": "Otomatik yedeği kapat",
-  "autoBackupStopped": "Kapatıldı. Klasördeki yedekler duruyor."
+  "autoBackupStopped": "Kapatıldı. Klasördeki yedekler duruyor.",
+  "notificationsBlockedTitle": "Bildirimler engelli",
+  "notificationsBlockedBody": "Android bu uygulamanın bildirim göstermesine izin vermiyor, bu yüzden hatırlatmalar ve özet görünemez. İzin verene kadar beklerler.",
+  "deleteFailed": "Silinemedi: bir şey ters gitti"
 }

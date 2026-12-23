@@ -19,6 +19,7 @@ import java.security.KeyStore
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -42,11 +43,12 @@ object AutoBackup {
     private const val PREF_LAST = "auto_backup_last"
     private const val PREF_LAST_SIZE = "auto_backup_last_size"
     private const val PREF_FAILED = "auto_backup_failed"
+    private const val PREF_ID = "auto_backup_id"
 
     private const val NAME = "notification_keeper_auto_"
     private const val EXTENSION = ".nkbackup"
 
-    /** How many are left in the folder. */
+    /** How many of its own are left in the folder. */
     const val KEEP = 5
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -64,9 +66,13 @@ object AutoBackup {
         )
     }
 
-    /** Android's own folder picker. */
+    /** Android's own folder picker. It would open where a folder was picked last, which can be the chat app's. */
     fun pickIntent(): Intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
         .addFlags(ACCESS or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        .putExtra(
+            DocumentsContract.EXTRA_INITIAL_URI,
+            DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Documents")
+        )
 
     /** Turns it on, with a first backup right away. Returns whether that one was written. */
     suspend fun turnOn(context: Context, folder: Uri, password: String, days: Int): Boolean {
@@ -116,7 +122,7 @@ object AutoBackup {
         val written = try {
             val folder = prefs(context).getString(PREF_FOLDER, null) ?: return false
             val keys = KeyBox.open(prefs(context).getString(PREF_KEYS, null) ?: return false)
-            write(PickedBackupFolder(context, Uri.parse(folder)), System.currentTimeMillis()) {
+            write(PickedBackupFolder(context, Uri.parse(folder)), id(context), System.currentTimeMillis()) {
                 BackupWriter.write(context, BackupWriter.Keys.fromJson(keys), it)
             }
         } catch (e: Exception) {
@@ -130,13 +136,17 @@ object AutoBackup {
         return written != null
     }
 
+    /** Tells this phone's backups from those of another one, or of the time before the app was installed again. */
+    private fun id(context: Context): String = prefs(context).getString(PREF_ID, null)
+        ?: UUID.randomUUID().toString().take(4).also { prefs(context).edit().putString(PREF_ID, it).apply() }
+
     /**
      * Writes one file with [content] into [folder] and removes the oldest above
-     * [KEEP]. Half a file is worse than none: it goes when writing fails, and
+     * [KEEP] that have the same [id]. Half a file is worse than none: it goes when writing fails, and
      * the older ones stay. Returns how large it is.
      */
-    internal suspend fun write(folder: BackupFolder, now: Long, content: suspend (OutputStream) -> Unit): Long {
-        val name = NAME + SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(Date(now)) + EXTENSION
+    internal suspend fun write(folder: BackupFolder, id: String, now: Long, content: suspend (OutputStream) -> Unit): Long {
+        val name = NAME + SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(Date(now)) + "_$id" + EXTENSION
         val file = folder.create(name)
         var size = 0L
         try {
@@ -154,9 +164,10 @@ object AutoBackup {
             runCatching { folder.delete(file) }
             throw e
         }
-        // The names sort by date. Whatever else is in the folder is not ours.
-        folder.files().filter { it.second.startsWith(NAME) && it.second.endsWith(EXTENSION) }
-            .sortedByDescending { it.second }.drop(KEEP).forEach { runCatching { folder.delete(it.first) } }
+        // The names sort by date. Whatever else is in the folder is not ours, and
+        // the new one stays also when the clock was ahead for the others.
+        folder.files().filter { it.first != file && it.second.startsWith(NAME) && it.second.endsWith("_$id$EXTENSION") }
+            .sortedByDescending { it.second }.drop(KEEP - 1).forEach { runCatching { folder.delete(it.first) } }
         return size
     }
 

@@ -675,7 +675,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get codeShredExplainer =>
-      'Tek kullanımlık bir kod geldikten bir dakika sonra işe yaramaz hâle gelir ama tehlikeli olmayı sürdürür. Süre dolduğunda rakamlar arşivden, dışa aktarımlardan ve sonraki yedeklerden silinir; bildirimin kendisi kalır.';
+      'Tek kullanımlık bir kod geldikten bir dakika sonra işe yaramaz hâle gelir ama tehlikeli olmayı sürdürür. Süre dolduğunda rakamlar arşivden, dışa aktarımlardan ve sonraki yedeklerden silinir; bildirimin kendisi kalır. Yalnızca kargonun teslimat kodu üç gün kalır: kurye onu kapıda soruyor.';
 
   @override
   String get codeShredOff => 'Kodları sakla';
@@ -2044,4 +2044,14 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get autoBackupStopped => 'Kapatıldı. Klasördeki yedekler duruyor.';
+
+  @override
+  String get notificationsBlockedTitle => 'Bildirimler engelli';
+
+  @override
+  String get notificationsBlockedBody =>
+      'Android bu uygulamanın bildirim göstermesine izin vermiyor, bu yüzden hatırlatmalar ve özet görünemez. İzin verene kadar beklerler.';
+
+  @override
+  String get deleteFailed => 'Silinemedi: bir şey ters gitti';
 }

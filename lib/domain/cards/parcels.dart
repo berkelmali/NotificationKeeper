@@ -56,6 +56,11 @@ final _deliveryCode = RegExp(
   r'(?:teslimat|teslim|dogrulama|delivery)\s*(?:kod[a-z]*|sifre[a-z]*|pin[a-z]*|code)\s*[:.-]?\s*(\d{4,8})\b',
 );
 
+/// The code shredder leaves these for three days, whatever its window: the
+/// courier asks for them at the door (see CodeShredWorker.kt).
+bool hasDeliveryCode(NotificationModel n) =>
+    RegExp(r'(?:teslimat|teslim|delivery) ?(?:kod|sifre|pin|code)').hasMatch(foldText(n.content ?? ''));
+
 /// The parcels [notifications] tell of, the one heard of last first. One that
 /// was delivered goes after three days, any other after a month without news.
 List<Parcel> parcelsIn(Iterable<NotificationModel> notifications, DateTime now) {
@@ -101,7 +106,8 @@ List<Parcel> parcelsIn(Iterable<NotificationModel> notifications, DateTime now) 
   ]..sort((a, b) => b.updates.last.timestamp.compareTo(a.updates.last.timestamp));
 }
 
-bool _hasWord(String text, String word) => RegExp('(?<![a-z0-9])${RegExp.escape(word)}').hasMatch(text);
+/// As the sender of a text message a name is often in one piece: "ARASKARGO".
+bool _hasWord(String text, String word) => RegExp('(?<![a-z0-9])${word.replaceAll(' ', ' ?')}').hasMatch(text);
 
 class _Building {
   final String carrier;

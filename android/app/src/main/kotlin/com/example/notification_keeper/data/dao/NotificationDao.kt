@@ -77,8 +77,8 @@ interface NotificationDao {
     @Query("SELECT * FROM notifications WHERE remindAt <= :now ORDER BY remindAt")
     suspend fun getDueReminders(now: Long): List<NotificationEntity>
 
-    @Query("SELECT MIN(remindAt) FROM notifications")
-    suspend fun getNextReminder(): Long?
+    @Query("SELECT MIN(remindAt) FROM notifications WHERE remindAt > :after")
+    suspend fun getNextReminder(after: Long): Long?
 
     @Query("SELECT * FROM notifications WHERE digestAt = 0 ORDER BY timestamp")
     suspend fun getHeld(): List<NotificationEntity>

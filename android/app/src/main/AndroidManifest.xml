@@ -10,6 +10,8 @@
     <application
         android:label="Notification Keeper"
         android:name="${applicationName}"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules_old"
         android:icon="@mipmap/ic_launcher">
         <activity
             android:name=".MainActivity"

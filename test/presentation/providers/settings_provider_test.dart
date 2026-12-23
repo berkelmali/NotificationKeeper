@@ -291,6 +291,16 @@ void main() {
       expect(settings.alertsBlocked, false);
     });
 
+    test('a reminder or a digest asks also while alerts are switched off', () async {
+      final android = FakeAlertPermission(AlertPermission.denied, [AlertPermission.granted]);
+      final settings = SettingsProvider(alertPermissionService: android);
+      await settings.loadSettings();
+      await settings.setInstantAlertsEnabled(false);
+
+      expect(await settings.askForAlertPermission(always: true), AlertPermission.granted);
+      expect(android.dialogs, 1);
+    });
+
     test('nothing is asked when Android already allows it', () async {
       final android = FakeAlertPermission(AlertPermission.granted);
       final settings = SettingsProvider(alertPermissionService: android);

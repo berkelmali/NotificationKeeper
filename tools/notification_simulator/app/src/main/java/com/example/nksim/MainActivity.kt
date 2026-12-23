@@ -75,6 +75,7 @@ class MainActivity : Activity() {
             "edit" -> edited(id, sender, delayMs, keepsTime = true)
             "edit_new_time" -> edited(id, sender, delayMs, keepsTime = false)
             "reply" -> answered(id, sender, delayMs)
+            "ask" -> { ReplyReceiver.ask(this, id, sender, System.currentTimeMillis()); finish() }
             "progress" -> progressBar(id)
             "media" -> { postPlayer(id); finish() }
             "download" -> downloaded(id, sender, delayMs, intent.getStringExtra("kind") ?: "voice", deletes = false)
@@ -443,6 +444,6 @@ class MainActivity : Activity() {
 
     companion object {
         private const val TAG = "NKSimulator"
-        private const val CHANNEL_ID = "chats"
+        internal const val CHANNEL_ID = "chats"
     }
 }

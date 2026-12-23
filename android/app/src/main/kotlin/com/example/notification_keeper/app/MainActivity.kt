@@ -95,17 +95,6 @@ class MainActivity: FlutterFragmentActivity() {
             ExistingPeriodicWorkPolicy.KEEP,
             shredRequest
         )
-
-        // ...and run one pass right now, so a code that expired while the app
-        // was closed is already gone by the time the archive is drawn.
-        scope.launch(Dispatchers.IO) {
-            try {
-                CodeShredder.shredExpired(applicationContext)
-                Planner.run(applicationContext)
-            } catch (e: Exception) {
-                // Non-fatal: the periodic worker will retry.
-            }
-        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -132,6 +121,16 @@ class MainActivity: FlutterFragmentActivity() {
         // never reached the archive. (A listener that was dropped altogether
         // catches up as soon as it is bound again.)
         NotificationListener.catchUp()
+        // A code that expired meanwhile goes now, not with the next worker, and
+        // a reminder that waited for the notification permission comes now.
+        scope.launch(Dispatchers.IO) {
+            try {
+                CodeShredder.shredExpired(applicationContext)
+                Planner.run(applicationContext)
+            } catch (e: Exception) {
+                // Non-fatal: the periodic worker will retry.
+            }
+        }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -764,6 +763,7 @@ class MainActivity: FlutterFragmentActivity() {
                     val prefs = getSharedPreferences("notification_keeper_prefs", MODE_PRIVATE)
                     if (prefs.getBoolean(NotificationWidgetProvider.PREF_VAULT_ON, false) != on) {
                         prefs.edit().putBoolean(NotificationWidgetProvider.PREF_VAULT_ON, on).apply()
+                        if (on) HiddenApps.takeBackAlerts(applicationContext)
                         NotificationWidgetProvider.requestUpdate(applicationContext)
                     }
                     result.success(true)

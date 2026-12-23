@@ -11,6 +11,7 @@ import android.content.Intent
 import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import com.example.notification_keeper.app.R
 import com.example.notification_keeper.data.database.AppDatabase
 import com.example.notification_keeper.data.entity.NotificationEntity
@@ -82,6 +83,9 @@ object Planner {
         val app = context.applicationContext
         val dao = AppDatabase.getDatabase(app).notificationDao()
         try {
+            // Nobody would see them while Android blocks this app's notifications:
+            // what is due waits until it no longer does.
+            if (!NotificationManagerCompat.from(app).areNotificationsEnabled()) return@withLock arm(app, now)
             val times = digestTimes(app)
             val last = prefs(app).getLong(PREF_DIGEST_LAST, 0)
             // The clock was set back, or this is the first time.
@@ -90,8 +94,7 @@ object Planner {
                 val held = dao.getHeld()
                 if (held.isNotEmpty()) {
                     dao.closeDigest(now)
-                    val hidden = HiddenApps.of(app)
-                    held.filter { it.packageName !in hidden }.takeIf { it.isNotEmpty() }?.let { postDigest(app, it) }
+                    postDigest(app, held)
                     NotificationEvents.emit(NotificationEvents.UPDATED)
                 }
                 prefs(app).edit().putLong(PREF_DIGEST_LAST, now).apply()
@@ -111,14 +114,23 @@ object Planner {
         val dao = AppDatabase.getDatabase(context).notificationDao()
         val digest = if (rules(context).any { it.on && it.action == Rule.Action.DIGEST } || dao.getHeld().isNotEmpty())
             nextTime(digestTimes(context), now) else null
-        val next = listOfNotNull(digest, dao.getNextReminder()).minOrNull()
+        val next = listOfNotNull(digest, dao.getNextReminder(now)).minOrNull()
         val alarms = context.getSystemService(AlarmManager::class.java) ?: return
-        val intent = PendingIntent.getBroadcast(
-            context, 0, Intent(context, PlanReceiver::class.java),
+        fun alarm(id: Int) = PendingIntent.getBroadcast(
+            context, id, Intent(context, PlanReceiver::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        if (next == null) alarms.cancel(intent)
-        else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, maxOf(next, now + 1_000), intent)
+        if (next == null) {
+            alarms.cancel(alarm(0))
+            alarms.cancel(alarm(1))
+            return
+        }
+        // Without the exact-alarm permission there are two kinds: one that comes
+        // within ten minutes, but not while the phone sleeps deeply, and one that
+        // comes then too, but up to an hour late. The first one there does it.
+        val at = maxOf(next, now + 1_000)
+        alarms.setWindow(AlarmManager.RTC_WAKEUP, at, 10 * 60_000L, alarm(0))
+        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarm(1))
     }
 
     // --- What they look like ---
@@ -131,8 +143,10 @@ object Planner {
             .setContentText(context.getString(R.string.digest_body))
             .setContentIntent(OpenRequest.placeIntent(context, OpenRequest.DIGEST))
         if (!vaultOn) {
+            // A hidden app's count, but what they said is not here: as with alerts.
+            val hidden = HiddenApps.of(context)
             val lines = NotificationCompat.InboxStyle()
-            for (row in held.takeLast(6)) lines.addLine(listOfNotNull(row.title, row.content).joinToString(": "))
+            for (row in held.filter { it.packageName !in hidden }.takeLast(6)) lines.addLine(listOfNotNull(row.title, row.content).joinToString(": "))
             builder.setStyle(lines)
         }
         post(context, DIGEST_ID, builder.build())

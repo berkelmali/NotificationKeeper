@@ -279,7 +279,7 @@ document.forms[0].onsubmit = async e => {
   if (!file) return say(t.noFile);
   say(t.working);
   try {
-    const text = await read(await file.text(), $('password').value);
+    const text = await read(await file.text(), $('password').value.trim());
     let data;
     try { data = JSON.parse(text); } catch { throw t.broken; }
     arrange(data);

@@ -78,7 +78,16 @@ class HiddenAppsTest {
     }
 
     @Test
-    fun `a digest leaves it out, a reminder says nothing of it`() = runBlocking {
+    fun `an alert from before it was hidden goes`() {
+        HiddenApps.set(context, emptyList())
+        post("Doğrulama kodunuz 482913", System.currentTimeMillis())
+        assertTrue("482913" in texts(shown.single()))
+        HiddenApps.set(context, listOf(SECRET))
+        assertTrue(shown.isEmpty())
+    }
+
+    @Test
+    fun `a digest says that something was held back, a reminder not what`() = runBlocking {
         prefs.edit().putString(
             Planner.PREF_RULES, """[{"id":"d","name":"","on":true,"apps":[],"words":["indirim"],"action":"digest","tag":null}]"""
         ).commit()
@@ -86,7 +95,9 @@ class HiddenAppsTest {
         post("indirim başladı", T0 + 1_000)
         val next = Planner.nextTime(Planner.digestTimes(context), T0)!!
         Planner.run(context, next)
-        assertTrue(shown.isEmpty())
+        assertEquals("1 notification held back", shown.single().extras.getString(Notification.EXTRA_TITLE))
+        assertFalse("indirim" in texts(shown.single()))
+        context.getSystemService(NotificationManager::class.java).cancelAll()
         dao.setReminder(dao.getAll().single().id, next + 1_000)
         Planner.run(context, next + 2_000)
         assertFalse(texts(shown.single()), "indirim" in texts(shown.single()) || "Ayşe" in texts(shown.single()))

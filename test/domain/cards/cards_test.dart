@@ -32,6 +32,18 @@ void main() {
       expect(parcel.updates, hasLength(2));
     });
 
+    test('a name in one piece, as text messages have it', () {
+      expect(parcelsIn([_said('ARASKARGO', 'Gonderiniz dagitima cikti')], _now).single.carrier, 'Aras Kargo');
+      expect(parcelsIn([_said('MNGKARGO', 'Kargoya verildi')], _now).single.carrier, 'MNG Kargo');
+      expect(parcelsIn([_said('Groups', 'Shipped')], _now), isEmpty);
+    });
+
+    test('a delivery code is told from a one-time password', () {
+      expect(hasDeliveryCode(_said('ArasKargo', 'TESLİMAT KODU: 4821')), isTrue);
+      expect(hasDeliveryCode(_said('UPS', 'Your delivery code is 4821')), isTrue);
+      expect(hasDeliveryCode(_said('Banka', 'Doğrulama kodunuz 482913')), isFalse);
+    });
+
     test('two parcels of one carrier stay two', () {
       final parcels = parcelsIn([
         _said('Yurtiçi Kargo', 'Takip no 111122223333 teslim edildi', ago: const Duration(hours: 5)),
@@ -64,6 +76,14 @@ void main() {
       expect(parseAmount('1.250'), 1250);
       expect(parseAmount('99,9'), 99.9);
       expect(parseAmount('450'), 450);
+    });
+
+    test('a currency right next to the figure', () {
+      for (final text in ['150,00TL harcama yapıldı', 'TL150,00 harcama yapıldı', '150,00 TL\'lik harcama yapıldı']) {
+        expect(one(text)?.amount, 150, reason: text);
+      }
+      expect(one('USD25.50 spent')?.currency, 'USD');
+      expect(one('Kartınla 3 tlx harcama yapıldı'), isNull);
     });
 
     test('what was spent and where', () {

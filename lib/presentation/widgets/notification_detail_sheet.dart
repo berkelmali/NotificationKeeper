@@ -9,6 +9,7 @@ import '../util/copy_notification.dart';
 import '../util/kept_media.dart';
 import '../util/message_label.dart';
 import '../util/open_app.dart';
+import '../util/allow_notifications.dart';
 import '../util/reminder.dart';
 import '../util/undo_message.dart';
 import 'app_icon_widget.dart';
@@ -386,7 +387,9 @@ class _Reminder extends StatelessWidget {
         label: Text(l10n.remindMeAction),
         onPressed: () async {
           final time = await pickReminder(context);
-          if (time != null) await provider.setReminder(notification.id, time);
+          if (time == null) return;
+          await provider.setReminder(notification.id, time);
+          if (context.mounted) await allowNotifications(context);
         },
       );
     }

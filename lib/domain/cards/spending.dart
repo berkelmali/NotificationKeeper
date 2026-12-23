@@ -17,7 +17,7 @@ class Payment {
 }
 
 const _symbols = {'₺': 'TRY', 'tl': 'TRY', 'try': 'TRY', r'$': 'USD', 'usd': 'USD', '€': 'EUR', 'eur': 'EUR', '£': 'GBP', 'gbp': 'GBP'};
-const _sign = r'(₺|\$|€|£|\b(?:tl|try|usd|eur|gbp)\b)';
+const _sign = r'(₺|\$|€|£|(?<![a-z])(?:tl|try|usd|eur|gbp)(?![a-z]))';
 const _figure = r'(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?|\d+(?:[.,]\d{1,2})?)';
 final _amount = RegExp('$_sign\\s?$_figure(?![\\d%])|$_figure\\s?$_sign', caseSensitive: false);
 

@@ -676,7 +676,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get codeShredExplainer =>
-      'A one-time code is useless a minute after it arrives but stays dangerous forever. When the window passes, the digits are wiped from the archive, from exports and from any later backup. The notification itself is kept.';
+      'A one-time code is useless a minute after it arrives but stays dangerous forever. When the window passes, the digits are wiped from the archive, from exports and from any later backup. The notification itself is kept. Only a parcel\'s delivery code stays for three days: the courier asks for it at the door.';
 
   @override
   String get codeShredOff => 'Keep codes';
@@ -2152,4 +2152,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get autoBackupStopped => 'Off. The backups in the folder stay there.';
+
+  @override
+  String get notificationsBlockedTitle => 'Notifications are blocked';
+
+  @override
+  String get notificationsBlockedBody =>
+      'Android does not let this app show notifications, so reminders and the digest cannot appear. They wait until you allow it.';
+
+  @override
+  String get deleteFailed => 'Not deleted: something went wrong';
 }

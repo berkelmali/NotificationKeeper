@@ -121,21 +121,32 @@ class AutoBackupTest {
 
     @Test
     fun `the last ones are kept, and nothing else in the folder is touched`() = runBlocking {
-        val old = (1..7).map { "notification_keeper_auto_2026-01-0${it}_00-00-00.nkbackup" }
-        val folder = Folder("notes.txt", "notification_keeper_backup_1.nkbackup", *old.toTypedArray())
-        assertEquals(3L, AutoBackup.write(folder, T0) { it.write(byteArrayOf(1, 2, 3)) })
-        val own = folder.files.keys.filter { "_auto_" in it }
+        val old = (1..7).map { "notification_keeper_auto_2026-01-0${it}_00-00-00_ab12.nkbackup" }
+        // From another phone, or from before the app was installed again.
+        val other = "notification_keeper_auto_2025-01-01_00-00-00_ffff.nkbackup"
+        val folder = Folder("notes.txt", "notification_keeper_backup_1.nkbackup", other, *old.toTypedArray())
+        assertEquals(3L, AutoBackup.write(folder, "ab12", T0) { it.write(byteArrayOf(1, 2, 3)) })
+        val own = folder.files.keys.filter { "ab12" in it }
         assertEquals(AutoBackup.KEEP, own.size)
         assertTrue(own.containsAll(old.takeLast(AutoBackup.KEEP - 1)))
-        assertTrue(folder.files.keys.containsAll(listOf("notes.txt", "notification_keeper_backup_1.nkbackup")))
+        assertTrue(folder.files.keys.containsAll(listOf("notes.txt", "notification_keeper_backup_1.nkbackup", other)))
+    }
+
+    @Test
+    fun `the new one stays when the clock was ahead for the others`() = runBlocking {
+        val ahead = (1..5).map { "notification_keeper_auto_2099-01-0${it}_00-00-00_ab12.nkbackup" }
+        val folder = Folder(*ahead.toTypedArray())
+        AutoBackup.write(folder, "ab12", T0) { it.write(1) }
+        assertEquals(AutoBackup.KEEP, folder.files.size)
+        assertTrue(folder.files.keys.any { "2099" !in it })
     }
 
     @Test
     fun `half a backup does not stay, nor cost an older one`() = runBlocking {
-        val old = (1..5).map { "notification_keeper_auto_2026-01-0${it}_00-00-00.nkbackup" }
+        val old = (1..5).map { "notification_keeper_auto_2026-01-0${it}_00-00-00_ab12.nkbackup" }
         val folder = Folder(*old.toTypedArray())
         try {
-            AutoBackup.write(folder, T0) {
+            AutoBackup.write(folder, "ab12", T0) {
                 it.write(1)
                 throw IOException("full")
             }

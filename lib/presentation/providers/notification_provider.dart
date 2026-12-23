@@ -338,10 +338,11 @@ class NotificationProvider extends ChangeNotifier {
     }
   }
 
-  /// Deletes everything kept from one app.
-  Future<void> deleteFrom(String packageName) async {
-    await const ToolsRepository().deleteFrom(packageName);
+  /// Deletes everything kept from one app. False when that failed.
+  Future<bool> deleteFrom(String packageName) async {
+    final deleted = await const ToolsRepository().deleteFrom(packageName);
     await fetchNotifications(silent: true);
+    return deleted;
   }
 
   Future<void> toggleStar(int id) async {

@@ -87,6 +87,30 @@ class RulesInListenerTest {
         // It stays out when the shade is gone through again.
         post("Yüzde elli indirim", 2_000)
         assertEquals(2, rows.size)
+        post("Indirimli ürünün iade edildi", 3_000)
+        assertEquals("a keyword outweighs the rule", 3, rows.size)
+        assertTrue(rows.last().isPriorityFlagged)
+    }
+
+    @Test
+    fun `a chat stays in the shade while it has what was not kept`() = runBlocking {
+        setRules(rule("sweep", "indirim"))
+        val prefs = AppDatabase.getDatabase(context).appPreferenceDao()
+        val now = System.currentTimeMillis()
+        prefs.insert(AppPreferenceEntity(SHOP, true, snoozedUntil = now - 10_000, snoozedFrom = now - 60_000))
+        chat(now, "indirim, duraklatılmışken" to now - 30_000, "indirim, sonra" to now)
+        assertEquals(listOf("indirim, sonra"), rows.map { it.content })
+        assertTrue(cleared.isEmpty())
+    }
+
+    private fun chat(at: Long, vararg messages: Pair<String, Long>) = runBlocking {
+        val style = Notification.MessagingStyle(android.app.Person.Builder().setName("Ben").build())
+        for ((text, time) in messages) style.addMessage(text, time, android.app.Person.Builder().setName("Ayşe").build())
+        val notification = Notification.Builder(context, "shop").setSmallIcon(android.R.drawable.ic_menu_send).setStyle(style).build()
+        @Suppress("DEPRECATION")
+        listener.capture(
+            StatusBarNotification(SHOP, SHOP, 77, null, 10123, 0, 0, notification, UserHandle.getUserHandleForUid(10123), at), live = true,
+        )
     }
 
     @Test
@@ -138,6 +162,27 @@ class RulesInListenerTest {
         Planner.run(context, T0 + 70_000)
         assertTrue("nothing of it with the vault on", shown.none { "Fatura" in it.extras.getString(Notification.EXTRA_TEXT).orEmpty() })
         assertNotNull(shown.single())
+    }
+
+    @Test
+    fun `while notifications are blocked, reminders and the digest wait`() = runBlocking {
+        setRules(rule("digest", "indirim"))
+        Planner.run(context, T0)
+        post("indirim başladı", 1_000)
+        val next = Planner.nextTime(Planner.digestTimes(context), T0)!!
+        dao.setReminder(rows.single().id, next)
+        val manager = shadowOf(context.getSystemService(NotificationManager::class.java))
+        manager.setNotificationsEnabled(false)
+        Planner.run(context, next + 1_000)
+        assertTrue(shown.isEmpty())
+        assertEquals(next, rows.single().remindAt)
+        assertEquals(0L, rows.single().digestAt)
+        val alarm = shadowOf(context.getSystemService(AlarmManager::class.java)).scheduledAlarms.last()
+        assertTrue("no alarm a second for what is due already", alarm.triggerAtMs > next + 60_000)
+        manager.setNotificationsEnabled(true)
+        Planner.run(context, next + 60_000)
+        assertEquals(2, shown.size)
+        assertNull(rows.single().remindAt)
     }
 
     @Test

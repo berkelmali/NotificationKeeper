@@ -205,6 +205,7 @@ class NotificationListener : NotificationListenerService() {
         val rules = Planner.rules(applicationContext)
         val verdicts = items.associateWith { verdictOn(it, packageName, rules) }
         var discarded = 0
+        var leftOut = false
 
         // Kept apart from what is remembered of the chat itself: a post Android
         // hid says nothing about which of its messages are still there. Its row
@@ -239,7 +240,10 @@ class NotificationListener : NotificationListenerService() {
                 // A post after the pause can bring what was written during it. Not
                 // so the newest message, which it is for: that one came just now.
                 val cameNow = item.newest && item.id !in editedFrom
-                if (paused || !cameNow && app.isPausedAt(item.time, now)) continue
+                if (paused || !cameNow && app.isPausedAt(item.time, now)) {
+                    leftOut = true
+                    continue
+                }
                 if (item.isCaption || item.id in deleted.notices) continue
                 val isNew = item.id in fresh
                 val photoIsNew = keepPhotos && item.hasPicture &&
@@ -265,7 +269,7 @@ class NotificationListener : NotificationListenerService() {
                 val isOwn = isOwn(item, notification, packageName)
 
                 val verdict = verdicts.getValue(item)
-                if (verdict.discard && extractedCode == null && !isOwn) {
+                if (verdict.discard && extractedCode == null && !isOwn && !saysKeyword(item, keywords)) {
                     discarded++
                     continue
                 }
@@ -334,7 +338,8 @@ class NotificationListener : NotificationListenerService() {
                 else -> CaptureLog.Outcome.KNOWN
             }
         )
-        val sweep = !paused && !hidden && sbn.isClearable && items.all { mayGo(it, verdicts.getValue(it), keywords) }
+        // What is not kept, for the pause it came in, is still to be read there.
+        var sweep = !leftOut && !hidden && sbn.isClearable && items.all { mayGo(it, verdicts.getValue(it), keywords) }
         if (saved.isEmpty() && latePhotos.isEmpty()) {
             if (sweep) takeAway(sbn)
             return 0
@@ -359,6 +364,8 @@ class NotificationListener : NotificationListenerService() {
                 val path = if (row.item.newest) imageStore.capture(notification, row.item.bundle)
                 else imageStore.captureMessagePhoto(row.item.bundle)
                 if (path == null) {
+                    // Nor is a photo gone that the chat still has.
+                    if (row.item.hasPicture) sweep = false
                     if (row.item.bundle != null && row.item.hasPicture) {
                         // It could not be read, or not yet: try again with the next post.
                         captureLock.withLock {

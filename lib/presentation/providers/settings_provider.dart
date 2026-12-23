@@ -322,9 +322,12 @@ class SettingsProvider extends ChangeNotifier {
   /// (the first start, and the first start after updating from a version that
   /// never asked); a user switching alerts on is asked every time Android
   /// still allows it.
-  Future<AlertPermission> askForAlertPermission({bool onlyIfNeverAsked = false}) async {
+  ///
+  /// [always] is for what is a notification whatever is set for alerts: reminders
+  /// and the digest.
+  Future<AlertPermission> askForAlertPermission({bool onlyIfNeverAsked = false, bool always = false}) async {
     final current = await _alertPermissionService.status();
-    if (!_instantAlertsEnabled || current == AlertPermission.granted) {
+    if (!_instantAlertsEnabled && !always || current == AlertPermission.granted) {
       _setAlertPermission(current);
       return current;
     }

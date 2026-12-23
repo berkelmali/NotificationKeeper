@@ -1283,7 +1283,7 @@ abstract class AppLocalizations {
   /// No description provided for @codeShredExplainer.
   ///
   /// In en, this message translates to:
-  /// **'A one-time code is useless a minute after it arrives but stays dangerous forever. When the window passes, the digits are wiped from the archive, from exports and from any later backup. The notification itself is kept.'**
+  /// **'A one-time code is useless a minute after it arrives but stays dangerous forever. When the window passes, the digits are wiped from the archive, from exports and from any later backup. The notification itself is kept. Only a parcel\'s delivery code stays for three days: the courier asks for it at the door.'**
   String get codeShredExplainer;
 
   /// No description provided for @codeShredOff.
@@ -3523,6 +3523,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Off. The backups in the folder stay there.'**
   String get autoBackupStopped;
+
+  /// No description provided for @notificationsBlockedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are blocked'**
+  String get notificationsBlockedTitle;
+
+  /// No description provided for @notificationsBlockedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Android does not let this app show notifications, so reminders and the digest cannot appear. They wait until you allow it.'**
+  String get notificationsBlockedBody;
+
+  /// No description provided for @deleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not deleted: something went wrong'**
+  String get deleteFailed;
 }
 
 class _AppLocalizationsDelegate

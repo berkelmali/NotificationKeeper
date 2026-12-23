@@ -6,6 +6,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../providers/app_registry.dart';
 import '../providers/notification_provider.dart';
 import '../theme/app_tokens.dart';
+import '../util/allow_notifications.dart';
 import '../util/undo_message.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_icon_widget.dart';
@@ -47,9 +48,10 @@ class _RulesScreenState extends State<RulesScreen> {
     });
   }
 
-  void _save(List<Rule> rules) {
+  void _save(List<Rule> rules, {Rule? changed}) {
     setState(() => _rules = rules);
     _tools.setRules(rules);
+    if (changed != null && changed.on && changed.action == RuleAction.digest) allowNotifications(context);
   }
 
   Future<void> _edit(Rule rule) async {
@@ -59,7 +61,7 @@ class _RulesScreenState extends State<RulesScreen> {
       MaterialPageRoute<Rule>(builder: (_) => RuleEditorScreen(rule: rule, isNew: !known)),
     );
     if (edited == null) return;
-    _save(known ? [for (final r in rules) r.id == rule.id ? edited : r] : [...rules, edited]);
+    _save(known ? [for (final r in rules) r.id == rule.id ? edited : r] : [...rules, edited], changed: edited);
   }
 
   void _delete(Rule rule) {
@@ -149,7 +151,8 @@ class _RulesScreenState extends State<RulesScreen> {
                           child: Switch(
                             value: rule.on,
                             onChanged: (on) =>
-                                _save([for (final r in rules) r.id == rule.id ? r.copyWith(on: on) : r]),
+                                _save([for (final r in rules) r.id == rule.id ? r.copyWith(on: on) : r],
+                                    changed: rule.copyWith(on: on)),
                           ),
                         ),
                         const SizedBox(width: Space.md),

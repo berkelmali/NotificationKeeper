@@ -28,10 +28,10 @@ class LastCodeTest {
     @After
     fun stop() = AppDatabase.forget()
 
-    private fun code(code: String, minutesAgo: Int) = runBlocking {
+    private fun code(code: String, minutesAgo: Int, text: String = "Kodunuz") = runBlocking {
         dao.insert(
             NotificationEntity(
-                packageName = "com.example.bank", title = "Banka", content = "Kodunuz $code", subText = null,
+                packageName = "com.example.bank", title = "Banka", content = "$text $code", subText = null,
                 timestamp = System.currentTimeMillis() - minutesAgo * 60_000L, category = null, groupKey = null,
                 isGroupSummary = false, messagingUser = null, isOtp = true, extractedCode = code,
             )
@@ -62,8 +62,21 @@ class LastCodeTest {
     fun `all codes can be destroyed at once, whatever their age`() = runBlocking {
         code("111111", 1)
         code("222222", 0)
+        assertEquals("what the user did not see stays", 0, CodeShredder.shredAll(context, except = dao.getAll().map { it.packageName }.toSet()))
         assertEquals(2, CodeShredder.shredAll(context))
         assertNull(LastCode.get(context))
         assertTrue(dao.getAll().none { "1111" in it.content!! || "2222" in it.content!! })
+    }
+
+    @Test
+    fun `a delivery code is left for the courier, for three days`() = runBlocking {
+        context.getSharedPreferences("notification_keeper_prefs", Context.MODE_PRIVATE).edit()
+            .putInt(CodeShredder.PREF_KEY, 5).commit()
+        code("111111", 6)
+        code("4821", 24 * 60, "Gönderiniz dağıtıma çıktı. TESLİMAT KODU:")
+        code("7310", 4 * 24 * 60, "Teslimat şifreniz")
+        assertEquals(2, CodeShredder.shredExpired(context))
+        assertEquals("4821", dao.getAll().single { !it.codeShredded }.extractedCode)
+        assertEquals("unless all are to go", 1, CodeShredder.shredAll(context))
     }
 }

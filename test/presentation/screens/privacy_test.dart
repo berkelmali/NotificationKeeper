@@ -163,7 +163,8 @@ void main() {
       expect(calls.where((c) => c.method == 'startAutoBackup'), isEmpty);
 
       await tester.tap(find.text('Daily'));
-      await fill(tester, 'yeterince uzun', 'yeterince uzun');
+      // The space at the end is one the restore would not know of.
+      await fill(tester, 'yeterince uzun ', 'yeterince uzun');
       expect(calls.singleWhere((c) => c.method == 'startAutoBackup').arguments, {'password': 'yeterince uzun', 'days': 1});
       expect(find.text('Backup written'), findsOneWidget);
       expect(find.textContaining('Folder: Yedek'), findsOneWidget);

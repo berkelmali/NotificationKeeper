@@ -110,7 +110,8 @@ class ToolsChannel(private val activity: MainActivity, private val scope: Corout
             )
             // --- Codes, answers, colours ---
             "shredAllCodes" -> answer(result) {
-                CodeShredder.shredAll(context)
+                val shown = call.argument<Boolean>("withHidden") == true
+                CodeShredder.shredAll(context, except = if (shown) emptySet() else HiddenApps.of(context))
                 NotificationWidgetProvider.requestUpdate(context)
             }
             "clearClipboard" -> result.success(prefs.getBoolean(ClipboardClearWorker.PREF, false))

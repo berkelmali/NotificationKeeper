@@ -71,14 +71,16 @@ class _AutoBackupScreenState extends State<AutoBackupScreen> {
 
   Future<void> _start() async {
     final l10n = AppLocalizations.of(context)!;
-    final problem = _password.text.length < AutoBackupScreen.minPassword
+    // As it is read when restoring: a space at the end is seldom meant.
+    final password = _password.text.trim();
+    final problem = password.length < AutoBackupScreen.minPassword
         ? l10n.autoBackupPasswordShort(AutoBackupScreen.minPassword)
-        : _password.text != _again.text
+        : password != _again.text.trim()
             ? l10n.autoBackupPasswordDiffers
             : null;
     setState(() => _error = problem);
     if (problem != null) return;
-    final written = await _while(_tools.startAutoBackup(_password.text, _days));
+    final written = await _while(_tools.startAutoBackup(password, _days));
     if (!mounted || written == null) return; // No folder picked: the form stays.
     if (written) {
       _password.clear();

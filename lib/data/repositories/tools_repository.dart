@@ -91,7 +91,7 @@ class ToolsRepository {
   // --- Codes, answers, colours ---
 
   /// Destroys every code there is now, whatever their age.
-  Future<void> shredAllCodes() => _ask<bool>('shredAllCodes');
+  Future<void> shredAllCodes({required bool withHidden}) => _ask<bool>('shredAllCodes');
 
   /// Whether the clipboard is emptied a minute after a code was copied.
   Future<bool> clearClipboard() async => await _ask<bool>('clearClipboard') ?? false;
