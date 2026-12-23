@@ -6,7 +6,10 @@ import 'package:flutter/foundation.dart';
 import 'package:encrypt/encrypt.dart' as enc;
 import 'package:path_provider/path_provider.dart';
 import 'package:pointycastle/export.dart' as pc;
+import '../../domain/models/chat_book.dart';
+import '../../domain/rules/rule.dart';
 import '../repositories/notification_repository.dart';
+import '../repositories/tools_repository.dart';
 
 /// New feature: real round-trip backup/restore, with optional passphrase-based
 /// encryption. Backups are plain JSON (optionally AES-256-CBC encrypted and
@@ -48,8 +51,13 @@ import '../repositories/notification_repository.dart';
 /// their own parameters too, just weaker ones.
 class BackupService {
   final NotificationRepository repository;
+  final ToolsRepository tools = const ToolsRepository();
 
-  BackupService(this.repository);
+  /// How many hash rounds a new backup's keys cost. A file says how many it was
+  /// written with, so tests can write theirs with few.
+  final int _iterations;
+
+  BackupService(this.repository, {@visibleForTesting int iterations = _pbkdf2Iterations}) : _iterations = iterations;
 
   static const String _plainHeader = 'NKPLAIN1:';
 
@@ -123,11 +131,13 @@ class BackupService {
   ///
   /// [settings] are the Settings-screen choices to carry along (quiet hours,
   /// code shredder, photo vault, alerts); Keyword Radar and cleanup are read
-  /// from the native side as before.
+  /// from the native side as before. [chats] is how the user arranged their
+  /// chats.
   Future<String> createBackup({
     String? passphrase,
     Directory? directoryOverride,
     BackupSettings? settings,
+    ChatBook? chats,
   }) async {
     final notifications = await repository.getAllNotifications();
     final apps = await repository.getMonitoredApps();
@@ -159,6 +169,8 @@ class BackupService {
                 // the "code already shredded" flag across a restore.
                 'recalledAt': n.recalledAt,
                 'codeShredded': n.codeShredded,
+                'isOwn': n.isOwn,
+                'earlierText': n.earlierText,
                 // imagePath intentionally omitted - the underlying image files
                 // aren't bundled into the backup to keep it a portable single file.
               })
@@ -168,6 +180,9 @@ class BackupService {
       'priorityKeywords': keywords,
       'retentionDays': retentionDays,
       if (settings != null) 'settings': settings.toJson(),
+      if (chats != null) 'chats': chats.toJson(),
+      'rules': [for (final rule in await tools.rules()) rule.toJson()],
+      'digestTimes': await tools.digestTimes(),
     };
 
     final jsonString = jsonEncode(backupData);
@@ -175,7 +190,7 @@ class BackupService {
     String fileContent;
     if (passphrase != null && passphrase.isNotEmpty) {
       final salt = _randomBytes(_saltLength);
-      final keys = _deriveKeys(passphrase, salt, _pbkdf2Iterations);
+      final keys = _deriveKeys(passphrase, salt, _iterations);
       // The IV used to be IV.fromLength(16) - a block of zero bytes, not a
       // random IV. With a deterministic key that made AES-CBC deterministic:
       // the same archive encrypted twice produced byte-identical files, and two
@@ -185,7 +200,7 @@ class BackupService {
       final iv = enc.IV.fromSecureRandom(16);
       final encrypter = enc.Encrypter(enc.AES(keys.aes, mode: enc.AESMode.cbc));
       final encrypted = encrypter.encrypt(jsonString, iv: iv);
-      final signed = '$_encHeader$_pbkdf2Iterations:'
+      final signed = '$_encHeader$_iterations:'
           '${base64Encode(salt)}:${iv.base64}:${encrypted.base64}';
       fileContent = '$signed:${base64Encode(_mac(keys.mac, signed))}';
     } else {
@@ -198,6 +213,18 @@ class BackupService {
     final file = File('${dir.path}/$fileName');
     await file.writeAsString(fileContent);
     return file.path;
+  }
+
+  /// The rules in the backup join the ones there are; a backup from before 2.3.0
+  /// has none, and says nothing about when the digest is given.
+  Future<void> _restoreRules(Map<String, dynamic> data) async {
+    final carried = Rule.decode(jsonEncode(data['rules'] ?? const []));
+    if (carried.isEmpty) return;
+    final rules = await tools.rules();
+    final known = {for (final rule in rules) rule.id};
+    await tools.setRules([...rules, for (final rule in carried) if (known.add(rule.id)) rule]);
+    final times = [...?(data['digestTimes'] as List?)].whereType<int>().where((m) => m >= 0 && m < 24 * 60).toList();
+    if (times.isNotEmpty) await tools.setDigestTimes(times);
   }
 
   /// Reads a backup file and restores its notifications + settings into the
@@ -299,9 +326,7 @@ class BackupService {
       // notifications that already restored successfully)
       final monitoredPackages =
           (data['monitoredPackageNames'] as List<dynamic>? ?? []).cast<String>();
-      for (final pkg in monitoredPackages) {
-        await repository.toggleAppMonitoring(pkg, true);
-      }
+      if (monitoredPackages.isNotEmpty) await repository.setAppsMonitored(monitoredPackages, true);
 
       final keywords =
           (data['priorityKeywords'] as List<dynamic>? ?? []).cast<String>();
@@ -309,12 +334,18 @@ class BackupService {
         await repository.updateKeywords(keywords);
       }
 
+      await _restoreRules(data);
+
       final retentionDays = data['retentionDays'] as int?;
       if (retentionDays != null) {
         await repository.setRetentionDays(retentionDays);
       }
 
-      return BackupRestoreResult.success(counts, settings: BackupSettings.fromBackup(data));
+      return BackupRestoreResult.success(
+        counts,
+        settings: BackupSettings.fromBackup(data),
+        chats: ChatBook.fromJson(data['chats']),
+      );
     } catch (e) {
       debugPrint('Restore failed: $e');
       return BackupRestoreResult.failure(RestoreFailure.restoreFailed);
@@ -350,10 +381,24 @@ class BackupRestoreResult {
   /// Null when the restore failed.
   final BackupSettings? settings;
 
-  const BackupRestoreResult._(this.isSuccess, this.restoredCount, this.skippedCount, this.failure, this.settings);
+  /// How the chats were arranged in it: nothing, in a backup from before 2.1.0.
+  final ChatBook chats;
 
-  factory BackupRestoreResult.success(RestoreCounts counts, {BackupSettings? settings}) =>
-      BackupRestoreResult._(true, counts.restored, counts.skipped, null, settings);
+  const BackupRestoreResult._(
+    this.isSuccess,
+    this.restoredCount,
+    this.skippedCount,
+    this.failure,
+    this.settings, [
+    this.chats = const ChatBook(),
+  ]);
+
+  factory BackupRestoreResult.success(
+    RestoreCounts counts, {
+    BackupSettings? settings,
+    ChatBook chats = const ChatBook(),
+  }) =>
+      BackupRestoreResult._(true, counts.restored, counts.skipped, null, settings, chats);
 
   factory BackupRestoreResult.failure(RestoreFailure reason) => BackupRestoreResult._(false, 0, 0, reason, null);
 }

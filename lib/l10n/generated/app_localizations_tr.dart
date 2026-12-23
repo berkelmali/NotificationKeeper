@@ -151,22 +151,19 @@ class AppLocalizationsTr extends AppLocalizations {
   String get filterByDateRange => 'Tarih aralığına göre filtrele';
 
   @override
-  String get snoozedLabel => 'Susturuldu';
+  String get snoozeTooltip => 'Saklamayı duraklat';
 
   @override
-  String get snoozeTooltip => 'Bu uygulamayı sustur';
+  String get snooze1Hour => '1 saat duraklat';
 
   @override
-  String get snooze1Hour => '1 saat sustur';
+  String get snooze8Hours => '8 saat duraklat';
 
   @override
-  String get snooze8Hours => '8 saat sustur';
+  String get snooze24Hours => '24 saat duraklat';
 
   @override
-  String get snooze24Hours => '24 saat sustur';
-
-  @override
-  String get cancelSnooze => 'Susturmayı iptal et';
+  String get cancelSnooze => 'Saklamaya devam et';
 
   @override
   String get statStarred => 'Yıldızlı';
@@ -176,12 +173,12 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String appUnsnoozed(String appName) {
-    return '$appName susturması kaldırıldı';
+    return '$appName yeniden saklanıyor';
   }
 
   @override
   String appSnoozed(String appName) {
-    return '$appName susturuldu';
+    return '$appName duraklatıldı. Bu sürede gelenler saklanmayacak.';
   }
 
   @override
@@ -360,7 +357,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get deleteAllConfirmBody =>
-      'Bu işlem saklanan tüm bildirimleri kalıcı olarak kaldırır. Geri alınamaz.';
+      'Bu işlem saklanan tüm bildirimleri kalıcı olarak kaldırır; sohbetlere verdiğin adlar, birleştirme, sabitleme ve gizleme de silinir. Geri alınamaz.';
 
   @override
   String get allNotificationsDeleted => 'Tüm bildirimler silindi';
@@ -659,7 +656,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get recalledExplanation =>
-      'Gönderen bu bildirimi geldikten hemen sonra geri çekti; mesaj silinmiş olabilir. Sizdeki kopya burada duruyor.';
+      'Bu mesaj geldikten sonra uygulamanın bildiriminden kayboldu; büyük ihtimalle göndereni sildi. Sizdeki kopya burada duruyor.';
 
   @override
   String recalledAtLabel(String time) {
@@ -678,7 +675,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get codeShredExplainer =>
-      'Tek kullanımlık bir kod geldikten bir dakika sonra işe yaramaz hâle gelir ama tehlikeli olmayı sürdürür. Süre dolduğunda rakamlar arşivden, dışa aktarımlardan ve sonraki yedeklerden silinir; bildirimin kendisi kalır.';
+      'Tek kullanımlık bir kod geldikten bir dakika sonra işe yaramaz hâle gelir ama tehlikeli olmayı sürdürür. Süre dolduğunda rakamlar arşivden, dışa aktarımlardan ve sonraki yedeklerden silinir; bildirimin kendisi kalır. Yalnızca kargonun teslimat kodu üç gün kalır: kurye onu kapıda soruyor.';
 
   @override
   String get codeShredOff => 'Kodları sakla';
@@ -706,7 +703,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get filterPhotos => 'Fotoğraflar';
 
   @override
-  String get sectionPhotos => 'Fotoğraflar';
+  String get sectionPhotos => 'Fotoğraflar ve dosyalar';
 
   @override
   String get capturePhotosTitle => 'Mesajlardaki fotoğrafları sakla';
@@ -717,22 +714,22 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String photoStorageUsage(int count, String size) {
-    return '$count fotoğraf · $size';
+    return '$count fotoğraf ve dosya · $size';
   }
 
   @override
   String get photoPrivacyNote =>
-      'Kopyalar bu telefonda gizli olarak, küçültülerek ve konum gibi gizli bilgileri temizlenerek saklanır.';
+      'Kopyalar bu telefonda gizli olarak saklanır. Fotoğraflar küçültülür, konum gibi gizli bilgileri temizlenir.';
 
   @override
-  String get deleteAllPhotosTitle => 'Tüm fotoğrafları sil';
+  String get deleteAllPhotosTitle => 'Tüm fotoğraf ve dosyaları sil';
 
   @override
   String get deleteAllPhotosBody =>
-      'Saklanan tüm fotoğraflar silinecek. Bildirimlerin kendisi arşivde kalır.';
+      'Saklanan tüm fotoğraf, video, sesli mesaj ve belgeler silinecek. Bildirimlerin kendisi arşivde kalır.';
 
   @override
-  String get photosDeleted => 'Fotoğraflar silindi';
+  String get photosDeleted => 'Fotoğraf ve dosyalar silindi';
 
   @override
   String get photoKeptAfterRecall =>
@@ -1133,4 +1130,928 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get keepRunningBody =>
       'Uygulama ayarlarında Otomatik başlatmayı açın ve Pil tasarrufunu Kısıtlama yok yapın. Yoksa Xiaomi uygulamayı arka planda durdurur ve bildirimler saklanmayı bırakır.';
+
+  @override
+  String get chatSticker => 'Çıkartma';
+
+  @override
+  String chatDeletedAfter(String duration) {
+    return 'Gönderen $duration sonra sildi';
+  }
+
+  @override
+  String durationSeconds(int count) {
+    return '$count sn';
+  }
+
+  @override
+  String durationMinutes(int count) {
+    return '$count dk';
+  }
+
+  @override
+  String durationHours(int count) {
+    return '$count sa';
+  }
+
+  @override
+  String get chatSearchAction => 'Bu sohbette ara';
+
+  @override
+  String chatSearchCount(int count) {
+    return '$count mesaj bulundu';
+  }
+
+  @override
+  String chatSearchNone(String query) {
+    return 'Bu sohbette \"$query\" geçmiyor';
+  }
+
+  @override
+  String chatPhotoCount(int count) {
+    return '$count fotoğraf';
+  }
+
+  @override
+  String get chatShareAction => 'Metin olarak paylaş';
+
+  @override
+  String get chatShareFailed => 'Sohbet paylaşılamadı';
+
+  @override
+  String get showInChatAction => 'Sohbette göster';
+
+  @override
+  String openAppAction(String app) {
+    return '$app uygulamasını aç';
+  }
+
+  @override
+  String appNotOpened(String app) {
+    return '$app açılamadı. Bu telefondan kaldırılmış olabilir.';
+  }
+
+  @override
+  String get markAllReadAction => 'Tümünü okundu işaretle';
+
+  @override
+  String markedReadCount(int count) {
+    return '$count bildirim okundu işaretlendi';
+  }
+
+  @override
+  String pausedUntil(String time) {
+    return 'Duraklatıldı, bitiş: $time';
+  }
+
+  @override
+  String get pauseExplained => 'Duraklatılmışken gelenler saklanmaz.';
+
+  @override
+  String get vaultRelockTitle => 'Uygulamadan çıkınca kilitle';
+
+  @override
+  String get vaultRelockAtOnce => 'Hemen';
+
+  @override
+  String vaultRelockSeconds(int count) {
+    return '$count saniye sonra';
+  }
+
+  @override
+  String vaultRelockMinutes(int count) {
+    return '$count dakika sonra';
+  }
+
+  @override
+  String get vaultLockNow => 'Şimdi kilitle';
+
+  @override
+  String chatYou(String message) {
+    return 'Sen: $message';
+  }
+
+  @override
+  String chatOwnTime(String time) {
+    return 'Sen, $time';
+  }
+
+  @override
+  String get chatEdited => 'Düzenlendi · Orijinali gör';
+
+  @override
+  String chatEditedFrom(String text) {
+    return 'düzenlendi, önce: $text';
+  }
+
+  @override
+  String get editedBadge => 'Düzenlendi';
+
+  @override
+  String get editedTitle => 'Gönderen düzenledi';
+
+  @override
+  String get editedOriginal => 'Orijinali';
+
+  @override
+  String editedVersion(int number) {
+    return '$number. düzenleme';
+  }
+
+  @override
+  String get editedBefore => 'Düzenlenmeden önce';
+
+  @override
+  String get ownReplyLabel => 'Bildirimden yazdığın yanıt';
+
+  @override
+  String get chatToLatest => 'Son mesaja git';
+
+  @override
+  String get chatArrangeAction => 'Adlandır, sabitle, birleştir…';
+
+  @override
+  String get chatRenameAction => 'Adlandır';
+
+  @override
+  String get chatRenameTitle => 'Bu sohbetin adı';
+
+  @override
+  String chatRenameHint(String title) {
+    return '“$title” adına dönmek için boş bırak.';
+  }
+
+  @override
+  String get chatPinAction => 'En üste sabitle';
+
+  @override
+  String get chatUnpinAction => 'Sabitlemeyi kaldır';
+
+  @override
+  String get chatPinned => 'Sabitlendi';
+
+  @override
+  String get chatMergeAction => 'Başka bir sohbetle birleştir';
+
+  @override
+  String get chatMergeHint =>
+      'Birden fazla uygulamadan ya da numaradan yazan biri için';
+
+  @override
+  String chatMergeTitle(String name) {
+    return '“$name” hangi sohbetle birleşsin?';
+  }
+
+  @override
+  String chatMerged(String other, String name) {
+    return '“$other” artık “$name” sohbetinde';
+  }
+
+  @override
+  String get chatSeparateAction => 'Yeniden ayır';
+
+  @override
+  String chatSeparated(String name) {
+    return '“$name” yeniden ayrıldı';
+  }
+
+  @override
+  String get chatHideAction => 'Listeden gizle';
+
+  @override
+  String get chatHideHint =>
+      'Mesajları saklanmaya devam eder ve aramada çıkar. Gizli sohbetler listenin sonundadır.';
+
+  @override
+  String get chatUnhideAction => 'Listede yeniden göster';
+
+  @override
+  String chatHidden(String name) {
+    return '“$name” gizlendi';
+  }
+
+  @override
+  String chatsHiddenCount(int count) {
+    return '$count gizli sohbet';
+  }
+
+  @override
+  String get chatDeletedMessages => 'Silinen mesajlar';
+
+  @override
+  String get chatLinks => 'Bağlantılar';
+
+  @override
+  String get chatVideo => 'Video';
+
+  @override
+  String get fileVoice => 'Sesli mesaj';
+
+  @override
+  String get fileDocument => 'Belge';
+
+  @override
+  String get filePlaying => 'Çalıyor';
+
+  @override
+  String get fileNoApp => 'Bu telefonda bu dosyayı açacak bir uygulama yok';
+
+  @override
+  String get fileNotSaved => 'Kaydedilemedi. Bunun yerine paylaşabilirsin.';
+
+  @override
+  String filesSaved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count dosya telefona kaydedildi',
+      one: 'Telefona kaydedildi',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get fileSaveAction => 'Telefona kaydet';
+
+  @override
+  String fileMatchedByTime(String name) {
+    return '$name. Sohbet uygulamasının klasöründen alındı ve bu mesajla saatine göre eşleştirildi.';
+  }
+
+  @override
+  String get galleryTitle => 'Galeri';
+
+  @override
+  String get galleryVideos => 'Videolar';
+
+  @override
+  String get galleryFiles => 'Ses ve belgeler';
+
+  @override
+  String get galleryEmpty =>
+      'Burada henüz bir şey yok. Saklanan fotoğraf, video, sesli mesaj ve belgeler burada görünür.';
+
+  @override
+  String galleryDeleteTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count dosya silinsin mi?',
+      one: 'Bu dosya silinsin mi?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get galleryDeleteBody =>
+      'Yalnızca fotoğraf veya dosya silinir, mesaj arşivde kalır. Bu geri alınamaz.';
+
+  @override
+  String galleryDeleted(int count) {
+    return '$count dosya silindi';
+  }
+
+  @override
+  String selectedCount(int count) {
+    return '$count seçildi';
+  }
+
+  @override
+  String get downloadedMediaTitle => 'Videolar, sesli mesajlar, belgeler';
+
+  @override
+  String get downloadedMediaSubtitle =>
+      'Kapalı. Sohbet uygulamalarının indirdiklerinin kopyasını sakla';
+
+  @override
+  String downloadedMediaApps(int count) {
+    return '$count uygulama için açık';
+  }
+
+  @override
+  String get downloadedMediaIntro =>
+      'Sohbet uygulamaları videoları, sesli mesajları ve belgeleri bildirime koymaz, kendi klasörüne indirir. O klasörü seçersen bir şey gelir gelmez kopyası burada saklanır; gönderen herkesten silse bile kalır.';
+
+  @override
+  String get downloadedMediaNoApps =>
+      'İndirdiklerini başka bir uygulamanın okuyabileceği yerde tutan bir sohbet uygulaması bulunamadı.';
+
+  @override
+  String get downloadedMediaOff => 'Kapalı';
+
+  @override
+  String get downloadedMediaOn => 'Açık. İndirdiği her şey saklanıyor';
+
+  @override
+  String get downloadedMediaLost => 'Klasör artık okunamıyor. Yeniden aç.';
+
+  @override
+  String get downloadedMediaStepFolder =>
+      'Android\'in klasör seçicisi uygulamanın kendi klasöründe açılır. “Bu klasörü kullan”a, sonra “İzin ver”e dokun.';
+
+  @override
+  String get downloadedMediaStepAuto =>
+      'Yalnızca inen dosyalar saklanabilir. Sohbet uygulamasında otomatik indirmeyi aç. WhatsApp\'ta Ayarlar > Depolama ve veriler altındadır.';
+
+  @override
+  String get downloadedMediaStepTime =>
+      'Dosya mesajıyla saatine göre eşleştirilir. İki sohbete aynı anda dosya gelirse karışabilirler.';
+
+  @override
+  String get downloadedMediaStepPrivate =>
+      'Telefondaki başka hiçbir şey okunamaz, hiçbir şey telefondan çıkmaz. Kendi gönderdiklerin alınmaz.';
+
+  @override
+  String get mediaLimitTitle => 'Fotoğraf ve dosyalar için yer sınırı';
+
+  @override
+  String get mediaLimitBody =>
+      'Sınıra ulaşılınca en eskiler silinir. Yıldızlılar ve gönderenin sildikleri kalır, mesajların kendisi de.';
+
+  @override
+  String get mediaLimitNone => 'Sınır yok';
+
+  @override
+  String get deleteAllPhotosSubtitle => 'Mesajlar kalır';
+
+  @override
+  String get shareAction => 'Paylaş';
+
+  @override
+  String get sectionNoise => 'Daha az gürültü';
+
+  @override
+  String get rulesTitle => 'Kurallar';
+
+  @override
+  String get rulesSubtitle =>
+      'Belirli bildirimleri temizle, beklet, yıldızla ya da etiketle';
+
+  @override
+  String get rulesIntro =>
+      'Kural, uyduğu her bildirime gelir gelmez bir şey yapar. Doğrulama kodu içeren ya da takip ettiğin bir kelimenin geçtiği bildirim asla temizlenmez, dışarıda bırakılmaz.';
+
+  @override
+  String get rulesEmpty =>
+      'Henüz kural yok. Bunlardan biriyle başla ya da kendin yaz.';
+
+  @override
+  String get ruleNew => 'Yeni kural';
+
+  @override
+  String get ruleEdit => 'Kuralı düzenle';
+
+  @override
+  String get ruleSave => 'Kaydet';
+
+  @override
+  String get ruleName => 'Ad (isteğe bağlı)';
+
+  @override
+  String get ruleWhen => 'Bir bildirim…';
+
+  @override
+  String get ruleThen => '…ise';
+
+  @override
+  String get ruleApps => 'şu uygulamalardan birinden geldiyse';
+
+  @override
+  String get ruleAnyApp => 'Herhangi bir uygulama';
+
+  @override
+  String get ruleWords => 'şu kelimelerden birini içeriyorsa';
+
+  @override
+  String get ruleWordsHint => 'Kelime ekle';
+
+  @override
+  String get ruleWordsHelp => '“kargo”, “kargonuz” ve “kargoya”yı da bulur';
+
+  @override
+  String get ruleTime => 'şu saatler arasında geldiyse';
+
+  @override
+  String get ruleAnyTime => 'Her saatte';
+
+  @override
+  String get ruleTag => 've şu etiketi ekle (isteğe bağlı)';
+
+  @override
+  String get ruleTagNeeded => 've şu etiketi ekle';
+
+  @override
+  String get ruleActionTag => 'Yalnızca etiket ekle';
+
+  @override
+  String get ruleActionTagHelp => 'Olduğu yerde kalır.';
+
+  @override
+  String get ruleActionStar => 'Yıldızla';
+
+  @override
+  String get ruleActionStarHelp => 'Yıldızlılar temizlikte silinmez.';
+
+  @override
+  String get ruleActionAlert => 'Her zaman uyar';
+
+  @override
+  String get ruleActionAlertHelp => 'Sessiz saatlerde de.';
+
+  @override
+  String get ruleActionSweep => 'Sakla ve telefonun bildirimlerinden temizle';
+
+  @override
+  String get ruleActionSweepHelp =>
+      'O zaman yalnızca burada olur. Gönderen sonradan silerse bu artık fark edilemez.';
+
+  @override
+  String get ruleActionDigest => 'Özete kadar beklet';
+
+  @override
+  String get ruleActionDigestHelp =>
+      'Saklanır ve temizlenir; seçtiğin saatlerde diğerleriyle birlikte bildirilir.';
+
+  @override
+  String get ruleActionDiscard => 'Saklama';
+
+  @override
+  String get ruleActionDiscardHelp =>
+      'Telefonun bildirimlerinde kalır ama arşive hiç girmez. Bu geri alınamaz.';
+
+  @override
+  String ruleFits(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Arşivdeki $count bildirime uyuyor',
+      zero: 'Arşivdeki hiçbir bildirime uymuyor',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ruleNeedsMore => 'Bir uygulama, kelime ya da saat seç';
+
+  @override
+  String get ruleNeedsTag => 'Eklenecek etiketi yaz';
+
+  @override
+  String get ruleDelete => 'Kuralı sil';
+
+  @override
+  String get ruleDeleted => 'Kural silindi';
+
+  @override
+  String get ruleTemplateCargo => 'Kargo ve teslimat';
+
+  @override
+  String get ruleTemplateAds => 'Kampanya ve reklam';
+
+  @override
+  String get ruleTemplateMoney => 'Harcamalar';
+
+  @override
+  String get ruleTemplateNight => 'Geceler';
+
+  @override
+  String get ruleTemplateCargoWords => 'kargo,kurye,teslimat,dağıtım,paketiniz';
+
+  @override
+  String get ruleTemplateAdsWords =>
+      'kampanya,indirim,fırsat,kupon,hediye çeki';
+
+  @override
+  String get ruleTemplateMoneyWords =>
+      'harcama,ödeme,alışveriş,işleminiz,hesabınız';
+
+  @override
+  String get ruleTemplateCargoTag => 'kargo';
+
+  @override
+  String get ruleTemplateMoneyTag => 'harcama';
+
+  @override
+  String get digestTitle => 'Özet';
+
+  @override
+  String get digestSubtitle => 'Kuralların beklettikleri, günde birkaç kez';
+
+  @override
+  String get digestTimesTitle => 'Verildiği saatler';
+
+  @override
+  String get digestAddTime => 'Saat ekle';
+
+  @override
+  String get digestWaiting => 'Sonraki özeti bekleyenler';
+
+  @override
+  String get digestEmpty =>
+      'Bekletilen bir şey yok. Bildirimleri bekleten bir kural oluşturursan tek tek ses çıkarmak yerine günde birkaç kez burada listelenir.';
+
+  @override
+  String get digestMakeRule => 'Kurallara git';
+
+  @override
+  String get remindMeAction => 'Hatırlat';
+
+  @override
+  String remindAtLabel(String time) {
+    return 'Hatırlatma: $time';
+  }
+
+  @override
+  String get remindCancel => 'Hatırlatmayı iptal et';
+
+  @override
+  String get remindHalfHour => '30 dakika sonra';
+
+  @override
+  String get remindTwoHours => '2 saat sonra';
+
+  @override
+  String get remindTonight => 'Bu akşam 20:00';
+
+  @override
+  String get remindTomorrow => 'Yarın 09:00';
+
+  @override
+  String get remindPick => 'Zaman seç';
+
+  @override
+  String get filterReminders => 'Hatırlatmalar';
+
+  @override
+  String get captureLogTitle => 'Neden saklanmadı?';
+
+  @override
+  String get captureLogSubtitle => 'Son bildirimlere ne olduğu';
+
+  @override
+  String get captureLogIntro =>
+      'Bu uygulamaya bildirilen son 200 bildirim, metinleri olmadan. Kaydedilmez, uygulama yeniden başlayınca sıfırlanır. Burada da olmayan bir bildirim uygulamaya hiç ulaşmamıştır.';
+
+  @override
+  String get captureLogEmpty => 'Uygulama başladığından beri bir şey gelmedi.';
+
+  @override
+  String get captureKept => 'Saklandı';
+
+  @override
+  String get captureKnown => 'Zaten arşivde';
+
+  @override
+  String get captureNotMonitored =>
+      'Saklanmadı: bu uygulama Uygulamalar\'da kapalı';
+
+  @override
+  String get capturePaused => 'Saklanmadı: bu uygulama duraklatılmış';
+
+  @override
+  String get captureOngoing =>
+      'Saklanmadı: arama ya da indirme gibi süren bir iş';
+
+  @override
+  String get captureSummary => 'Saklanmadı: yalnızca bir grubun başlığı';
+
+  @override
+  String get capturePlayer => 'Saklanmadı: müzik çalar düğmeleri';
+
+  @override
+  String get captureEmpty => 'Saklanmadı: metni yoktu';
+
+  @override
+  String get captureDiscarded => 'Saklanmadı: kurallarından biri öyle diyor';
+
+  @override
+  String get captureSwept => 'Bir kural telefonun bildirimlerinden temizledi';
+
+  @override
+  String get searchFilters =>
+      'uygulama: kimden: durum:okunmamış durum:yıldızlı durum:silinmiş içerik:foto içerik:ses içerik:bağlantı içerik:kod önce: sonra:';
+
+  @override
+  String get pickedLabel => 'Seçildi';
+
+  @override
+  String get copyTextAction => 'Metni kopyala';
+
+  @override
+  String get markUnreadAction => 'Okunmadı olarak işaretle';
+
+  @override
+  String selectionDeleted(int count) {
+    return '$count bildirim silindi';
+  }
+
+  @override
+  String get shredAllAction => 'Bütün kodları şimdi imha et';
+
+  @override
+  String shredAllTitle(int count) {
+    return '$count kod imha edilsin mi?';
+  }
+
+  @override
+  String get shredAllBody =>
+      'Rakamlar arşivden kalıcı olarak silinir. Mesajlar kalır.';
+
+  @override
+  String get shredAllDone => 'Kodlar imha edildi';
+
+  @override
+  String codeMinutesLeft(int minutes) {
+    return '$minutes dk kaldı';
+  }
+
+  @override
+  String get replyHint => 'Yanıtla';
+
+  @override
+  String get replySend => 'Gönder';
+
+  @override
+  String get replyFailed =>
+      'Gönderilemedi: bildirim artık yok. Yanıtlamak için sohbeti aç.';
+
+  @override
+  String weekHeatmapTitle(int days) {
+    return 'Hafta boyunca, son $days günde';
+  }
+
+  @override
+  String weekHeatmapPeak(String day, String hour) {
+    return 'En yoğun: $day $hour';
+  }
+
+  @override
+  String get weekHeatmapEmpty => 'Son 30 günde bir şey yok.';
+
+  @override
+  String get blackThemeTitle => 'Tam siyah';
+
+  @override
+  String get blackThemeSubtitle =>
+      'Koyu tema için. OLED ekranda pil tasarrufu sağlar.';
+
+  @override
+  String get wallpaperColorTitle => 'Renkler duvar kâğıdından';
+
+  @override
+  String get wallpaperColorSubtitle => 'Uygulamanın kendi moru yerine';
+
+  @override
+  String get clearClipboardTitle => 'Koddan sonra panoyu boşalt';
+
+  @override
+  String get clearClipboardSubtitle =>
+      'Kod kopyalandıktan bir dakika sonra. Android o sırada panoda ne olduğunu göstermediği için arada kopyaladığın başka bir şey de gider.';
+
+  @override
+  String get keepRunningSamsung =>
+      'Uygulama ayarlarında Pil\'i açıp Kısıtlanmamış\'ı seç. Sonra Ayarlar > Pil > Arka plan kullanım sınırları altında “Asla uyku moduna geçmeyen uygulamalar”a ekle. Yoksa telefon uygulamayı uyutabilir ve bildirimler saklanmaz olur.';
+
+  @override
+  String get keepRunningHuawei =>
+      'Telefonun ayarlarında Uygulamalar > Uygulama başlatma\'yı aç, Notification Keeper için otomatik yönetimi kapat, Otomatik başlatma ve Arka planda çalışma\'ya izin ver. Yoksa telefon uygulamayı durdurabilir ve bildirimler saklanmaz olur.';
+
+  @override
+  String get keepRunningOppo =>
+      'Uygulama ayarlarında Pil kullanımı\'nı açıp arka plan etkinliğine ve otomatik başlatmaya izin ver. Yoksa telefon uygulamayı durdurabilir ve bildirimler saklanmaz olur.';
+
+  @override
+  String get keepRunningVivo =>
+      'Telefonun ayarlarında Notification Keeper için Otomatik başlatma\'ya, Pil altında da yüksek arka plan güç tüketimine izin ver. Yoksa telefon uygulamayı durdurabilir ve bildirimler saklanmaz olur.';
+
+  @override
+  String get listenerDownBodyMaker =>
+      'Telefon Notification Keeper\'ı arka planda durdurdu, bu yüzden yeni bir şey saklanmıyor.';
+
+  @override
+  String get appDeleteAllAction => 'Bu uygulamadan gelen her şeyi sil';
+
+  @override
+  String appDeleteAllTitle(String app) {
+    return '$app geçmişi silinsin mi?';
+  }
+
+  @override
+  String appDeleteAllBody(int count) {
+    return '$count bildirim, fotoğrafları ve dosyalarıyla kalıcı olarak silinir. Yenileri saklanmaya devam eder.';
+  }
+
+  @override
+  String get linkNotOpened => 'Bunu açacak uygulama yok, kopyalandı.';
+
+  @override
+  String get sectionCards => 'Senin için derlenenler';
+
+  @override
+  String get parcelsTitle => 'Kargolar';
+
+  @override
+  String get parcelsSubtitle =>
+      'Kargo firmalarının yazdıkları, Bildirimler sekmesinin başında tek satırda';
+
+  @override
+  String get parcelPreparing => 'Hazırlanıyor';
+
+  @override
+  String get parcelShipped => 'Yolda';
+
+  @override
+  String get parcelOutForDelivery => 'Dağıtımda';
+
+  @override
+  String get parcelNotDelivered => 'Teslim edilemedi';
+
+  @override
+  String get parcelDelivered => 'Teslim edildi';
+
+  @override
+  String parcelCode(String code) {
+    return 'Kurye kodu: $code';
+  }
+
+  @override
+  String get parcelCopyNumber => 'Takip numarasını kopyala';
+
+  @override
+  String showAllCount(int count) {
+    return 'Hepsini göster ($count)';
+  }
+
+  @override
+  String get showLessAction => 'Daha az göster';
+
+  @override
+  String get spendingTitle => 'Harcamalar';
+
+  @override
+  String get spendingSubtitle =>
+      'Bankalarının bildirimlerinden bu ayın toplamı, İstatistik ekranında';
+
+  @override
+  String get spendingNone => 'Bu ay harcama bildirimi görülmedi.';
+
+  @override
+  String spendingCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Bu ay $count ödeme',
+      one: 'Bu ay 1 ödeme',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String spendingLastMonth(String sum) {
+    return 'Geçen ay: $sum';
+  }
+
+  @override
+  String get spendingNote =>
+      'Bildirimlerden, yalnızca bu telefonda okunuyor. Bankanın bildirmediği ödeme burada yok; doğrusu için hesap özetine bak.';
+
+  @override
+  String get hiddenAppsTitle => 'Gizli uygulamalar';
+
+  @override
+  String get hiddenAppsSubtitle => 'PIN girilmeden hiçbir yerde görünmezler';
+
+  @override
+  String get hiddenAppsIntro =>
+      'Bu uygulamalardan gelenler saklanır ama Sohbetler\'de, Bildirimler\'de, İstatistik\'te, galeride, aramada, widget\'larda ve dışa aktarmada görünmez. Uyarılar yalnızca bir şey geldiğini söyler.';
+
+  @override
+  String get hiddenAppsShow => 'Şimdilik göster';
+
+  @override
+  String get hiddenAppsShowSubtitle =>
+      'Uygulamadan çıkana ya da kasayı kilitleyene kadar';
+
+  @override
+  String get hiddenAppsLimits =>
+      'Bildirimleri telefon göstermeye devam eder; o Android\'in ayarlarındadır. Yedeğin içinde bulunurlar. Kasa kapatılınca yeniden görünürler.';
+
+  @override
+  String get vaultFailuresTitle => 'Yanlış PIN denemeleri';
+
+  @override
+  String vaultFailuresLast(String time) {
+    return 'Sonuncusu: $time';
+  }
+
+  @override
+  String vaultWrongPins(int count, String time) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Son girişinden beri $count kez yanlış PIN denendi, sonuncusu $time',
+      one: 'Son girişinden beri yanlış bir PIN denendi: $time',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get autoBackupTitle => 'Otomatik yedek';
+
+  @override
+  String get autoBackupSubtitle => 'Şifreli, seçtiğin klasöre';
+
+  @override
+  String get autoBackupIntro =>
+      'Bütün arşivi, uygulama açık olmasa da, seçtiğin klasöre yazar. Uygulamanın internet izni yok: kopyası başka yerde de dursun istersen, bulut ya da bilgisayar uygulamanın eşitlediği bir klasör seç.';
+
+  @override
+  String get autoBackupNote =>
+      'Son beş yedek kalır, eskileri silinir. Geri yüklemek için “Yedekten geri yükle”yi kullan. Fotoğraflar ve dosyalar yedekte yoktur.';
+
+  @override
+  String get autoBackupPassword => 'Parola';
+
+  @override
+  String get autoBackupPasswordAgain => 'Parola, bir daha';
+
+  @override
+  String get autoBackupPasswordNote =>
+      'Bir yere yaz: o olmadan yedeği kimse açamaz, sen de.';
+
+  @override
+  String autoBackupPasswordShort(int count) {
+    return 'En az $count karakter';
+  }
+
+  @override
+  String get autoBackupPasswordDiffers => 'İkisi aynı değil';
+
+  @override
+  String get showPassword => 'Parolayı göster';
+
+  @override
+  String get hidePassword => 'Parolayı gizle';
+
+  @override
+  String get autoBackupDaily => 'Her gün';
+
+  @override
+  String get autoBackupWeekly => 'Haftalık';
+
+  @override
+  String get autoBackupMonthly => 'Aylık';
+
+  @override
+  String get autoBackupStart => 'Klasör seç ve başlat';
+
+  @override
+  String get autoBackupDone => 'Yedek yazıldı';
+
+  @override
+  String get autoBackupFolderFailed =>
+      'Klasöre yazılamadı. Başka bir klasör seç.';
+
+  @override
+  String get autoBackupOn => 'Açık';
+
+  @override
+  String get autoBackupFailed => 'Son yedek yazılamadı';
+
+  @override
+  String autoBackupLast(String time, String size) {
+    return 'Sonuncusu: $time, $size';
+  }
+
+  @override
+  String autoBackupFolder(String name) {
+    return 'Klasör: $name';
+  }
+
+  @override
+  String get autoBackupNowSubtitle => 'Aynı klasöre, aynı parolayla';
+
+  @override
+  String get autoBackupChange => 'Klasörü ya da parolayı değiştir';
+
+  @override
+  String get autoBackupChangeSubtitle =>
+      'Şimdiki yedekler eski parolayla kalır';
+
+  @override
+  String get autoBackupStop => 'Otomatik yedeği kapat';
+
+  @override
+  String get autoBackupStopped => 'Kapatıldı. Klasördeki yedekler duruyor.';
+
+  @override
+  String get notificationsBlockedTitle => 'Bildirimler engelli';
+
+  @override
+  String get notificationsBlockedBody =>
+      'Android bu uygulamanın bildirim göstermesine izin vermiyor, bu yüzden hatırlatmalar ve özet görünemez. İzin verene kadar beklerler.';
+
+  @override
+  String get deleteFailed => 'Silinemedi: bir şey ters gitti';
 }

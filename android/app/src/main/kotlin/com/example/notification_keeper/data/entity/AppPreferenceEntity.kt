@@ -11,5 +11,18 @@ data class AppPreferenceEntity(
     // Distinct from the global Quiet Hours (base.apk) and the permanent isMonitored
     // toggle - lets the user pause just one noisy app for a few hours without
     // turning off monitoring for it entirely.
-    val snoozedUntil: Long? = null
-)
+    val snoozedUntil: Long? = null,
+    /** When that pause began; null for one from before this was noted. */
+    val snoozedFrom: Long? = null,
+) {
+    /**
+     * Whether nothing was to be saved of what the app posted at [time]. A pause
+     * that begins after [now] is from before the phone's clock was set back: it
+     * holds all the same.
+     */
+    fun isPausedAt(time: Long, now: Long): Boolean {
+        val until = snoozedUntil ?: return false
+        val from = snoozedFrom?.takeIf { it <= now } ?: Long.MIN_VALUE
+        return time in from until until
+    }
+}

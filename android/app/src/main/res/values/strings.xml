@@ -31,4 +31,37 @@
     <string name="recall_alert_title">Deleted message saved</string>
     <string name="recall_alert_body">%1$s deleted a message — it is still in your archive</string>
     <string name="recall_alert_body_generic">A message was deleted — it is still in your archive</string>
+    <!-- When the notification only went away, which a chat read elsewhere does too -->
+    <string name="recall_maybe_title">A message may have been deleted</string>
+    <string name="recall_maybe_body">From %1$s — it is still in your archive</string>
+    <string name="recall_maybe_body_generic">It is still in your archive</string>
+    <!-- Kept with a notification whose text Android took out (Android 15 and later) -->
+    <string name="hidden_by_android">Android hid this text: since version 15 it keeps messages with a verification code from other apps. To see them here, turn off “Enhanced notifications” in Android\'s notification settings, if your phone has it.</string>
+
+    <!-- Reminders and digests (Planner) -->
+    <string name="reminder_channel">Reminders</string>
+    <string name="reminder_title">Reminder</string>
+    <string name="reminder_later">In an hour</string>
+    <string name="digest_channel">Digest</string>
+    <plurals name="digest_title">
+        <item quantity="one">1 notification held back</item>
+        <item quantity="other">%d notifications held back</item>
+    </plurals>
+    <string name="digest_body">Tap to see them all</string>
+
+    <!-- The last code, in Quick Settings and as a widget -->
+    <string name="tile_code">Copy last code</string>
+    <string name="code_none">No recent code</string>
+    <string name="widget_code_tap">Tap to copy</string>
+    <string name="widget_code_locked">Locked</string>
+    <string name="widget_code_description">Copies the last verification code. It is never shown.</string>
+
+    <!-- A long press on the icon -->
+    <string name="shortcut_search">Search</string>
+    <string name="shortcut_deleted">Deleted</string>
+    <string name="shortcut_gallery">Gallery</string>
+    <!-- The automatic backup -->
+    <string name="backup_channel">Backup</string>
+    <string name="backup_failed_title">No automatic backup</string>
+    <string name="backup_failed_body">The folder could not be written to. Tap to choose it again.</string>
 </resources>

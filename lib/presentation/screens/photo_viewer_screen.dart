@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../domain/models/notification_model.dart';
 import '../theme/app_tokens.dart';
+import '../util/kept_media.dart';
 import '../../l10n/generated/app_localizations.dart';
 
 /// Full-screen view of a photo kept by the photo vault.
@@ -15,14 +16,14 @@ import '../../l10n/generated/app_localizations.dart';
 class PhotoViewerScreen extends StatefulWidget {
   final NotificationModel notification;
 
-  const PhotoViewerScreen({super.key, required this.notification});
-
   /// Hero tag shared with the thumbnail that opens the viewer.
-  static String heroTag(NotificationModel n) => 'photo-${n.id}';
+  final String heroTag;
+
+  const PhotoViewerScreen({super.key, required this.notification, required this.heroTag});
 
   /// Opens the viewer with a fade, so the Hero flight reads as the photo
   /// lifting out of the sheet rather than a new page sliding in.
-  static Future<void> open(BuildContext context, NotificationModel notification) {
+  static Future<void> open(BuildContext context, NotificationModel notification, {required String heroTag}) {
     HapticFeedback.selectionClick();
     return Navigator.of(context).push(
       PageRouteBuilder<void>(
@@ -30,7 +31,8 @@ class PhotoViewerScreen extends StatefulWidget {
         barrierColor: Colors.black,
         transitionDuration: const Duration(milliseconds: 280),
         reverseTransitionDuration: const Duration(milliseconds: 220),
-        pageBuilder: (context, animation, secondaryAnimation) => PhotoViewerScreen(notification: notification),
+        pageBuilder: (context, animation, secondaryAnimation) =>
+            PhotoViewerScreen(notification: notification, heroTag: heroTag),
         transitionsBuilder: (context, animation, secondaryAnimation, child) =>
             FadeTransition(opacity: animation, child: child),
       ),
@@ -123,7 +125,7 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen>
                 maxScale: 5,
                 child: Center(
                   child: Hero(
-                    tag: PhotoViewerScreen.heroTag(n),
+                    tag: widget.heroTag,
                     child: Image.file(
                       File(n.imagePath!),
                       fit: BoxFit.contain,
@@ -152,6 +154,11 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen>
                       onPressed: () => Navigator.of(context).pop(),
                     ),
                     const Spacer(),
+                    IconButton(
+                      tooltip: l10n.fileSaveAction,
+                      icon: const Icon(Icons.download_rounded, color: Colors.white),
+                      onPressed: () => saveKept(context, [n]),
+                    ),
                     IconButton(
                       tooltip: l10n.sharePhoto,
                       icon: const Icon(Icons.ios_share_rounded, color: Colors.white),

@@ -12,12 +12,15 @@
             android:exported="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
+        <!-- The "Reply" button of the "ask" action. -->
+        <receiver android:name=".ReplyReceiver" android:exported="false" />
+
         <!-- Serves the generated photos to the notification system the same way a
              messaging app's FileProvider does: not exported, readable only through
              a URI grant, which NotificationManagerService issues to listeners. -->
         <provider
             android:name=".ImageProvider"
-            android:authorities="com.example.nksim.images"
+            android:authorities="${applicationId}.images"
             android:exported="false"
             android:grantUriPermissions="true" />
     </application>

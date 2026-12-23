@@ -7,6 +7,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:app/data/repositories/notification_repository.dart';
 import 'package:app/data/services/backup_service.dart';
+import 'package:app/domain/models/chat_book.dart';
+import 'package:app/domain/models/conversation.dart';
+
+/// Writes with few hash rounds, which are what takes the time. How many the app
+/// uses has a test of its own.
+BackupService quickBackups() => BackupService(NotificationRepository(), iterations: 1000);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -50,6 +56,8 @@ void main() {
               'extractedCode': '123456',
               'isPriorityFlagged': false,
               'imagePath': null,
+              'isOwn': true,
+              'earlierText': 'Your code is 111111',
             },
           ];
         case 'getMonitoredApps':
@@ -69,7 +77,7 @@ void main() {
         case 'restoreNotifications':
           final items = call.arguments['notifications'] as List;
           return {'restored': items.length - alreadyHere, 'skipped': alreadyHere};
-        case 'toggleAppMonitoring':
+        case 'setAppsMonitored':
           return true;
         case 'updateKeywords':
           return true;
@@ -91,7 +99,7 @@ void main() {
 
   group('BackupService.createBackup', () {
     test('writes a plaintext file (NKPLAIN1: header) when no passphrase is given', () async {
-      final service = BackupService(NotificationRepository());
+      final service = quickBackups();
       final path = await service.createBackup(directoryOverride: tempDir);
 
       final content = await File(path).readAsString();
@@ -102,7 +110,7 @@ void main() {
 
     test('writes an encrypted file (NKENC3: header) when a passphrase is given, '
         'and the plaintext content is not visible anywhere in the file', () async {
-      final service = BackupService(NotificationRepository());
+      final service = quickBackups();
       final path = await service.createBackup(
         passphrase: 'correct horse battery staple',
         directoryOverride: tempDir,
@@ -120,7 +128,7 @@ void main() {
         '(regression: the IV used to be a fixed block of zero bytes, which made '
         'AES-CBC deterministic and leaked how much two backups had in common)',
         () async {
-      final service = BackupService(NotificationRepository());
+      final service = quickBackups();
 
       final first = await File(await service.createBackup(
         passphrase: 'same-passphrase-both-times',
@@ -170,7 +178,7 @@ void main() {
     });
 
     test('a randomly-IV\'d backup still round-trips with its passphrase', () async {
-      final service = BackupService(NotificationRepository());
+      final service = quickBackups();
       final path = await service.createBackup(
         passphrase: 'random-iv-round-trip',
         directoryOverride: tempDir,
@@ -186,7 +194,7 @@ void main() {
     });
 
     test('gathers data from all four repository calls', () async {
-      final service = BackupService(NotificationRepository());
+      final service = quickBackups();
       await service.createBackup(directoryOverride: tempDir);
 
       final calledMethods = nativeCalls.map((c) => c.method).toSet();
@@ -204,17 +212,21 @@ void main() {
 
   group('BackupService.restoreBackup round-trip', () {
     test('an unencrypted backup restores successfully', () async {
-      final service = BackupService(NotificationRepository());
+      final service = quickBackups();
       final path = await service.createBackup(directoryOverride: tempDir);
 
       final result = await service.restoreBackup(filePath: path);
 
       expect(result.isSuccess, true);
       expect(result.restoredCount, 1);
+      final restored = nativeCalls.singleWhere((c) => c.method == 'restoreNotifications');
+      final row = (restored.arguments['notifications'] as List).single as Map;
+      expect(row['isOwn'], isTrue);
+      expect(row['earlierText'], 'Your code is 111111');
     });
 
     test('an encrypted backup restores successfully with the correct passphrase', () async {
-      final service = BackupService(NotificationRepository());
+      final service = quickBackups();
       final path = await service.createBackup(
         passphrase: 'hunter2-but-better',
         directoryOverride: tempDir,
@@ -231,7 +243,7 @@ void main() {
 
     test('an encrypted backup fails gracefully with the WRONG passphrase '
         '(must not throw, and must not silently "succeed" with garbage data)', () async {
-      final service = BackupService(NotificationRepository());
+      final service = quickBackups();
       final path = await service.createBackup(
         passphrase: 'the-real-passphrase',
         directoryOverride: tempDir,
@@ -248,7 +260,7 @@ void main() {
     });
 
     test('an encrypted backup fails gracefully when no passphrase is supplied at all', () async {
-      final service = BackupService(NotificationRepository());
+      final service = quickBackups();
       final path = await service.createBackup(
         passphrase: 'set-on-creation',
         directoryOverride: tempDir,
@@ -298,7 +310,7 @@ void main() {
       await legacyFile
           .writeAsString('NKENC1:${legacyIv.base64}:${legacyCipher.base64}');
 
-      final service = BackupService(NotificationRepository());
+      final service = quickBackups();
       final result = await service.restoreBackup(
         filePath: legacyFile.path,
         passphrase: passphrase,
@@ -320,7 +332,7 @@ void main() {
       final legacyFile = File('${tempDir.path}/legacy_wrong.nkbackup');
       await legacyFile.writeAsString('NKENC1:${iv.base64}:${cipher.base64}');
 
-      final service = BackupService(NotificationRepository());
+      final service = quickBackups();
       final result = await service.restoreBackup(
         filePath: legacyFile.path,
         passphrase: 'wrong',
@@ -331,7 +343,7 @@ void main() {
     });
 
     test('restoring a non-existent file fails gracefully instead of throwing', () async {
-      final service = BackupService(NotificationRepository());
+      final service = quickBackups();
       final result = await service.restoreBackup(
         filePath: '${tempDir.path}/does_not_exist.nkbackup',
       );
@@ -344,7 +356,7 @@ void main() {
       final foreignFile = File('${tempDir.path}/random.txt');
       await foreignFile.writeAsString('just some unrelated text content');
 
-      final service = BackupService(NotificationRepository());
+      final service = quickBackups();
       final result = await service.restoreBackup(filePath: foreignFile.path);
 
       expect(result.isSuccess, false);
@@ -352,7 +364,7 @@ void main() {
     });
 
     test('restoring pushes settings (keywords, retention) back through the repository', () async {
-      final service = BackupService(NotificationRepository());
+      final service = quickBackups();
       final path = await service.createBackup(directoryOverride: tempDir);
 
       nativeCalls.clear();
@@ -367,14 +379,14 @@ void main() {
 
   group('BackupService integrity (NKENC3)', () {
     Future<String> encryptedBackup(String passphrase) async {
-      final service = BackupService(NotificationRepository());
+      final service = quickBackups();
       return File(await service.createBackup(passphrase: passphrase, directoryOverride: tempDir)).readAsString();
     }
 
     Future<BackupRestoreResult> restoreText(String content, String passphrase) async {
       final file = File('${tempDir.path}/edited.nkbackup');
       await file.writeAsString(content);
-      return BackupService(NotificationRepository()).restoreBackup(filePath: file.path, passphrase: passphrase);
+      return quickBackups().restoreBackup(filePath: file.path, passphrase: passphrase);
     }
 
     /// Changes one character of [field] (0 = iterations ... 4 = MAC) to
@@ -402,7 +414,7 @@ void main() {
     test('a lowered iteration count is refused too (it is covered by the MAC)', () async {
       final original = await encryptedBackup('tamper-proof');
       final parts = original.substring('NKENC3:'.length).split(':');
-      parts[0] = '1000';
+      parts[0] = '${int.parse(parts[0]) - 1}';
       final result = await restoreText('NKENC3:${parts.join(':')}', 'tamper-proof');
 
       expect(result.failure, RestoreFailure.wrongPassphraseOrChanged);
@@ -455,7 +467,7 @@ void main() {
 
   group('BackupService restoring what is already there', () {
     test('rows the archive already has are reported as skipped, not restored', () async {
-      final service = BackupService(NotificationRepository());
+      final service = quickBackups();
       final path = await service.createBackup(directoryOverride: tempDir);
       alreadyHere = 1;
 
@@ -467,9 +479,45 @@ void main() {
     });
   });
 
+  // Android writes the automatic backup without the app (BackupWriter.kt). This
+  // file came from there; its own tests check that it still writes the same.
+  test('what Android writes on its own is restored like any other backup', () async {
+    final tools = <String, Object?>{};
+    const toolsChannel = MethodChannel('com.example.notification_keeper/tools');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(toolsChannel, (call) async {
+      tools[call.method] = call.arguments;
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(toolsChannel, null));
+
+    final service = quickBackups();
+    const path = 'test/fixtures/auto_backup.nkbackup';
+    final wrong = await service.restoreBackup(filePath: path, passphrase: 'Parola');
+    expect(wrong.failure, RestoreFailure.wrongPassphraseOrChanged);
+    expect(nativeCalls, isEmpty);
+
+    final result = await service.restoreBackup(filePath: path, passphrase: 'parola');
+    expect(result.isSuccess, isTrue);
+    final rows = (nativeCalls.singleWhere((c) => c.method == 'restoreNotifications').arguments['notifications'] as List)
+        .cast<Map<Object?, Object?>>();
+    expect(rows, hasLength(3));
+    expect(rows.last['content'], 'Mesaj 2 🙂 "tırnak"');
+    expect(rows.last['isOwn'], isTrue);
+    expect(rows.first['tags'], 'iş');
+    expect(rows[1]['recalledAt'], 1800000005000);
+    expect(result.settings!.quietHoursEnabled, isTrue);
+    expect(result.settings!.quietHoursStart, 23 * 60);
+    expect(result.settings!.priorityKeywords, unorderedEquals(['kargo', 'acil']));
+    expect(result.settings!.retentionDays, 90);
+    expect(result.chats.toJson()['pinned'], hasLength(1));
+    expect((tools['setRules'] as Map)['rules'], contains('Kargo'));
+    expect((tools['setDigestTimes'] as Map)['times'], [540, 1080]);
+  });
+
   group('BackupService settings', () {
     test('a backup carries the Settings choices, and a restore gives them back', () async {
-      final service = BackupService(NotificationRepository());
+      final service = quickBackups();
       const choices = BackupSettings(
         quietHoursEnabled: true,
         quietHoursStart: 23 * 60,
@@ -499,6 +547,21 @@ void main() {
       expect(settings.retentionDays, 30);
     });
 
+    test('a backup carries how the chats were arranged, and one without that brings none', () async {
+      final service = quickBackups();
+      final ayse = Conversation.keyFor('com.whatsapp', 'Ayşe');
+      final book = const ChatBook()
+          .named(ayse, 'Ablam')
+          .merged(ayse, Conversation.keyFor('org.telegram.messenger', 'Ayşe Yılmaz'))
+          .withPinned(ayse, true)
+          .withHidden(Conversation.keyFor('com.whatsapp', 'Aile'), true);
+      final path = await service.createBackup(directoryOverride: tempDir, chats: book);
+      expect((await service.restoreBackup(filePath: path)).chats.toJson(), book.toJson());
+
+      final without = await service.createBackup(directoryOverride: tempDir);
+      expect((await service.restoreBackup(filePath: without)).chats.toJson(), const ChatBook().toJson());
+    });
+
     test('a backup made before 2.0.4 brings back its keywords and cleanup, and leaves the rest alone', () async {
       final file = File('${tempDir.path}/old.nkbackup');
       await file.writeAsString('NKPLAIN1:${jsonEncode({
@@ -509,7 +572,7 @@ void main() {
         'retentionDays': 7,
       })}');
 
-      final result = await BackupService(NotificationRepository()).restoreBackup(filePath: file.path);
+      final result = await quickBackups().restoreBackup(filePath: file.path);
 
       expect(result.isSuccess, true);
       final settings = result.settings!;

@@ -152,22 +152,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filterByDateRange => 'Filter by date range';
 
   @override
-  String get snoozedLabel => 'Snoozed';
+  String get snoozeTooltip => 'Pause saving';
 
   @override
-  String get snoozeTooltip => 'Snooze this app';
+  String get snooze1Hour => 'Pause for 1 hour';
 
   @override
-  String get snooze1Hour => 'Snooze for 1 hour';
+  String get snooze8Hours => 'Pause for 8 hours';
 
   @override
-  String get snooze8Hours => 'Snooze for 8 hours';
+  String get snooze24Hours => 'Pause for 24 hours';
 
   @override
-  String get snooze24Hours => 'Snooze for 24 hours';
-
-  @override
-  String get cancelSnooze => 'Cancel snooze';
+  String get cancelSnooze => 'Resume saving';
 
   @override
   String get statStarred => 'Starred';
@@ -177,12 +174,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String appUnsnoozed(String appName) {
-    return '$appName unsnoozed';
+    return '$appName is being saved again';
   }
 
   @override
   String appSnoozed(String appName) {
-    return '$appName snoozed';
+    return '$appName is paused. Nothing from it is saved meanwhile.';
   }
 
   @override
@@ -361,7 +358,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deleteAllConfirmBody =>
-      'This permanently removes every stored notification. This can\'t be undone.';
+      'This permanently removes every stored notification, and with them how you named, merged, pinned or hid your chats. This can\'t be undone.';
 
   @override
   String get allNotificationsDeleted => 'All notifications deleted';
@@ -660,7 +657,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get recalledExplanation =>
-      'The sender withdrew this notification moments after it arrived, so the message may have been deleted. Your copy stays here.';
+      'This message disappeared from the app\'s notification after it arrived, so its sender most likely deleted it. Your copy stays here.';
 
   @override
   String recalledAtLabel(String time) {
@@ -679,7 +676,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get codeShredExplainer =>
-      'A one-time code is useless a minute after it arrives but stays dangerous forever. When the window passes, the digits are wiped from the archive, from exports and from any later backup. The notification itself is kept.';
+      'A one-time code is useless a minute after it arrives but stays dangerous forever. When the window passes, the digits are wiped from the archive, from exports and from any later backup. The notification itself is kept. Only a parcel\'s delivery code stays for three days: the courier asks for it at the door.';
 
   @override
   String get codeShredOff => 'Keep codes';
@@ -707,7 +704,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filterPhotos => 'Photos';
 
   @override
-  String get sectionPhotos => 'Photos';
+  String get sectionPhotos => 'Photos and files';
 
   @override
   String get capturePhotosTitle => 'Keep photos from messages';
@@ -718,22 +715,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String photoStorageUsage(int count, String size) {
-    return '$count photos · $size';
+    return '$count photos and files · $size';
   }
 
   @override
   String get photoPrivacyNote =>
-      'Saved copies are stored privately on this phone, resized, with location and other hidden data removed.';
+      'Copies are stored privately on this phone. Photos are made smaller, and their location and other hidden data removed.';
 
   @override
-  String get deleteAllPhotosTitle => 'Delete all photos';
+  String get deleteAllPhotosTitle => 'Delete all photos and files';
 
   @override
   String get deleteAllPhotosBody =>
-      'Every stored photo will be removed. The notifications themselves stay in the archive.';
+      'Every stored photo, video, voice message and document will be removed. The notifications themselves stay in the archive.';
 
   @override
-  String get photosDeleted => 'Photos deleted';
+  String get photosDeleted => 'Photos and files deleted';
 
   @override
   String get photoKeptAfterRecall =>
@@ -1177,4 +1174,992 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get keepRunningBody =>
       'Turn on Autostart and set Battery saver to No restrictions in app settings. Otherwise Xiaomi stops the app in the background and notifications stop being kept.';
+
+  @override
+  String get chatSticker => 'Sticker';
+
+  @override
+  String chatDeletedAfter(String duration) {
+    return 'Deleted by sender after $duration';
+  }
+
+  @override
+  String durationSeconds(int count) {
+    return '$count s';
+  }
+
+  @override
+  String durationMinutes(int count) {
+    return '$count min';
+  }
+
+  @override
+  String durationHours(int count) {
+    return '$count h';
+  }
+
+  @override
+  String get chatSearchAction => 'Search in this chat';
+
+  @override
+  String chatSearchCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count messages found',
+      one: '1 message found',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatSearchNone(String query) {
+    return '\"$query\" is not in this chat';
+  }
+
+  @override
+  String chatPhotoCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos',
+      one: '1 photo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chatShareAction => 'Share as text';
+
+  @override
+  String get chatShareFailed => 'The chat could not be shared';
+
+  @override
+  String get showInChatAction => 'Show in chat';
+
+  @override
+  String openAppAction(String app) {
+    return 'Open $app';
+  }
+
+  @override
+  String appNotOpened(String app) {
+    return '$app could not be opened. It may no longer be on this phone.';
+  }
+
+  @override
+  String get markAllReadAction => 'Mark all as read';
+
+  @override
+  String markedReadCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count marked as read',
+      one: '1 marked as read',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String pausedUntil(String time) {
+    return 'Paused until $time';
+  }
+
+  @override
+  String get pauseExplained => 'Nothing from it is saved while it is paused.';
+
+  @override
+  String get vaultRelockTitle => 'Lock after leaving the app';
+
+  @override
+  String get vaultRelockAtOnce => 'At once';
+
+  @override
+  String vaultRelockSeconds(int count) {
+    return 'After $count seconds';
+  }
+
+  @override
+  String vaultRelockMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'After $count minutes',
+      one: 'After 1 minute',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get vaultLockNow => 'Lock now';
+
+  @override
+  String chatYou(String message) {
+    return 'You: $message';
+  }
+
+  @override
+  String chatOwnTime(String time) {
+    return 'You, $time';
+  }
+
+  @override
+  String get chatEdited => 'Edited · See original';
+
+  @override
+  String chatEditedFrom(String text) {
+    return 'edited, before: $text';
+  }
+
+  @override
+  String get editedBadge => 'Edited';
+
+  @override
+  String get editedTitle => 'Edited by sender';
+
+  @override
+  String get editedOriginal => 'Original';
+
+  @override
+  String editedVersion(int number) {
+    return 'Edit $number';
+  }
+
+  @override
+  String get editedBefore => 'Before the edit';
+
+  @override
+  String get ownReplyLabel => 'Your reply from the notification';
+
+  @override
+  String get chatToLatest => 'Go to the latest message';
+
+  @override
+  String get chatArrangeAction => 'Rename, pin, merge…';
+
+  @override
+  String get chatRenameAction => 'Rename';
+
+  @override
+  String get chatRenameTitle => 'Name of this chat';
+
+  @override
+  String chatRenameHint(String title) {
+    return 'Leave it empty to go back to “$title”.';
+  }
+
+  @override
+  String get chatPinAction => 'Pin to the top';
+
+  @override
+  String get chatUnpinAction => 'Unpin';
+
+  @override
+  String get chatPinned => 'Pinned';
+
+  @override
+  String get chatMergeAction => 'Merge with another chat';
+
+  @override
+  String get chatMergeHint =>
+      'For one person who writes from several apps or numbers';
+
+  @override
+  String chatMergeTitle(String name) {
+    return 'Which chat belongs to “$name” as well?';
+  }
+
+  @override
+  String chatMerged(String other, String name) {
+    return '“$other” is part of “$name” now';
+  }
+
+  @override
+  String get chatSeparateAction => 'Separate again';
+
+  @override
+  String chatSeparated(String name) {
+    return '“$name” is separated again';
+  }
+
+  @override
+  String get chatHideAction => 'Hide from the list';
+
+  @override
+  String get chatHideHint =>
+      'Its messages are still saved, and a search finds them. Hidden chats are at the end of the list.';
+
+  @override
+  String get chatUnhideAction => 'Show in the list again';
+
+  @override
+  String chatHidden(String name) {
+    return '“$name” is hidden now';
+  }
+
+  @override
+  String chatsHiddenCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count hidden chats',
+      one: '1 hidden chat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chatDeletedMessages => 'Deleted messages';
+
+  @override
+  String get chatLinks => 'Links';
+
+  @override
+  String get chatVideo => 'Video';
+
+  @override
+  String get fileVoice => 'Voice message';
+
+  @override
+  String get fileDocument => 'Document';
+
+  @override
+  String get filePlaying => 'Playing';
+
+  @override
+  String get fileNoApp => 'No app on this phone can open this file';
+
+  @override
+  String get fileNotSaved => 'Could not be saved. You can share it instead.';
+
+  @override
+  String filesSaved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files saved to the phone',
+      one: 'Saved to the phone',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get fileSaveAction => 'Save to phone';
+
+  @override
+  String fileMatchedByTime(String name) {
+    return '$name. Taken from the chat app\'s folder and matched to this message by its time.';
+  }
+
+  @override
+  String get galleryTitle => 'Gallery';
+
+  @override
+  String get galleryVideos => 'Videos';
+
+  @override
+  String get galleryFiles => 'Voice and documents';
+
+  @override
+  String get galleryEmpty =>
+      'Nothing here yet. Photos, videos, voice messages and documents that are kept appear here.';
+
+  @override
+  String galleryDeleteTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Delete $count files?',
+      one: 'Delete this file?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get galleryDeleteBody =>
+      'Only the photo or file is deleted. The message stays in the archive. This cannot be undone.';
+
+  @override
+  String galleryDeleted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files deleted',
+      one: '1 file deleted',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String selectedCount(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get downloadedMediaTitle => 'Videos, voice messages, documents';
+
+  @override
+  String get downloadedMediaSubtitle =>
+      'Off. Keep a copy of what chat apps download';
+
+  @override
+  String downloadedMediaApps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'On for $count apps',
+      one: 'On for 1 app',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get downloadedMediaIntro =>
+      'Chat apps leave videos, voice messages and documents out of their notifications. They download them to a folder of their own. Choose that folder, and a copy is kept here as soon as something arrives, even if the sender deletes it for everyone.';
+
+  @override
+  String get downloadedMediaNoApps =>
+      'No chat app was found that keeps its downloads where another app may read them.';
+
+  @override
+  String get downloadedMediaOff => 'Off';
+
+  @override
+  String get downloadedMediaOn => 'On. Everything it downloads is kept';
+
+  @override
+  String get downloadedMediaLost =>
+      'The folder can no longer be read. Turn this on again.';
+
+  @override
+  String get downloadedMediaStepFolder =>
+      'Android\'s folder picker opens at the app\'s own folder. Tap “Use this folder”, then “Allow”.';
+
+  @override
+  String get downloadedMediaStepAuto =>
+      'Only what is downloaded can be kept. Turn on automatic download in the chat app. In WhatsApp it is under Settings > Storage and data.';
+
+  @override
+  String get downloadedMediaStepTime =>
+      'A file is matched to its message by its time. If two chats get one at the same moment, they can be mixed up.';
+
+  @override
+  String get downloadedMediaStepPrivate =>
+      'Nothing else on the phone can be read, and nothing leaves it. What you send yourself is left out.';
+
+  @override
+  String get mediaLimitTitle => 'Storage limit for photos and files';
+
+  @override
+  String get mediaLimitBody =>
+      'When it is reached, the oldest go first. What is starred or was deleted by its sender stays, and so do the messages.';
+
+  @override
+  String get mediaLimitNone => 'No limit';
+
+  @override
+  String get deleteAllPhotosSubtitle => 'The messages stay';
+
+  @override
+  String get shareAction => 'Share';
+
+  @override
+  String get sectionNoise => 'Less noise';
+
+  @override
+  String get rulesTitle => 'Rules';
+
+  @override
+  String get rulesSubtitle =>
+      'Clear, hold back, star or tag certain notifications';
+
+  @override
+  String get rulesIntro =>
+      'A rule does something with every notification it fits, as soon as it arrives. A notification with a verification code is never cleared or left out, and neither is one with a keyword you follow.';
+
+  @override
+  String get rulesEmpty =>
+      'No rules yet. Start with one of these, or make your own.';
+
+  @override
+  String get ruleNew => 'New rule';
+
+  @override
+  String get ruleEdit => 'Edit rule';
+
+  @override
+  String get ruleSave => 'Save';
+
+  @override
+  String get ruleName => 'Name (optional)';
+
+  @override
+  String get ruleWhen => 'When a notification…';
+
+  @override
+  String get ruleThen => '…then';
+
+  @override
+  String get ruleApps => 'is from one of these apps';
+
+  @override
+  String get ruleAnyApp => 'Any app';
+
+  @override
+  String get ruleWords => 'says one of these words';
+
+  @override
+  String get ruleWordsHint => 'Add a word';
+
+  @override
+  String get ruleWordsHelp => '“kargo” also finds “kargonuz” and “kargoya”';
+
+  @override
+  String get ruleTime => 'arrives between';
+
+  @override
+  String get ruleAnyTime => 'At any time';
+
+  @override
+  String get ruleTag => 'and add this tag (optional)';
+
+  @override
+  String get ruleTagNeeded => 'and add this tag';
+
+  @override
+  String get ruleActionTag => 'Only add a tag';
+
+  @override
+  String get ruleActionTagHelp => 'It stays where it is.';
+
+  @override
+  String get ruleActionStar => 'Star it';
+
+  @override
+  String get ruleActionStarHelp => 'Starred ones are never cleaned up.';
+
+  @override
+  String get ruleActionAlert => 'Always alert me';
+
+  @override
+  String get ruleActionAlertHelp => 'In quiet hours too.';
+
+  @override
+  String get ruleActionSweep =>
+      'Keep it, and clear it from the phone\'s notifications';
+
+  @override
+  String get ruleActionSweepHelp =>
+      'It is only here then. If its sender deletes it later, that can no longer be noticed.';
+
+  @override
+  String get ruleActionDigest => 'Hold it back for the digest';
+
+  @override
+  String get ruleActionDigestHelp =>
+      'Kept and cleared, then listed with the others at the times you choose.';
+
+  @override
+  String get ruleActionDiscard => 'Do not keep it';
+
+  @override
+  String get ruleActionDiscardHelp =>
+      'It stays in the phone\'s notifications, but never gets into the archive. This cannot be undone.';
+
+  @override
+  String ruleFits(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Fits $count notifications in the archive',
+      one: 'Fits 1 notification in the archive',
+      zero: 'Fits none of what is in the archive',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ruleNeedsMore => 'Choose an app, a word or a time';
+
+  @override
+  String get ruleNeedsTag => 'Write the tag to add';
+
+  @override
+  String get ruleDelete => 'Delete rule';
+
+  @override
+  String get ruleDeleted => 'Rule deleted';
+
+  @override
+  String get ruleTemplateCargo => 'Deliveries';
+
+  @override
+  String get ruleTemplateAds => 'Offers and ads';
+
+  @override
+  String get ruleTemplateMoney => 'Spending';
+
+  @override
+  String get ruleTemplateNight => 'Nights';
+
+  @override
+  String get ruleTemplateCargoWords =>
+      'delivery,courier,shipment,parcel,package';
+
+  @override
+  String get ruleTemplateAdsWords => 'sale,discount,offer,deal,coupon';
+
+  @override
+  String get ruleTemplateMoneyWords => 'spent,purchase,payment,transaction';
+
+  @override
+  String get ruleTemplateCargoTag => 'delivery';
+
+  @override
+  String get ruleTemplateMoneyTag => 'spending';
+
+  @override
+  String get digestTitle => 'Digest';
+
+  @override
+  String get digestSubtitle => 'What rules held back, a few times a day';
+
+  @override
+  String get digestTimesTitle => 'Given at';
+
+  @override
+  String get digestAddTime => 'Add a time';
+
+  @override
+  String get digestWaiting => 'Waiting for the next digest';
+
+  @override
+  String get digestEmpty =>
+      'Nothing was held back. Make a rule that holds notifications back, and they are listed here a few times a day instead of ringing one by one.';
+
+  @override
+  String get digestMakeRule => 'Go to the rules';
+
+  @override
+  String get remindMeAction => 'Remind me';
+
+  @override
+  String remindAtLabel(String time) {
+    return 'Reminder: $time';
+  }
+
+  @override
+  String get remindCancel => 'Cancel the reminder';
+
+  @override
+  String get remindHalfHour => 'In 30 minutes';
+
+  @override
+  String get remindTwoHours => 'In 2 hours';
+
+  @override
+  String get remindTonight => 'Tonight at 20:00';
+
+  @override
+  String get remindTomorrow => 'Tomorrow at 09:00';
+
+  @override
+  String get remindPick => 'Pick a time';
+
+  @override
+  String get filterReminders => 'Reminders';
+
+  @override
+  String get captureLogTitle => 'Why was it not kept?';
+
+  @override
+  String get captureLogSubtitle => 'What became of the last notifications';
+
+  @override
+  String get captureLogIntro =>
+      'The last 200 notifications this app was told about, without their text. It is not stored: it starts over when the app does. One that is missing here never reached the app.';
+
+  @override
+  String get captureLogEmpty => 'Nothing has arrived since the app started.';
+
+  @override
+  String get captureKept => 'Kept';
+
+  @override
+  String get captureKnown => 'Already in the archive';
+
+  @override
+  String get captureNotMonitored =>
+      'Not kept: this app is switched off under Apps';
+
+  @override
+  String get capturePaused => 'Not kept: this app is paused';
+
+  @override
+  String get captureOngoing =>
+      'Not kept: something in progress, such as a call or a download';
+
+  @override
+  String get captureSummary => 'Not kept: only the heading of a group';
+
+  @override
+  String get capturePlayer => 'Not kept: a music player\'s controls';
+
+  @override
+  String get captureEmpty => 'Not kept: it had no text';
+
+  @override
+  String get captureDiscarded => 'Not kept: one of your rules says so';
+
+  @override
+  String get captureSwept =>
+      'Cleared from the phone\'s notifications by a rule';
+
+  @override
+  String get searchFilters =>
+      'app: from: is:unread is:starred is:deleted has:photo has:voice has:link has:code before: after:';
+
+  @override
+  String get pickedLabel => 'Selected';
+
+  @override
+  String get copyTextAction => 'Copy text';
+
+  @override
+  String get markUnreadAction => 'Mark as unread';
+
+  @override
+  String selectionDeleted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count notifications deleted',
+      one: '1 notification deleted',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get shredAllAction => 'Destroy all codes now';
+
+  @override
+  String shredAllTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Destroy $count codes?',
+      one: 'Destroy 1 code?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get shredAllBody =>
+      'The digits are removed from the archive for good. The messages stay.';
+
+  @override
+  String get shredAllDone => 'Codes destroyed';
+
+  @override
+  String codeMinutesLeft(int minutes) {
+    return '$minutes min left';
+  }
+
+  @override
+  String get replyHint => 'Reply';
+
+  @override
+  String get replySend => 'Send';
+
+  @override
+  String get replyFailed =>
+      'Not sent: the notification is gone. Open the chat to answer.';
+
+  @override
+  String weekHeatmapTitle(int days) {
+    return 'The week, over the last $days days';
+  }
+
+  @override
+  String weekHeatmapPeak(String day, String hour) {
+    return 'Busiest: $day at $hour';
+  }
+
+  @override
+  String get weekHeatmapEmpty => 'Nothing in the last 30 days.';
+
+  @override
+  String get blackThemeTitle => 'True black';
+
+  @override
+  String get blackThemeSubtitle =>
+      'For the dark theme. Saves power on OLED screens.';
+
+  @override
+  String get wallpaperColorTitle => 'Colours from the wallpaper';
+
+  @override
+  String get wallpaperColorSubtitle => 'Instead of the app\'s own indigo';
+
+  @override
+  String get clearClipboardTitle => 'Empty the clipboard after a code';
+
+  @override
+  String get clearClipboardSubtitle =>
+      'A minute after a code was copied. Android does not let the app see what is on the clipboard by then, so something copied since goes too.';
+
+  @override
+  String get keepRunningSamsung =>
+      'In app settings, open Battery and choose Unrestricted. Then add the app to “Never sleeping apps” under Settings > Battery > Background usage limits. Otherwise the phone may put it to sleep and notifications stop being kept.';
+
+  @override
+  String get keepRunningHuawei =>
+      'In the phone\'s settings, open Apps > App launch, switch off automatic management for Notification Keeper, and allow Auto-launch and Run in background. Otherwise the phone may stop it and notifications stop being kept.';
+
+  @override
+  String get keepRunningOppo =>
+      'In app settings, open Battery usage and allow background activity and auto-launch. Otherwise the phone may stop the app and notifications stop being kept.';
+
+  @override
+  String get keepRunningVivo =>
+      'In the phone\'s settings, allow Autostart for Notification Keeper, and high background power use under Battery. Otherwise the phone may stop it and notifications stop being kept.';
+
+  @override
+  String get listenerDownBodyMaker =>
+      'The phone stopped Notification Keeper in the background, so nothing new is being kept.';
+
+  @override
+  String get appDeleteAllAction => 'Delete all from this app';
+
+  @override
+  String appDeleteAllTitle(String app) {
+    return 'Delete everything from $app?';
+  }
+
+  @override
+  String appDeleteAllBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count notifications go for good, with their photos and files.',
+      one: '1 notification goes for good, with what it brought.',
+    );
+    return '$_temp0 New ones are still kept.';
+  }
+
+  @override
+  String get linkNotOpened => 'No app for it here, so it was copied.';
+
+  @override
+  String get sectionCards => 'Put together for you';
+
+  @override
+  String get parcelsTitle => 'Parcels';
+
+  @override
+  String get parcelsSubtitle =>
+      'What carriers write about a parcel, in one row at the top of Notifications';
+
+  @override
+  String get parcelPreparing => 'Being prepared';
+
+  @override
+  String get parcelShipped => 'On its way';
+
+  @override
+  String get parcelOutForDelivery => 'Out for delivery';
+
+  @override
+  String get parcelNotDelivered => 'Not delivered';
+
+  @override
+  String get parcelDelivered => 'Delivered';
+
+  @override
+  String parcelCode(String code) {
+    return 'Code for the courier: $code';
+  }
+
+  @override
+  String get parcelCopyNumber => 'Copy the tracking number';
+
+  @override
+  String showAllCount(int count) {
+    return 'Show all $count';
+  }
+
+  @override
+  String get showLessAction => 'Show fewer';
+
+  @override
+  String get spendingTitle => 'Spending';
+
+  @override
+  String get spendingSubtitle =>
+      'This month\'s total from your banks\' notifications, in Statistics';
+
+  @override
+  String get spendingNone => 'No spending seen this month.';
+
+  @override
+  String spendingCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count payments this month',
+      one: '1 payment this month',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String spendingLastMonth(String sum) {
+    return 'Last month: $sum';
+  }
+
+  @override
+  String get spendingNote =>
+      'Read from notifications, on this phone only. A payment your bank does not write about is missing here, so your statement is what counts.';
+
+  @override
+  String get hiddenAppsTitle => 'Hidden apps';
+
+  @override
+  String get hiddenAppsSubtitle => 'Shown nowhere until you enter the PIN';
+
+  @override
+  String get hiddenAppsIntro =>
+      'What these apps send is kept, but it is not in Chats, Notifications, Statistics, the gallery, a search, the widgets or an export. Alerts say only that something came.';
+
+  @override
+  String get hiddenAppsShow => 'Show them for now';
+
+  @override
+  String get hiddenAppsShowSubtitle =>
+      'Until you leave the app or lock the vault';
+
+  @override
+  String get hiddenAppsLimits =>
+      'The phone itself still shows their notifications; that is up to Android\'s settings. A backup has them in it. Turning the vault off shows them again.';
+
+  @override
+  String get vaultFailuresTitle => 'Wrong PINs';
+
+  @override
+  String vaultFailuresLast(String time) {
+    return 'Last one: $time';
+  }
+
+  @override
+  String vaultWrongPins(int count, String time) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'A wrong PIN was entered $count times since you were last here, last on $time',
+      one: 'A wrong PIN was entered since you were last here: $time',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get autoBackupTitle => 'Automatic backup';
+
+  @override
+  String get autoBackupSubtitle => 'Encrypted, into a folder you choose';
+
+  @override
+  String get autoBackupIntro =>
+      'Writes the whole archive into a folder you choose, without the app being open. The app has no internet access: to have a copy elsewhere, choose a folder that your cloud or computer app keeps in step.';
+
+  @override
+  String get autoBackupNote =>
+      'The last five are kept, older ones are deleted. Restore one with “Restore from backup”. Photos and files are not in it.';
+
+  @override
+  String get autoBackupPassword => 'Password';
+
+  @override
+  String get autoBackupPasswordAgain => 'The same again';
+
+  @override
+  String get autoBackupPasswordNote =>
+      'Write it down: without it nobody can open the backup, not even you.';
+
+  @override
+  String autoBackupPasswordShort(int count) {
+    return 'At least $count characters';
+  }
+
+  @override
+  String get autoBackupPasswordDiffers => 'The two are not the same';
+
+  @override
+  String get showPassword => 'Show the password';
+
+  @override
+  String get hidePassword => 'Hide the password';
+
+  @override
+  String get autoBackupDaily => 'Daily';
+
+  @override
+  String get autoBackupWeekly => 'Weekly';
+
+  @override
+  String get autoBackupMonthly => 'Monthly';
+
+  @override
+  String get autoBackupStart => 'Choose a folder and start';
+
+  @override
+  String get autoBackupDone => 'Backup written';
+
+  @override
+  String get autoBackupFolderFailed =>
+      'The folder could not be written to. Choose another one.';
+
+  @override
+  String get autoBackupOn => 'On';
+
+  @override
+  String get autoBackupFailed => 'The last backup could not be written';
+
+  @override
+  String autoBackupLast(String time, String size) {
+    return 'Last one: $time, $size';
+  }
+
+  @override
+  String autoBackupFolder(String name) {
+    return 'Folder: $name';
+  }
+
+  @override
+  String get autoBackupNowSubtitle =>
+      'Into the same folder, with the same password';
+
+  @override
+  String get autoBackupChange => 'Change the folder or the password';
+
+  @override
+  String get autoBackupChangeSubtitle =>
+      'The backups there now keep the old password';
+
+  @override
+  String get autoBackupStop => 'Stop the automatic backup';
+
+  @override
+  String get autoBackupStopped => 'Off. The backups in the folder stay there.';
+
+  @override
+  String get notificationsBlockedTitle => 'Notifications are blocked';
+
+  @override
+  String get notificationsBlockedBody =>
+      'Android does not let this app show notifications, so reminders and the digest cannot appear. They wait until you allow it.';
+
+  @override
+  String get deleteFailed => 'Not deleted: something went wrong';
 }

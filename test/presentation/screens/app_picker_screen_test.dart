@@ -42,9 +42,11 @@ void main() {
           return installed;
         case 'getDefaultSmsPackage':
           return smsApp;
-        case 'toggleAppMonitoring':
+        case 'setAppsMonitored':
           final args = call.arguments as Map;
-          toggled[args['packageName'] as String] = args['isMonitored'] as bool;
+          for (final package in args['packages'] as List) {
+            toggled[package as String] = args['isMonitored'] as bool;
+          }
           return true;
       }
       return null;

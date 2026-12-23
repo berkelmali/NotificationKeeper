@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../data/repositories/notification_repository.dart';
 import '../../domain/apps/known_apps.dart';
 import '../../domain/models/app_info_model.dart';
+import '../../domain/text/text_folding.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../providers/app_list_provider.dart';
 import '../providers/settings_provider.dart';
@@ -76,7 +77,7 @@ class _AppPickerScreenState extends State<AppPickerScreen> {
         final aFirst = suggested.contains(a.packageName);
         final bFirst = suggested.contains(b.packageName);
         if (aFirst != bFirst) return aFirst ? -1 : 1;
-        return a.appName.toLowerCase().compareTo(b.appName.toLowerCase());
+        return foldText(a.appName).compareTo(foldText(b.appName));
       });
     setState(() {
       _apps = sorted;
@@ -128,11 +129,11 @@ class _AppPickerScreenState extends State<AppPickerScreen> {
 
   Widget _buildPicker(BuildContext context, List<AppInfoModel> apps, bool isDark) {
     final l10n = AppLocalizations.of(context)!;
-    final query = _query.trim().toLowerCase();
+    final query = foldText(_query.trim());
     final visible = query.isEmpty
         ? apps
         : apps
-              .where((a) => a.appName.toLowerCase().contains(query) || a.packageName.toLowerCase().contains(query))
+              .where((a) => foldText(a.appName).contains(query) || a.packageName.toLowerCase().contains(query))
               .toList();
     final suggested = visible.where((a) => _suggested.contains(a.packageName)).toList();
     final others = visible.where((a) => !_suggested.contains(a.packageName)).toList();

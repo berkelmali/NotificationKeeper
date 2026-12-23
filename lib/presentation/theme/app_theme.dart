@@ -22,6 +22,29 @@ class AppTheme {
   static ThemeData get lightTheme => fromScheme(brandScheme(Brightness.light));
   static ThemeData get darkTheme => fromScheme(brandScheme(Brightness.dark));
 
+  /// The theme with what is chosen under Appearance: the wallpaper's colour
+  /// ([seed]) instead of the app's own, and true black for the dark one.
+  static ThemeData themeFor(Brightness brightness, {int? seed, bool black = false}) {
+    final cs = seed == null
+        ? brandScheme(brightness)
+        : ColorScheme.fromSeed(seedColor: Color(0xFF000000 | seed), brightness: brightness);
+    return fromScheme(black && brightness == Brightness.dark ? _black(cs) : cs);
+  }
+
+  /// On an OLED screen black pixels are off. The surfaces above it move closer
+  /// to it, so text on them only gains contrast.
+  static ColorScheme _black(ColorScheme cs) {
+    Color deeper(Color c) => Color.lerp(c, Colors.black, 0.35)!;
+    return cs.copyWith(
+      surface: Colors.black,
+      surfaceDim: Colors.black,
+      surfaceContainerLowest: Colors.black,
+      surfaceContainerLow: deeper(cs.surfaceContainerLow),
+      surfaceContainer: deeper(cs.surfaceContainer),
+      surfaceContainerHigh: deeper(cs.surfaceContainerHigh),
+    );
+  }
+
   static ColorScheme brandScheme(Brightness brightness) => ColorScheme.fromSeed(
         seedColor: AppColors.primaryStart,
         brightness: brightness,

@@ -1,7 +1,16 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../data/repositories/notification_repository.dart';
+import '../../data/repositories/tools_repository.dart';
+import '../../domain/models/chat_book.dart';
+import '../../domain/models/conversation.dart';
+import '../../domain/apps/known_apps.dart';
+import '../../domain/cards/parcels.dart';
+import '../../domain/cards/spending.dart';
 import '../../domain/models/notification_model.dart';
+import '../../domain/text/search_query.dart';
 
 class NotificationProvider extends ChangeNotifier {
   final NotificationRepository _repository = NotificationRepository();
@@ -17,7 +26,7 @@ class NotificationProvider extends ChangeNotifier {
   DateTimeRange? _dateRange;
 
   /// How long a deleted notification can still be brought back with Undo.
-  static const Duration undoWindow = Duration(seconds: 4);
+  static const Duration undoWindow = Duration(seconds: 5);
 
   // Real undo. The snackbar's "Undo" used to call fetchNotifications() after
   // the row had already been deleted natively, so it could never restore
@@ -44,6 +53,103 @@ class NotificationProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  // Worked out from the whole archive the first time a screen asks, and again
+  // only once the archive changed - not on every build, nor on every letter
+  // typed into a search.
+  List<Conversation>? _conversations;
+  Map<String, int>? _countByApp;
+  List<String>? _appsByActivity;
+  List<String>? _allTags;
+
+  /// The archive's messages gathered chat by chat, arranged as the user has
+  /// them.
+  List<Conversation> get conversations => _conversations ??= Conversation.group(_allNotifications, book);
+
+  static const _bookKey = 'chatBook';
+  ChatBook _book = const ChatBook();
+
+  /// The user's names for chats, and which are merged, pinned or hidden.
+  ChatBook get book => _book;
+
+  /// Reads [book]. Before the first list is drawn, or its chats would jump into
+  /// place.
+  Future<void> loadBook() async {
+    final prefs = await SharedPreferences.getInstance();
+    try {
+      _setBook(ChatBook.fromJson(jsonDecode(prefs.getString(_bookKey) ?? '{}')));
+    } on FormatException catch (e) {
+      debugPrint('Chat book not read: $e');
+    }
+  }
+
+  Future<void> arrangeChats(ChatBook book) async {
+    _setBook(book);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_bookKey, jsonEncode(book.toJson()));
+  }
+
+  void _setBook(ChatBook book) {
+    _book = book;
+    _conversations = null;
+    notifyListeners();
+  }
+
+  // --- Apps behind the vault's PIN ---
+
+  Set<String> _hiddenApps = const {};
+  bool _hiddenShown = false;
+
+  /// The apps nothing here shows, until [showHidden].
+  Set<String> get hiddenApps => _hiddenApps;
+
+  /// The PIN was entered for them: for now they are shown like any other.
+  bool get hiddenShown => _hiddenShown;
+
+  bool isHidden(String packageName) => !_hiddenShown && _hiddenApps.contains(packageName);
+
+  /// Before the first list is read, or it would show them for a moment.
+  Future<void> loadHiddenApps() async => _hiddenApps = await const ToolsRepository().hiddenApps();
+
+  Future<void> setHiddenApps(Set<String> apps) async {
+    _hiddenApps = apps;
+    if (apps.isEmpty) _hiddenShown = false;
+    _dropHidden();
+    await const ToolsRepository().setHiddenApps(apps);
+    await fetchNotifications(silent: true);
+  }
+
+  Future<void> showHidden(bool show) async {
+    if (_hiddenShown == show) return;
+    _hiddenShown = show;
+    // Out of sight at once; into sight once they are read.
+    _dropHidden();
+    if (show) await fetchNotifications(silent: true);
+  }
+
+  void _dropHidden() {
+    _allNotifications = _allNotifications.where((n) => !isHidden(n.packageName)).toList();
+    if (_selectedApp case final app? when isHidden(app)) _selectedApp = null;
+    _archiveChanged();
+    notifyListeners();
+  }
+
+  // --- Read out of the notifications (see ParcelsCard, SpendingCard) ---
+
+  List<Parcel>? _parcels;
+  List<Payment>? _payments;
+  List<Parcel> get parcels => _parcels ??= parcelsIn(_allNotifications, DateTime.now());
+  List<Payment> get payments => _payments ??= paymentsIn(_allNotifications);
+
+  /// The chat that is called [title] in the app [packageName], or that it was
+  /// merged into.
+  Conversation? chatCalled(String packageName, String title) {
+    final key = book.chatOf(Conversation.keyFor(packageName, title));
+    return conversations.where((c) => c.key == key).firstOrNull;
+  }
+
+  /// The chat that has the message with this [id], or null when it is not one.
+  Conversation? chatWith(int id) => conversations.where((c) => c.messages.any((m) => m.id == id)).firstOrNull;
+
   /// Get unique app names from notifications
   List<String> get uniqueApps {
     final apps = _allNotifications.map((n) => n.packageName).toSet().toList();
@@ -54,11 +160,21 @@ class NotificationProvider extends ChangeNotifier {
   /// Apps by how many notifications they have in the archive, busiest first
   /// (ties alphabetically), for the few app chips there is room for. These
   /// used to be the alphabetically first ones.
-  List<String> get appsByActivity {
+  List<String> get appsByActivity => _appsByActivity ??= _busiestFirst();
+
+  /// How many notifications of each app the archive holds.
+  Map<String, int> get countByApp => _countByApp ??= _countApps();
+
+  Map<String, int> _countApps() {
     final counts = <String, int>{};
     for (final n in _allNotifications) {
       counts[n.packageName] = (counts[n.packageName] ?? 0) + 1;
     }
+    return counts;
+  }
+
+  List<String> _busiestFirst() {
+    final counts = countByApp;
     return counts.keys.toList()
       ..sort((a, b) {
         final byCount = counts[b]!.compareTo(counts[a]!);
@@ -67,7 +183,9 @@ class NotificationProvider extends ChangeNotifier {
   }
 
   /// Feature 3: Get all unique tags across all notifications
-  List<String> get allTags {
+  List<String> get allTags => _allTags ??= _collectTags();
+
+  List<String> _collectTags() {
     final tags = <String>{};
     for (var n in _allNotifications) {
       tags.addAll(n.tagList);
@@ -85,7 +203,8 @@ class NotificationProvider extends ChangeNotifier {
   /// Reloads the archive. [silent] skips the loading state, for background
   /// refreshes (live updates, returning to the app) where flashing the
   /// skeleton over a list the user is reading would be worse than a short wait.
-  Future<void> fetchNotifications({bool silent = false}) async {
+  /// False when a newer reload overtook this one, and has yet to fill the list.
+  Future<bool> fetchNotifications({bool silent = false}) async {
     final generation = ++_fetchGeneration;
     if (!silent) {
       _isLoading = true;
@@ -102,10 +221,10 @@ class NotificationProvider extends ChangeNotifier {
         debugPrint("Shred pass skipped: $e");
       }
       final rows = await _repository.getAllNotifications();
-      if (generation != _fetchGeneration) return; // a newer reload is under way
+      if (generation != _fetchGeneration) return false; // a newer reload is under way
       // Rows the user just deleted stay hidden while their undo window runs.
-      _allNotifications = rows.where((n) => !_pendingDeletes.containsKey(n.id)).toList();
-      _applyFilters();
+      _allNotifications = rows.where((n) => !_pendingDeletes.containsKey(n.id) && !isHidden(n.packageName)).toList();
+      _archiveChanged();
     } catch (e) {
       debugPrint("Error fetching notifications: $e");
     } finally {
@@ -114,7 +233,12 @@ class NotificationProvider extends ChangeNotifier {
         notifyListeners();
       }
     }
+    return generation == _fetchGeneration;
   }
+
+  /// What an app is called, for "app:" in a search. The archive knows better
+  /// once it is on screen.
+  String Function(String packageName) appLabel = KnownApps.labelFor;
 
   void search(String query) {
     _searchQuery = query;
@@ -150,8 +274,8 @@ class NotificationProvider extends ChangeNotifier {
   }
 
   /// Removes a notification from the list now and from the database after
-  /// [undoWindow], unless [undoDelete] is called first.
-  void deleteWithUndo(int id) {
+  /// [window], unless [undoDelete] is called first.
+  void deleteWithUndo(int id, {Duration window = undoWindow}) {
     final index = _allNotifications.indexWhere((n) => n.id == id);
     if (index == -1) return;
     final item = _allNotifications.removeAt(index);
@@ -159,9 +283,9 @@ class NotificationProvider extends ChangeNotifier {
     _pendingDeletes[id] = _PendingDelete(
       item: item,
       index: index,
-      timer: Timer(undoWindow, () => _commitDelete(id)),
+      timer: Timer(window, () => _commitDelete(id)),
     );
-    _applyFilters();
+    _archiveChanged();
     notifyListeners();
   }
 
@@ -171,8 +295,9 @@ class NotificationProvider extends ChangeNotifier {
     final pending = _pendingDeletes.remove(id);
     if (pending == null) return false;
     pending.timer.cancel();
+    if (isHidden(pending.item.packageName)) return true; // Not deleted, and not to be seen.
     _allNotifications.insert(pending.index.clamp(0, _allNotifications.length), pending.item);
-    _applyFilters();
+    _archiveChanged();
     notifyListeners();
     return true;
   }
@@ -208,9 +333,16 @@ class NotificationProvider extends ChangeNotifier {
     final success = await _repository.deleteNotification(id);
     if (success) {
       _allNotifications.removeWhere((n) => n.id == id);
-      _applyFilters();
+      _archiveChanged();
       notifyListeners();
     }
+  }
+
+  /// Deletes everything kept from one app. False when that failed.
+  Future<bool> deleteFrom(String packageName) async {
+    final deleted = await const ToolsRepository().deleteFrom(packageName);
+    await fetchNotifications(silent: true);
+    return deleted;
   }
 
   Future<void> toggleStar(int id) async {
@@ -221,28 +353,45 @@ class NotificationProvider extends ChangeNotifier {
       
       // Optimistic update
       _allNotifications[index] = notification.copyWith(isStarred: newStarred);
-      _applyFilters();
+      _archiveChanged();
       notifyListeners();
       
       final success = await _repository.toggleStar(id, newStarred);
       if (!success) {
         // Revert
         _allNotifications[index] = notification;
-        _applyFilters();
+        _archiveChanged();
         notifyListeners();
       }
     }
   }
 
-  Future<void> markAsRead(int id) async {
-    final index = _allNotifications.indexWhere((n) => n.id == id);
-    if (index != -1) {
-      final notification = _allNotifications[index];
-      _allNotifications[index] = notification.copyWith(isRead: true);
-      _applyFilters();
-      notifyListeners();
-      await _repository.markAsRead(id);
+  Future<void> markAsRead(int id) => setRead([id], true);
+
+  /// Marks the notifications with these [ids] read or unread, in one step.
+  Future<void> setRead(Iterable<int> ids, bool isRead) async {
+    final wanted = ids.toSet();
+    final changed = <int>[];
+    for (var i = 0; i < _allNotifications.length; i++) {
+      final n = _allNotifications[i];
+      if (n.isRead == isRead || !wanted.contains(n.id)) continue;
+      _allNotifications[i] = n.copyWith(isRead: isRead);
+      changed.add(n.id);
     }
+    if (changed.isEmpty) return;
+    _archiveChanged();
+    notifyListeners();
+    await _repository.setRead(changed, isRead);
+  }
+
+  /// Reminds of a notification [at] that time, or no longer.
+  Future<void> setReminder(int id, DateTime? at) async {
+    final index = _allNotifications.indexWhere((n) => n.id == id);
+    if (index == -1) return;
+    _allNotifications[index] = _allNotifications[index].copyWith(remindAt: () => at?.millisecondsSinceEpoch);
+    _archiveChanged();
+    notifyListeners();
+    await const ToolsRepository().setReminder(id, at);
   }
 
   /// Feature 3: Update tags for a notification
@@ -252,7 +401,7 @@ class NotificationProvider extends ChangeNotifier {
       final tagStr = tags.join(',');
       // Optimistic update
       _allNotifications[index] = _allNotifications[index].copyWith(tags: tagStr);
-      _applyFilters();
+      _archiveChanged();
       notifyListeners();
       
       await _repository.updateTags(id, tagStr);
@@ -281,6 +430,18 @@ class NotificationProvider extends ChangeNotifier {
     }
   }
 
+  /// The archive itself changed, so everything worked out from it has to be
+  /// worked out again. A filter or a search only needs [_applyFilters].
+  void _archiveChanged() {
+    _parcels = null;
+    _payments = null;
+    _conversations = null;
+    _countByApp = null;
+    _appsByActivity = null;
+    _allTags = null;
+    _applyFilters();
+  }
+
   void _applyFilters() {
     var filtered = List<NotificationModel>.from(_allNotifications);
 
@@ -299,9 +460,11 @@ class NotificationProvider extends ChangeNotifier {
     } else if (_filterMode == 'recalled') {
       // New feature A: only messages their sender tried to take back
       filtered = filtered.where((n) => n.isRecalled).toList();
+    } else if (_filterMode == 'reminders') {
+      filtered = filtered.where((n) => n.remindAt != null).toList();
     } else if (_filterMode == 'photos') {
       // Photo vault: only notifications that carried a picture
-      filtered = filtered.where((n) => n.hasImage).toList();
+      filtered = filtered.where((n) => n.hasImage || n.hasFile).toList();
     }
 
     // Filter by specific tag
@@ -319,16 +482,8 @@ class NotificationProvider extends ChangeNotifier {
     }
 
     // Search
-    if (_searchQuery.isNotEmpty) {
-      filtered = filtered.where((n) {
-        final title = n.title?.toLowerCase() ?? '';
-        final content = n.content?.toLowerCase() ?? '';
-        final pkg = n.packageName.toLowerCase();
-        final tags = n.tags?.toLowerCase() ?? '';
-        final q = _searchQuery.toLowerCase();
-        return title.contains(q) || content.contains(q) || pkg.contains(q) || tags.contains(q);
-      }).toList();
-    }
+    final query = SearchQuery.parse(_searchQuery);
+    if (!query.isEmpty) filtered = filtered.where((n) => query.matches(n, appLabel)).toList();
 
     // Sort by timestamp desc
     filtered.sort((a, b) => b.timestamp.compareTo(a.timestamp));

@@ -1,0 +1,121 @@
+# What senders write, and what the app should make of it: kind, sender, text, answer (- for nothing).
+# Read by message_samples_test.dart and MessageSamplesTest.kt. Made up in the style of real ones: no real names, codes or numbers.
+code	Akbank	3D Secure sifreniz 583920 . 1.249,90 TL tutarindaki TRENDYOL isleminizi onaylamak icindir. B001	583920
+code	GARANTIBBVA	Internet alisverisiniz icin tek kullanimlik sifreniz: 48213907. Islem tutari 320,00 TL. Sifrenizi kimseyle paylasmayin.	48213907
+code	e-Devlet	e-Devlet Kapısı iki aşamalı giriş için doğrulama kodunuz: 739204. B002	739204
+code	WhatsApp	WhatsApp kodun: 482-913 Bu kodu kimseyle paylaşma	482913
+code	Telegram	Login code: 58392. Do not give this code to anyone, even if they say they are from Telegram!	58392
+code	Google	G-284910 Google doğrulama kodunuzdur.	284910
+code	Instagram	Instagram'a giriş yapmak için 194 820 kodunu kullan. Hesabını koru, kimseyle paylaşma.	194820
+code	Apple	Apple Hesabınızın kodu: 739204. Kimseyle paylaşmayın. @apple.com #739204 %apple.com	739204
+code	Amazon	739204 Amazon tek kullanımlık şifrenizdir. Kimseyle paylaşmayın.	739204
+code	Microsoft	Use verification code 4821 for Microsoft authentication.	4821
+code	Getir	Getir doğrulama kodun 4821. 3 dakika içinde geçerli.	4821
+code	YEMEKSEPETI	Onay kodunuz: 902817. Bu kod 120 saniye gecerlidir.	902817
+code	ZIRAATBANK	Internet subesine giris icin SMS sifreniz 739204'dir. 24.12.2026 09:14:22	739204
+code	Papara	Papara'ya giriş kodun: 582 014	582014
+code	VODAFONE	Vodafone Yanimda giris sifreniz: 4821 (Ref: 88213904)	4821
+code	PayPal	PayPal: Your security code is 739204. Your code expires in 10 minutes. Please don't reply.	739204
+code	N11	Siparisinizi tamamlamak icin guvenlik kodu 739204. Siparis no: 4839201122	739204
+code	KUVEYTTURK	Islem onay sifreniz:739204 Tutar:1.500,00TL Alici: A.Y.	739204
+code	ISBANK	0532***1122 numarali telefonunuza gonderilen sifre: 739204	739204
+code	ZIRAATBANK	Sifre:739204 Isyeri:GETIR Tutar:89,90TRY Kart:**1234	739204
+code	PTT	Kargomat PIN kodunuz 8842. Kapi no 14	8842
+code	ENPARA	739204 sifresiyle girisinizi tamamlayabilirsiniz.	739204
+code	LCWAIKIKI	Uyelik dogrulama kodunuz:4821. Mersis: 0608000571800018	4821
+code	Uber	Your Uber code is 4821. Never share this code. Reply STOP ALL to unsubscribe.	4821
+code	Sparkasse	Ihr Bestätigungscode lautet 739204	739204
+code	Migros	Girişinizi tamamlamak için 4821 rakamlarını girin.	4821
+code	MNGKARGO	Gonderiniz yola cikti. Gonderi kodu: 48291302	-
+code	DEFACTO	Yilbasi kampanyasi! 500 TL uzeri alisverise KOD: YENI2027 ile 100 TL indirim	-
+code	TURKCELL	Müşteri numaranız 48291302. Şifrenizi kimseyle paylaşmayın.	-
+code	ISBANK	Sifrenizi 3 kez yanlis girdiniz. Bilgi icin 0850 222 0 600	-
+code	e-Devlet	Şifreniz başarıyla değiştirildi. 23.12.2026 14:05	-
+code	IGDAS	Talebiniz alindi. Referans kodunuz 7719203.	-
+code	CK ENERJI	Abone no 4829130 icin fatura tutari 245,30 TL. Son odeme 05.01.2027	-
+code	Trendyol	İade kodunuz 48291302. Paketi kargo şubesine bu kodla teslim edin.	-
+code	Kafe	Wifi password: kahve2026	-
+code	Shop	Zip code 34710 is outside our delivery area	-
+code	Shop	Promo code 5050: 50% off today	-
+code	PTT	Posta kodu 34710 olan adresinize teslimat yarın yapılacak	-
+code	Sistem	Yazdırma tamamlanamadı, hata kodu 5004	-
+code	Trendyol	Siparişiniz 48291302 hazırlanıyor	-
+code	HALKBANK	Mobil bankacilik girisiniz icin sifre 318204. Bu sifreyi banka personeli dahil kimseye vermeyin.	318204
+code	Trendyol	Trendyol: 60318 kodu ile girişini tamamla. Kod 3 dk geçerli.	60318
+code	SAHIBINDEN	sahibinden.com cep telefonu onay kodunuz 7042	7042
+code	Signal	Your Signal code: 318-204 Do not share this code with anyone	318204
+code	Facebook	FB-60318 is your Facebook confirmation code	60318
+code	TEB	CEPTETEB isleminiz icin onay numaraniz: 318204. Tutar 750,00 TL	318204
+code	LinkedIn	LinkedIn doğrulama kodunuz 318204.	318204
+code	Garanti BBVA	Kart şifreniz 3 dk içinde: 7042. Şubelerimiz şifre sormaz.	7042
+code	Vergi Dairesi	Interaktif Vergi Dairesi giris kodunuz 318204'tur. Tarih:23.12.2026	318204
+code	Tinder	Your Tinder code is 318204 Don't share @tinder.com #318204	318204
+code	BIM	BiP aktivasyon kodunuz: 604218	604218
+code	Coinbase	Coinbase: 3182047 is your verification code. We will never call you about it.	3182047
+code	YAPIKREDI	Ref:77120934 Islem sifreniz 318204, tutar 99,90 TL, isyeri STEAM	318204
+code	OBILET	PNR kodunuz 60318244, kalkis 24.12.2026 09:30, koltuk 14	-
+code	Migros	Money Kart numaraniz 60318244. Sifre degisikligi icin uygulamaya girin.	-
+code	A101	Hediye çekilişi: SMS kodu yazıp 5060'a gönder, 3 kişiden biri ol!	-
+code	KOTON	Yeni sezon! INDIRIM kodu 2540 kasada geçerli	-
+code	Kütüphane	Üye numaranız 603182, kart şifreniz ilk girişte sorulacaktır.	-
+code	DASK	Police no 60318244 yenileme zamani geldi. Dogrulama icin 125'i arayin	-
+code	Airline	Your booking reference code 603182 is confirmed. Gate closes at 1530	-
+code	Okul	Yurt kapı kodu değişti, yeni bilgiyi 14:00'te 2104 nolu odadan alın	-
+code	Servis	Arıza kaydınız 603182 açıldı. Servis kodunuz teknisyene iletildi.	-
+payment	GARANTIBBVA	1234 ile biten kredi kartinizdan 23.12.2026 14:05 tarihinde MIGROS TIC A.S. isyerinden 245,90 TL harcama yapilmistir.	245.9 TRY
+payment	AKBANK	**1234 nolu kartinizla 1.249,90 TL'lik islem yapildi. TRENDYOL	1249.9 TRY
+payment	YAPIKREDI	World kartinizla OPET'ten 1.500,00 TL'lik alisveris yaptiniz. Kalan limit 22.340,10 TL	1500.0 TRY
+payment	ISBANK	4321 ile biten kartinizla yapilan 89,90 TL tutarindaki harcama onaylanmistir.	89.9 TRY
+payment	ZIRAATBANK	Hesabinizdan 23.12.2026 tarihinde 500,00 TL ATM'den para cekme islemi gerceklesmistir	500.0 TRY
+payment	QNB	Kartinizdan SPOTIFY 59,99 TL cekilmistir.	59.99 TRY
+payment	ENPARA	Otomatik odeme talimatiniz ile IGDAS faturaniz 612,40 TL odenmistir.	612.4 TRY
+payment	DENIZBANK	3456 no'lu kartinizla NETFLIX.COM'da 15.99 USD tutarinda islem gerceklesti	15.99 USD
+payment	Papara	Papara Card ile Starbucks'ta 145,00 TL harcadın.	145.0 TRY
+payment	ING	You spent €23.40 at Lidl	23.4 EUR
+payment	VAKIFBANK	Kartinizla yapilan 320,50 TL tutarli islem onaylanmistir. Isyeri: CARREFOURSA	320.5 TRY
+payment	TEB	Temassiz 78,00 TL odemeniz alinmistir. SIMIT SARAYI	78.0 TRY
+payment	HALKBANK	Internet alisverisinizde 2.340 TL provizyon alindi. HEPSIBURADA	2340.0 TRY
+payment	KUVEYT TURK	POS harcama: 56,75 TL BIM A.S. Bakiye: 1.204,11 TL	56.75 TRY
+payment	GARANTIBBVA	Hesabiniza AHMET YILMAZ tarafindan 2.000,00 TL gonderildi (FAST).	-
+payment	AKBANK	05.01.2027 son odeme tarihli ekstre borcunuz 8.240,15 TL, asgari tutar 1.648,03 TL.	-
+payment	YAPIKREDI	Yilbasina ozel market harcamalariniza 150 TL Worldpuan! Katilmak icin YILBASI yazin	-
+payment	ISBANK	Kart limitiniz 50.000,00 TL'ye yukseltilmistir. Alisverislerinizde kullanabilirsiniz.	-
+payment	QNB	3D Secure sifreniz 583920. TRENDYOL 1.249,90 TL alisveris onayi icindir.	-
+payment	ZIRAATBANK	245,90 TL tutarindaki isleminiz limit yetersizliginden gerceklesmemistir	-
+payment	GARANTIBBVA	MIGROS harcamaniza iliskin 245,90 TL'lik tutar 3 taksite bolunmustur	-
+payment	AKBANK	100.000 TL'ye varan ihtiyac kredisi sizi bekliyor	-
+payment	FINANSBANK	Kartinizla BIM A.S. isyerinde 312,45 TL odeme yapildi.	312.45 TRY
+payment	ZIRAATBANK	1234 nolu kartinizdan ISTANBULKART dolum 100,00 TL cekildi.	100.0 TRY
+payment	Papara	A101'de 87,25 TL ödedin. Yeni bakiyen 412,10 TL	87.25 TRY
+payment	YAPIKREDI	GRATIS isyerinde 3 taksitli 900,00 TL harcama yaptiniz. 9,00 TL Worldpuan kazandiniz.	900.0 TRY
+payment	VAKIFBANK	Duzenli odemeniz: TURKCELL 389,00 TL kartinizdan tahsil edilmistir.	389.0 TRY
+payment	ISBANK	Kredi kartinizdan 45,00 USD tutarinda yurt disi islem yapilmistir. OPENMARKET	45.0 USD
+payment	HSBC	A purchase of GBP 18.40 was made with your card at TESCO	18.4 GBP
+payment	ENPARA	Hesabınızdan 1.200,00 TL nakit çekim yapıldı. ATM: Kadıköy	1200.0 TRY
+payment	AKBANK	Maasiniz 45.000,00 TL hesabiniza yatmistir.	-
+payment	DENIZBANK	FAST ile 750,00 TL gonderim isleminiz yapildi. Alici: M.K.	-
+payment	GARANTIBBVA	Market alisverislerinize ozel 200 TL bonus firsati! Hemen katilin	-
+payment	QNB	Islem icin onay kodunuz 318204. Tutar 640,00 TL, isyeri MEDIAMARKT	-
+payment	TEB	Iade: 120,00 TL kartiniza yansitilmistir. LCW	-
+payment	HALKBANK	Kartinizla 5.000,00 TL odeme denemesi guvenlik nedeniyle onaylanmamistir	-
+parcel	YURTICIKARGO	Sayin AYSE YILMAZ, TRENDYOL gonderiniz KADIKOY subemize ulasmistir. Takip: 102938475610	Yurtiçi Kargo shipped
+parcel	ARAS KARGO	1029384756 nolu gonderiniz dagitima cikarilmistir. Teslimat kodunuz 4821	Aras Kargo outForDelivery
+parcel	MNGKARGO	Gonderiniz Hasan Yilmaz'a teslim edilmistir. Takip no 102938475610	MNG Kargo delivered
+parcel	HepsiJET	Siparişin yola çıktı. Takip: HJ1029384756	hepsiJET shipped
+parcel	PTT	RR123456789TR barkodlu gonderiniz dagiticiya teslim edilmistir	PTT Kargo outForDelivery
+parcel	Sürat Kargo	Adresinize geldik, sizi bulamadık. Şubemizden 3 gün içinde alabilirsiniz.	Sürat Kargo notDelivered
+parcel	UPS	Your package is out for delivery today. Tracking number 1Z999AA10123456784	UPS outForDelivery
+parcel	KOLAYGELSIN	Kargonuz kuryemizde, bugun teslim edilecek. Kod: 4821	Kolay Gelsin outForDelivery
+parcel	TRENDYOLEXPRESS	Paketin dağıtımda! Teslimat kodun: 4821	Trendyol Express outForDelivery
+parcel	Ayşe	Aras kargo geldi mi?	-
+parcel	HEPSIBURADA	Yılbaşı fırsatları: kargo bedava!	-
+parcel	YURTICI KARGO	Kargo ucretlerimiz 1 Ocak'tan itibaren guncellenmistir. Detay: yurticikargo.com	-
+parcel	SURATKARGO	Gonderiniz kargoya teslim edildi. Takip no: 60318244102	Sürat Kargo shipped
+parcel	ARASKARGO	Kargonuz adresinizde kimse olmadigi icin teslim edilememistir. Subeden alabilirsiniz.	Aras Kargo notDelivered
+parcel	Yurtiçi Kargo	60318244102 numaralı kargonuz teslimat için kuryeye verildi.	Yurtiçi Kargo outForDelivery
+parcel	PTT	RR603182441TR barkodlu gonderiniz teslim edilmistir.	PTT Kargo delivered
+parcel	hepsiJET	Paketin bugün kapında! Teslimat kodun 7042, kuryeye söylemeyi unutma.	hepsiJET outForDelivery
+parcel	FedEx	Your shipment is on its way. Tracking number 603182441026	FedEx shipped
+parcel	MNG Kargo	Teslimatınız gerçekleşti. Bizi değerlendirin!	MNG Kargo delivered
+parcel	PTT	HGS hesabinizdaki bakiye 45,00 TL'nin altina dusmustur	-
+parcel	UPS	Rate your last delivery experience with us	-

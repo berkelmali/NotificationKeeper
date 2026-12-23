@@ -1,3 +1,5 @@
+import '../text/text_folding.dart';
+
 class NotificationModel {
   final int id;
   final String packageName;
@@ -28,6 +30,25 @@ class NotificationModel {
   /// has been destroyed because it outlived the user's shred window.
   final bool codeShredded;
 
+  /// The phone's owner wrote this one, answering from the notification.
+  final bool isOwn;
+
+  /// Every text the message had before its sender edited it, the first one
+  /// first, as the listener keeps them (EditHistory.kt); see [earlierTexts].
+  final String? earlierText;
+
+  /// The app's own copy of a video, a voice message or a document that came with
+  /// it, and its type. [attachmentName] is what the chat app calls the file.
+  final String? attachmentPath;
+  final String? attachmentType;
+  final String? attachmentName;
+
+  /// When the owner wants to be reminded of it, in epoch millis.
+  final int? remindAt;
+
+  /// When the digest it was held back for was given; 0 while it still waits.
+  final int? digestAt;
+
   NotificationModel({
     required this.id,
     required this.packageName,
@@ -48,14 +69,77 @@ class NotificationModel {
     this.imagePath,
     this.recalledAt,
     this.codeShredded = false,
+    this.isOwn = false,
+    this.earlierText,
+    this.attachmentPath,
+    this.attachmentType,
+    this.attachmentName,
+    this.remindAt,
+    this.digestAt,
   });
 
   /// New feature A: whether this notification was withdrawn by the app that
   /// posted it — i.e. the sender most likely deleted the message.
   bool get isRecalled => recalledAt != null;
 
+  /// The code in it that is worth copying: not one that was shredded, or that
+  /// the owner sent to somebody.
+  String? get codeToCopy => isOtp && !codeShredded && !isOwn ? extractedCode : null;
+
+  /// What the message said before its sender edited it, the original first.
+  late final List<String> earlierTexts = earlierText?.split('\u001E') ?? const [];
+
+  bool get isEdited => earlierTexts.isNotEmpty;
+
+  /// The latest of [earlierTexts] with [query] (see [foldText]) in it, when what
+  /// the message says now does not have it.
+  String? earlierTextSaying(String query) {
+    if (query.isEmpty || !isEdited || foldText(content ?? '').contains(query)) return null;
+    return earlierTexts.reversed.where((t) => foldText(t).contains(query)).firstOrNull;
+  }
+
+  /// An address with "http", "www" or a path, or one that ends the way most do.
+  /// What stands after an @ is a mail address.
+  static final RegExp _link = RegExp(
+    r'(?:https?://|www\.)\S'
+    r'|(?<![@\w.-])(?:[a-z0-9-]+\.)+(?:[a-z]{2,}/\S|(?:com|org|gov|edu|io|app)(?:\.[a-z]{2})?(?![\w@]))',
+    caseSensitive: false,
+  );
+
+  /// Whether there is a link in what it says.
+  bool get hasLink => _link.hasMatch(content ?? '');
+
   /// Photo vault: whether a picture from this notification was kept.
   bool get hasImage => imagePath != null && imagePath!.isNotEmpty;
+
+  /// Whether the kept picture is see-through, which stickers are. The listener
+  /// says so in the file's name (NotificationImageStore.SEE_THROUGH); before
+  /// 2.0.6 it kept some photos as PNG as well.
+  bool get hasSeeThroughImage => hasImage && imagePath!.endsWith('-cutout.png');
+
+  /// Whether a video, a voice message or a document was kept with it.
+  bool get hasFile => attachmentPath != null;
+
+  bool get isVideo => hasFile && (attachmentType?.startsWith('video/') ?? false);
+
+  bool get isSound => hasFile && (attachmentType?.startsWith('audio/') ?? false);
+
+  /// The file to share or save: of a video that itself, not the picture of it.
+  String? get keptPath => attachmentPath ?? imagePath;
+
+  String get keptType =>
+      attachmentType ?? (imagePath?.endsWith('.png') ?? false ? 'image/png' : 'image/jpeg');
+
+  /// A photo is kept in a type of its own, so its old name may not fit it.
+  String? get keptName => hasFile ? attachmentName : null;
+
+  /// Title and text as search compares them (see [foldText]), worked out once:
+  /// a search looks at every row of the archive on every letter typed.
+  late final String foldedText = '${foldText(title ?? '')}\n$foldedContent';
+
+  /// The text alone, and what it was before it was edited: a search in a chat
+  /// goes by that, where every message has the same title.
+  late final String foldedContent = foldText([content ?? '', ...earlierTexts].join('\n'));
 
   /// Get tags as a list
   List<String> get tagList {
@@ -84,6 +168,13 @@ class NotificationModel {
       imagePath: map['imagePath'] as String?,
       recalledAt: (map['recalledAt'] as num?)?.toInt(),
       codeShredded: map['codeShredded'] == 1 || map['codeShredded'] == true,
+      isOwn: map['isOwn'] == true,
+      earlierText: map['earlierText'] as String?,
+      attachmentPath: map['attachmentPath'] as String?,
+      attachmentType: map['attachmentType'] as String?,
+      attachmentName: map['attachmentName'] as String?,
+      remindAt: (map['remindAt'] as num?)?.toInt(),
+      digestAt: (map['digestAt'] as num?)?.toInt(),
     );
   }
 
@@ -107,6 +198,13 @@ class NotificationModel {
     String? imagePath,
     int? recalledAt,
     bool? codeShredded,
+    bool? isOwn,
+    String? earlierText,
+    String? attachmentPath,
+    String? attachmentType,
+    String? attachmentName,
+    int? Function()? remindAt,
+    int? digestAt,
   }) {
     return NotificationModel(
       id: id ?? this.id,
@@ -128,6 +226,13 @@ class NotificationModel {
       imagePath: imagePath ?? this.imagePath,
       recalledAt: recalledAt ?? this.recalledAt,
       codeShredded: codeShredded ?? this.codeShredded,
+      isOwn: isOwn ?? this.isOwn,
+      earlierText: earlierText ?? this.earlierText,
+      attachmentPath: attachmentPath ?? this.attachmentPath,
+      attachmentType: attachmentType ?? this.attachmentType,
+      attachmentName: attachmentName ?? this.attachmentName,
+      remindAt: remindAt == null ? this.remindAt : remindAt(),
+      digestAt: digestAt ?? this.digestAt,
     );
   }
 }

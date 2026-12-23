@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.example.notification_keeper.data.database.AppDatabase
-import java.io.File
+import com.example.notification_keeper.media.KeptFiles
+import com.example.notification_keeper.service.NotificationEvents
+import com.example.notification_keeper.widget.NotificationWidgetProvider
 import java.util.concurrent.TimeUnit
 
 /**
@@ -20,6 +22,9 @@ class RetentionWorker(appContext: Context, workerParams: WorkerParameters) :
 
     override suspend fun doWork(): Result {
         return try {
+            // Whatever the cleanup is set to: these were never meant to stay.
+            ExportCleanup.run(applicationContext.cacheDir, System.currentTimeMillis())
+
             val prefs = applicationContext.getSharedPreferences("notification_keeper_prefs", Context.MODE_PRIVATE)
             // 0 = "keep forever" (retention disabled)
             val retentionDays = prefs.getInt("retention_days", 0)
@@ -30,20 +35,15 @@ class RetentionWorker(appContext: Context, workerParams: WorkerParameters) :
             val cutoffTimestamp = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(retentionDays.toLong())
             val db = AppDatabase.getDatabase(applicationContext)
 
-            // New feature: delete orphaned image files for rows we're about to remove,
-            // so saved attachment images (see imagePath) don't pile up forever.
-            val withImages = db.notificationDao().getOlderThanWithImages(cutoffTimestamp)
-            withImages.forEach { entity ->
-                entity.imagePath?.let { path ->
-                    try {
-                        File(path).delete()
-                    } catch (e: Exception) {
-                        // Non-fatal - the DB row will still be cleaned up below
-                    }
-                }
-            }
+            // Their photos and files go with them, or they would pile up forever.
+            db.notificationDao().getOlderThanWithFiles(cutoffTimestamp).forEach(KeptFiles::delete)
 
-            db.notificationDao().deleteOlderThan(cutoffTimestamp)
+            // What is gone from the archive must not stay on the home screen, nor
+            // in a list somebody has open.
+            if (db.notificationDao().deleteOlderThan(cutoffTimestamp) > 0) {
+                NotificationEvents.emit(NotificationEvents.UPDATED)
+                NotificationWidgetProvider.requestUpdate(applicationContext)
+            }
 
             Result.success()
         } catch (e: Exception) {

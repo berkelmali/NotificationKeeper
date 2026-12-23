@@ -111,6 +111,29 @@ class NotificationRepository {
     }
   }
 
+  /// Opens an app. False when it is no longer on this phone.
+  Future<bool> openApp(String packageName) async {
+    try {
+      return await platform.invokeMethod<bool>('openApp', {'packageName': packageName}) ?? false;
+    } on PlatformException catch (e) {
+      debugPrint("Failed to open $packageName: '${e.message}'.");
+      return false;
+    }
+  }
+
+  /// The notification an alert or a widget row was tapped for, if one was. It is
+  /// handed out once.
+  Future<int?> takeOpenRequest() async {
+    try {
+      return await platform.invokeMethod<int>('takeOpenRequest');
+    } on PlatformException catch (e) {
+      debugPrint("Failed to read what to open: '${e.message}'.");
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
   /// Opens Android's notification settings for one app.
   Future<bool> openAppNotificationSettings(String packageName) async {
     try {
@@ -173,15 +196,16 @@ class NotificationRepository {
     }
   }
 
-  Future<bool> toggleAppMonitoring(String packageName, bool isMonitored) async {
+  /// Switches keeping on or off for one app or many, in one step.
+  Future<bool> setAppsMonitored(Iterable<String> packages, bool isMonitored) async {
     try {
-      final bool? result = await platform.invokeMethod('toggleAppMonitoring', {
-        'packageName': packageName,
+      final bool? result = await platform.invokeMethod('setAppsMonitored', {
+        'packages': packages.toList(),
         'isMonitored': isMonitored,
       });
       return result ?? false;
     } on PlatformException catch (e) {
-      debugPrint("Failed to toggle app: '${e.message}'.");
+      debugPrint("Failed to switch apps: '${e.message}'.");
       return false;
     }
   }
@@ -233,14 +257,16 @@ class NotificationRepository {
     }
   }
 
-  Future<bool> markAsRead(int id) async {
+  /// Marks the notifications with these [ids] read or unread, in one step.
+  Future<bool> setRead(List<int> ids, bool isRead) async {
     try {
-      final bool? result = await platform.invokeMethod('markAsRead', {
-        'id': id,
+      final bool? result = await platform.invokeMethod('setRead', {
+        'ids': ids,
+        'isRead': isRead,
       });
       return result ?? false;
     } on PlatformException catch (e) {
-      debugPrint("Failed to mark as read: '${e.message}'.");
+      debugPrint("Failed to set read: '${e.message}'.");
       return false;
     }
   }

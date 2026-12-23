@@ -55,6 +55,41 @@ class VaultProvider extends ChangeNotifier {
   bool _enrollmentTrip = false;
 
   static const _kBiometric = 'vaultBiometricEnabled';
+  static const _kRelockSeconds = 'vaultRelockSeconds';
+
+  /// Not zero: glancing at another app to type a captured code, or picking a
+  /// backup file, briefly backgrounds this one, and a PIN on every return
+  /// would make the app hostile to its own core use case.
+  static const Duration defaultRelockAfter = Duration(seconds: 30);
+
+  /// What there is to choose from. Zero is for who wants the PIN every time.
+  static const List<Duration> relockChoices = [
+    Duration.zero,
+    defaultRelockAfter,
+    Duration(minutes: 1),
+    Duration(minutes: 5),
+  ];
+
+  /// Whether the lock is over the app right now. The lock itself
+  /// (VaultLockScreen) keeps this up to date, and closes when it is set.
+  final ValueNotifier<bool> locked = ValueNotifier(false);
+
+  /// Whether the lock has the screen, or what follows it: a new PIN after
+  /// "forgot PIN". What an alert was tapped for is shown once that is over.
+  final ValueNotifier<bool> inFront = ValueNotifier(false);
+
+  void lockNow() => locked.value = true;
+
+  /// How long the app may be out of sight before the vault locks again.
+  Duration get relockAfter {
+    final seconds = _prefs?.getInt(_kRelockSeconds);
+    return seconds == null ? defaultRelockAfter : Duration(seconds: seconds);
+  }
+
+  Future<void> setRelockAfter(Duration after) async {
+    await _prefs?.setInt(_kRelockSeconds, after.inSeconds);
+    notifyListeners();
+  }
 
   bool get isLoaded => _service != null;
   bool get hasPin => _service?.hasPin ?? false;
@@ -62,13 +97,27 @@ class VaultProvider extends ChangeNotifier {
   /// Biometric unlock is only ever offered on top of a PIN.
   bool get biometricEnabled => hasPin && _biometricEnabled;
 
-  Duration? get lockoutRemaining => _service?.lockoutRemaining();
+  /// When a wrong PIN was entered, the last one first.
+  List<DateTime> get failures => _service?.failures ?? const [];
+
+  /// Those since the vault was last opened, once.
+  Future<List<DateTime>> takeNewFailures() async => await _service?.takeNewFailures() ?? const [];
+
+  /// How long until the PIN may be tried again, or null when it may be now.
+  Future<Duration?> lockoutRemaining() async => _service?.lockoutRemaining();
 
   Future<void> load() async {
     _prefs = await SharedPreferences.getInstance();
-    _service = VaultService(_prefs!);
+    _service = VaultService(_prefs!, uptime: uptime);
     _biometricEnabled = _prefs!.getBool(_kBiometric) ?? false;
     notifyListeners();
+  }
+
+  Future<Uptime> uptime() async {
+    final uptime = await _invoke<Map<Object?, Object?>>('uptime');
+    // Android always has an answer. Without one the clock has to do.
+    if (uptime == null) return (start: 0, on: Duration(milliseconds: DateTime.now().millisecondsSinceEpoch));
+    return (start: uptime['start']! as int, on: Duration(milliseconds: uptime['on']! as int));
   }
 
   VaultService get _vault {

@@ -14,6 +14,7 @@ class AppSearchField extends StatelessWidget {
   final String hintText;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
+  final bool autofocus;
 
   /// Called after the clear button empties the field.
   final VoidCallback? onCleared;
@@ -26,6 +27,7 @@ class AppSearchField extends StatelessWidget {
     this.onChanged,
     this.onSubmitted,
     this.onCleared,
+    this.autofocus = false,
   });
 
   @override
@@ -35,9 +37,13 @@ class AppSearchField extends StatelessWidget {
       builder: (context, value, _) => TextField(
         controller: controller,
         focusNode: focusNode,
+        autofocus: autofocus,
         textInputAction: TextInputAction.search,
         onChanged: onChanged,
         onSubmitted: onSubmitted,
+        // Or the keyboard would be back whenever a screen that was opened from
+        // here closes.
+        onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
         decoration: InputDecoration(
           hintText: hintText,
           prefixIcon: const Padding(

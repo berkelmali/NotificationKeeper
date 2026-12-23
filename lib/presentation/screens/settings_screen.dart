@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:file_picker/file_picker.dart';
@@ -12,11 +13,21 @@ import '../widgets/pin_pad.dart';
 import '../../data/services/vault_service.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/app_card.dart';
+import '../widgets/settings_tile.dart';
+import 'downloaded_media_screen.dart';
+import 'gallery_screen.dart';
+import 'hidden_apps_screen.dart';
+import 'auto_backup_screen.dart';
+import 'capture_log_screen.dart';
+import 'digest_screen.dart';
+import 'rules_screen.dart';
 import '../../data/repositories/notification_repository.dart';
+import '../../data/repositories/tools_repository.dart';
 import 'package:permission_handler/permission_handler.dart' show openAppSettings;
 import '../../data/services/alert_permission.dart';
 import '../../data/services/device_quirks.dart';
 import '../../data/services/backup_service.dart';
+import '../../domain/models/chat_book.dart';
 import '../../l10n/generated/app_localizations.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -35,7 +46,7 @@ class SettingsScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(Space.page, 0, Space.page, Space.xxl),
             sliver: SliverList.list(
               children: [
-                _SectionHeader(title: l10n.sectionPrivacy),
+                SectionHeader(title: l10n.sectionPrivacy),
                 const _VaultCard(),
                 const SizedBox(height: Space.md),
                 Consumer<SettingsProvider>(
@@ -46,9 +57,9 @@ class SettingsScreen extends StatelessWidget {
                       child: Column(
                         children: [
                           ListTile(
-                            leading: _TileIcon(
+                            leading: TileIcon(
                               Icons.local_fire_department_rounded,
-                              tone: isOn ? _Tone.danger : _Tone.neutral,
+                              tone: isOn ? TileTone.danger : TileTone.neutral,
                             ),
                             title: Text(l10n.codeShredTitle),
                             subtitle: Text(
@@ -67,6 +78,7 @@ class SettingsScreen extends StatelessWidget {
                               ).textTheme.bodySmall?.copyWith(color: context.colors.onSurfaceVariant, height: 1.5),
                             ),
                           ),
+                          const _ClearClipboardSwitch(),
                         ],
                       ),
                     );
@@ -75,15 +87,25 @@ class SettingsScreen extends StatelessWidget {
                 const SizedBox(height: Space.md),
                 AppCard(
                   padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: _SettingsTile(
+                  child: SettingsTile(
                     icon: Icons.notifications_active_rounded,
                     title: l10n.notificationAccessTitle,
                     subtitle: l10n.notificationAccessSubtitle,
                     onTap: () => repo.openNotificationSettings(),
                   ),
                 ),
-                const _XiaomiKeepRunningCard(),
-                _SectionHeader(title: l10n.sectionAlerts),
+                const SizedBox(height: Space.md),
+                AppCard(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: SettingsTile(
+                    icon: Icons.help_outline_rounded,
+                    title: l10n.captureLogTitle,
+                    subtitle: l10n.captureLogSubtitle,
+                    onTap: () => CaptureLogScreen.open(context),
+                  ),
+                ),
+                const _KeepRunningCard(),
+                SectionHeader(title: l10n.sectionAlerts),
                 _KeywordRadarCard(repo: repo),
                 const SizedBox(height: 12),
 
@@ -95,13 +117,13 @@ class SettingsScreen extends StatelessWidget {
                       child: Column(
                         children: [
                           SwitchListTile(
-                            secondary: _TileIcon(
+                            secondary: TileIcon(
                               Icons.notifications_active_rounded,
                               tone: settings.alertsBlocked
-                                  ? _Tone.danger
+                                  ? TileTone.danger
                                   : settings.instantAlertsEnabled
-                                      ? _Tone.active
-                                      : _Tone.neutral,
+                                      ? TileTone.active
+                                      : TileTone.neutral,
                             ),
                             title: Text(l10n.instantAlertsTitle),
                             subtitle: Text(l10n.instantAlertsSubtitle, style: Theme.of(context).textTheme.bodySmall),
@@ -127,9 +149,9 @@ class SettingsScreen extends StatelessWidget {
                       child: Column(
                         children: [
                           SwitchListTile(
-                            secondary: _TileIcon(
+                            secondary: TileIcon(
                               Icons.do_not_disturb_on_rounded,
-                              tone: settings.quietHoursEnabled ? _Tone.warning : _Tone.neutral,
+                              tone: settings.quietHoursEnabled ? TileTone.warning : TileTone.neutral,
                             ),
                             title: Text(l10n.enableQuietHours),
                             subtitle: Text(
@@ -162,7 +184,7 @@ class SettingsScreen extends StatelessWidget {
                           if (settings.quietHoursEnabled) ...[
                             Divider(height: 1, color: context.colors.outlineVariant, indent: 72),
                             ListTile(
-                              leading: const _TileIcon(Icons.bedtime_rounded),
+                              leading: const TileIcon(Icons.bedtime_rounded),
                               title: Text(l10n.startTime),
                               trailing: Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -208,7 +230,7 @@ class SettingsScreen extends StatelessWidget {
                             ),
                             Divider(height: 1, color: context.colors.outlineVariant, indent: 72),
                             ListTile(
-                              leading: const _TileIcon(Icons.wb_sunny_rounded),
+                              leading: const TileIcon(Icons.wb_sunny_rounded),
                               title: Text(l10n.endTime),
                               trailing: Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -299,14 +321,36 @@ class SettingsScreen extends StatelessWidget {
                     );
                   },
                 ),
-                _SectionHeader(title: l10n.sectionPhotos),
-                _PhotoVaultCard(repo: repo),
-                _SectionHeader(title: l10n.sectionStorage),
+                SectionHeader(title: l10n.sectionNoise),
                 AppCard(
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Column(
                     children: [
-                      _SettingsTile(
+                      SettingsTile(
+                        icon: Icons.rule_rounded,
+                        title: l10n.rulesTitle,
+                        subtitle: l10n.rulesSubtitle,
+                        onTap: () => RulesScreen.open(context),
+                      ),
+                      SettingsTile(
+                        icon: Icons.inbox_rounded,
+                        title: l10n.digestTitle,
+                        subtitle: l10n.digestSubtitle,
+                        onTap: () => DigestScreen.open(context),
+                      ),
+                    ],
+                  ),
+                ),
+                SectionHeader(title: l10n.sectionCards),
+                const _CardsCard(),
+                SectionHeader(title: l10n.sectionPhotos),
+                _PhotoVaultCard(repo: repo),
+                SectionHeader(title: l10n.sectionStorage),
+                AppCard(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Column(
+                    children: [
+                      SettingsTile(
                         icon: Icons.cleaning_services_rounded,
                         title: l10n.clearOldNotificationsTitle,
                         subtitle: l10n.clearOldNotificationsSubtitle,
@@ -316,7 +360,7 @@ class SettingsScreen extends StatelessWidget {
                       // Merged from base.apk (BurnerWorker): automatic recurring cleanup
                       Consumer<SettingsProvider>(
                         builder: (context, settings, _) {
-                          return _SettingsTile(
+                          return SettingsTile(
                             icon: Icons.auto_delete_outlined,
                             title: l10n.automaticCleanupTitle,
                             subtitle: settings.retentionDays == 0
@@ -327,7 +371,7 @@ class SettingsScreen extends StatelessWidget {
                         },
                       ),
                       Divider(height: 1, color: context.colors.outlineVariant, indent: 72),
-                      _SettingsTile(
+                      SettingsTile(
                         icon: Icons.file_download_outlined,
                         title: l10n.exportNotificationsTitle,
                         subtitle: l10n.exportNotificationsSubtitle,
@@ -335,7 +379,7 @@ class SettingsScreen extends StatelessWidget {
                       ),
                       Divider(height: 1, color: context.colors.outlineVariant, indent: 72),
                       // Feature 1 (Unique): Clear search history
-                      _SettingsTile(
+                      SettingsTile(
                         icon: Icons.manage_search_rounded,
                         title: l10n.clearSearchHistoryTitle,
                         subtitle: l10n.clearSearchHistorySubtitle,
@@ -347,7 +391,7 @@ class SettingsScreen extends StatelessWidget {
                         },
                       ),
                       Divider(height: 1, color: context.colors.outlineVariant, indent: 72),
-                      _SettingsTile(
+                      SettingsTile(
                         icon: Icons.delete_forever_rounded,
                         title: l10n.deleteAllNotificationsTitle,
                         subtitle: l10n.deleteAllNotificationsSubtitle,
@@ -362,25 +406,32 @@ class SettingsScreen extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Column(
                     children: [
-                      _SettingsTile(
+                      SettingsTile(
                         icon: Icons.backup_outlined,
                         title: l10n.backupNowTitle,
                         subtitle: l10n.backupNowSubtitle,
                         onTap: () => _showBackupDialog(context, repo),
                       ),
                       Divider(height: 1, color: context.colors.outlineVariant, indent: 72),
-                      _SettingsTile(
+                      SettingsTile(
                         icon: Icons.restore_outlined,
                         title: l10n.restoreFromBackupTitle,
                         subtitle: l10n.restoreFromBackupSubtitle,
                         onTap: () => _showRestoreDialog(context, repo),
                       ),
+                      Divider(height: 1, color: context.colors.outlineVariant, indent: 72),
+                      SettingsTile(
+                        icon: Icons.update_rounded,
+                        title: l10n.autoBackupTitle,
+                        subtitle: l10n.autoBackupSubtitle,
+                        onTap: () => AutoBackupScreen.open(context),
+                      ),
                     ],
                   ),
                 ),
-                _SectionHeader(title: l10n.sectionAppearance),
+                SectionHeader(title: l10n.sectionAppearance),
                 const _AppearanceCard(),
-                _SectionHeader(title: l10n.sectionAbout),
+                SectionHeader(title: l10n.sectionAbout),
                 const _AboutCard(),
               ],
             ),
@@ -468,7 +519,10 @@ class SettingsScreen extends StatelessWidget {
               Navigator.pop(ctx);
               final success = await repo.deleteAllNotifications();
               if (context.mounted) {
-                if (success) _reloadArchive(context);
+                if (success) {
+                  context.read<NotificationProvider>().arrangeChats(const ChatBook());
+                  _reloadArchive(context);
+                }
                 ScaffoldMessenger.of(
                   context,
                 ).showSnackBar(SnackBar(content: Text(success ? l10n.allNotificationsDeleted : l10n.failedToDelete)));
@@ -517,10 +571,12 @@ class SettingsScreen extends StatelessWidget {
               final passphrase = passphraseController.text.trim();
               final backupService = BackupService(repo);
               final settingsToKeep = context.read<SettingsProvider>().backupSettings;
+              final chatsToKeep = context.read<NotificationProvider>().book;
               try {
                 final path = await backupService.createBackup(
                   passphrase: passphrase.isEmpty ? null : passphrase,
                   settings: settingsToKeep,
+                  chats: chatsToKeep,
                 );
                 if (context.mounted) {
                   await Share.shareXFiles([XFile(path)], subject: l10n.appTitle);
@@ -588,6 +644,8 @@ class SettingsScreen extends StatelessWidget {
               }
               if (context.mounted) {
                 if (restoreResult.isSuccess) {
+                  final archive = context.read<NotificationProvider>();
+                  archive.arrangeChats(archive.book.plus(restoreResult.chats));
                   _reloadArchive(context);
                   // The backup switched its kept apps back on.
                   context.read<AppListProvider>().fetchApps();
@@ -729,20 +787,39 @@ class SettingsScreen extends StatelessWidget {
   }
 }
 
-class _SectionHeader extends StatelessWidget {
-  final String title;
-  const _SectionHeader({required this.title});
+/// What the app can put together from several notifications. Off until chosen.
+class _CardsCard extends StatelessWidget {
+  const _CardsCard();
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      header: true,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(Space.xs, Space.xl, Space.xs, Space.sm),
-        child: Text(
-          title,
-          style: context.text.titleSmall?.copyWith(color: context.colors.primary, fontWeight: FontWeight.w700),
-        ),
+    final l10n = AppLocalizations.of(context)!;
+    final settings = context.watch<SettingsProvider>();
+    return AppCard(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Column(
+        children: [
+          SwitchListTile(
+            secondary: TileIcon(
+              Icons.local_shipping_outlined,
+              tone: settings.parcelsCard ? TileTone.active : TileTone.neutral,
+            ),
+            title: Text(l10n.parcelsTitle),
+            subtitle: Text(l10n.parcelsSubtitle, style: Theme.of(context).textTheme.bodySmall),
+            value: settings.parcelsCard,
+            onChanged: settings.setParcelsCard,
+          ),
+          SwitchListTile(
+            secondary: TileIcon(
+              Icons.payments_outlined,
+              tone: settings.spendingCard ? TileTone.active : TileTone.neutral,
+            ),
+            title: Text(l10n.spendingTitle),
+            subtitle: Text(l10n.spendingSubtitle, style: Theme.of(context).textTheme.bodySmall),
+            value: settings.spendingCard,
+            onChanged: settings.setSpendingCard,
+          ),
+        ],
       ),
     );
   }
@@ -791,6 +868,22 @@ class _AppearanceCard extends StatelessWidget {
               onSelectionChanged: (selection) => settings.setThemeMode(selection.first),
             ),
           ),
+          if (settings.themeMode != ThemeMode.light)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l10n.blackThemeTitle),
+              subtitle: Text(l10n.blackThemeSubtitle),
+              value: settings.blackTheme,
+              onChanged: settings.setBlackTheme,
+            ),
+          if (settings.hasSystemColor)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l10n.wallpaperColorTitle),
+              subtitle: Text(l10n.wallpaperColorSubtitle),
+              value: settings.useWallpaperColor,
+              onChanged: settings.setUseWallpaperColor,
+            ),
           const SizedBox(height: Space.lg),
           Text(l10n.sectionLanguage, style: label),
           const SizedBox(height: Space.sm),
@@ -867,35 +960,6 @@ class _AboutCardState extends State<_AboutCard> {
   }
 }
 
-class _SettingsTile extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  /// Deletes something: the icon and the title turn to the error colour.
-  final bool destructive;
-
-  const _SettingsTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-    this.destructive = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      leading: _TileIcon(icon, tone: destructive ? _Tone.danger : _Tone.neutral),
-      title: Text(title, style: destructive ? TextStyle(color: context.colors.error) : null),
-      subtitle: Text(subtitle),
-      trailing: Icon(Icons.chevron_right_rounded, color: context.colors.onSurfaceVariant),
-      onTap: onTap,
-    );
-  }
-}
-
 /// The snackbar after a restore: what was added and what was already there, or
 /// why nothing was.
 String _restoreMessage(AppLocalizations l10n, BackupRestoreResult result) {
@@ -952,70 +1016,75 @@ class _AlertsBlockedNote extends StatelessWidget {
   }
 }
 
-/// Only on Xiaomi, Redmi and POCO phones: MIUI and HyperOS stop apps without
-/// Autostart in the background, and the notification listener with them -
-/// access stays on, but nothing is delivered any more.
-class _XiaomiKeepRunningCard extends StatefulWidget {
-  const _XiaomiKeepRunningCard();
+/// Empties the clipboard a minute after a code was copied.
+class _ClearClipboardSwitch extends StatefulWidget {
+  const _ClearClipboardSwitch();
 
   @override
-  State<_XiaomiKeepRunningCard> createState() => _XiaomiKeepRunningCardState();
+  State<_ClearClipboardSwitch> createState() => _ClearClipboardSwitchState();
 }
 
-class _XiaomiKeepRunningCardState extends State<_XiaomiKeepRunningCard> {
-  late final Future<bool> _xiaomi = const DeviceQuirks().isXiaomiFamily();
+class _ClearClipboardSwitchState extends State<_ClearClipboardSwitch> {
+  bool _on = false;
+
+  @override
+  void initState() {
+    super.initState();
+    const ToolsRepository().clearClipboard().then((on) {
+      if (mounted) setState(() => _on = on);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    return FutureBuilder<bool>(
-      future: _xiaomi,
-      builder: (context, snapshot) {
-        if (snapshot.data != true) return const SizedBox.shrink();
-        return Padding(
-          padding: const EdgeInsets.only(top: Space.md),
-          child: AppCard(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: _SettingsTile(
-              icon: Icons.battery_charging_full_rounded,
-              title: l10n.keepRunningTitle,
-              subtitle: l10n.keepRunningBody,
-              onTap: openAppSettings,
-            ),
-          ),
-        );
+    return SwitchListTile(
+      secondary: TileIcon(Icons.content_paste_off_rounded, tone: _on ? TileTone.active : TileTone.neutral),
+      title: Text(l10n.clearClipboardTitle),
+      subtitle: Text(l10n.clearClipboardSubtitle, style: context.text.bodySmall),
+      value: _on,
+      onChanged: (on) {
+        setState(() => _on = on);
+        const ToolsRepository().setClearClipboard(on);
       },
     );
   }
 }
 
-/// What a settings row's icon says about its setting.
-enum _Tone { neutral, active, warning, danger }
+/// Only on phones whose maker stops apps in the background, and the
+/// notification listener with them - access stays on, but nothing is delivered
+/// any more. What to change differs by maker.
+class _KeepRunningCard extends StatefulWidget {
+  const _KeepRunningCard();
 
-/// The leading icon of every settings row: one size and shape everywhere, and
-/// a tone - off, on, on-with-a-catch (quiet hours) or destructive. The pairs
-/// are the theme's container colours, so the icon is legible in both themes.
-class _TileIcon extends StatelessWidget {
-  final IconData icon;
-  final _Tone tone;
+  @override
+  State<_KeepRunningCard> createState() => _KeepRunningCardState();
+}
 
-  const _TileIcon(this.icon, {this.tone = _Tone.neutral});
+class _KeepRunningCardState extends State<_KeepRunningCard> {
+  late final Future<PhoneMaker?> _maker = const DeviceQuirks().maker();
 
   @override
   Widget build(BuildContext context) {
-    final cs = context.colors;
-    final tokens = context.tokens;
-    final (background, foreground) = switch (tone) {
-      _Tone.neutral => (cs.surfaceContainerHighest, cs.onSurfaceVariant),
-      _Tone.active => (cs.primaryContainer, cs.onPrimaryContainer),
-      _Tone.warning => (tokens.recalledContainer, tokens.onRecalledContainer),
-      _Tone.danger => (cs.errorContainer, cs.onErrorContainer),
-    };
-    return Container(
-      width: 40,
-      height: 40,
-      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(Radii.md)),
-      child: Icon(icon, size: 22, color: foreground),
+    final l10n = AppLocalizations.of(context)!;
+    return FutureBuilder<PhoneMaker?>(
+      future: _maker,
+      builder: (context, snapshot) {
+        final maker = snapshot.data;
+        if (maker == null) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(top: Space.md),
+          child: AppCard(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: SettingsTile(
+              icon: Icons.battery_charging_full_rounded,
+              title: l10n.keepRunningTitle,
+              subtitle: maker.whatToChange(l10n),
+              onTap: openAppSettings,
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -1066,9 +1135,9 @@ class _KeywordRadarCardState extends State<_KeywordRadarCard> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               ListTile(
-                leading: _TileIcon(
+                leading: TileIcon(
                   Icons.radar_rounded,
-                  tone: settings.priorityKeywords.isEmpty ? _Tone.neutral : _Tone.active,
+                  tone: settings.priorityKeywords.isEmpty ? TileTone.neutral : TileTone.active,
                 ),
                 title: Text(l10n.sectionKeywordRadar),
                 subtitle: Text(l10n.keywordRadarExplanation, style: Theme.of(context).textTheme.bodySmall),
@@ -1123,6 +1192,8 @@ class _PhotoVaultCard extends StatefulWidget {
 
 class _PhotoVaultCardState extends State<_PhotoVaultCard> {
   PhotoStorageStats? _stats;
+  int _folders = 0;
+  int _limit = 0;
 
   @override
   void initState() {
@@ -1132,7 +1203,53 @@ class _PhotoVaultCardState extends State<_PhotoVaultCard> {
 
   Future<void> _loadStats() async {
     final stats = await widget.repo.getPhotoStorageStats();
-    if (mounted) setState(() => _stats = stats);
+    final folders = await _tools.mediaFolders();
+    final limit = await _tools.mediaLimit();
+    if (!mounted) return;
+    setState(() {
+      _stats = stats;
+      _folders = folders.length;
+      _limit = limit;
+    });
+  }
+
+  static const _tools = ToolsRepository();
+
+  String _limitLabel(AppLocalizations l10n, int megabytes) => megabytes == 0
+      ? l10n.mediaLimitNone
+      : megabytes < 1024
+          ? '$megabytes MB'
+          : '${megabytes ~/ 1024} GB';
+
+  Future<void> _pickLimit(AppLocalizations l10n) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final notifications = context.read<NotificationProvider>();
+    final limit = await showDialog<int>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text(l10n.mediaLimitTitle),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Space.xl, 0, Space.xl, Space.sm),
+            child: Text(l10n.mediaLimitBody, style: ctx.text.bodyMedium?.copyWith(color: ctx.colors.onSurfaceVariant)),
+          ),
+          for (final megabytes in const [0, 500, 1024, 2048, 5120])
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: Space.xl),
+              title: Text(_limitLabel(l10n, megabytes)),
+              trailing: megabytes == _limit ? Icon(Icons.check_rounded, color: ctx.colors.primary) : null,
+              onTap: () => Navigator.pop(ctx, megabytes),
+            ),
+        ],
+      ),
+    );
+    if (limit == null) return;
+    final gone = await _tools.setMediaLimit(limit);
+    if (gone > 0) {
+      await notifications.fetchNotifications(silent: true);
+      messenger.showSnackBar(SnackBar(content: Text(l10n.galleryDeleted(gone))));
+    }
+    await _loadStats();
   }
 
   Future<void> _confirmDeleteAll(AppLocalizations l10n) async {
@@ -1174,9 +1291,9 @@ class _PhotoVaultCardState extends State<_PhotoVaultCard> {
           child: Column(
             children: [
               SwitchListTile(
-                secondary: _TileIcon(
+                secondary: TileIcon(
                   Icons.photo_library_rounded,
-                  tone: settings.capturePhotos ? _Tone.active : _Tone.neutral,
+                  tone: settings.capturePhotos ? TileTone.active : TileTone.neutral,
                 ),
                 title: Text(l10n.capturePhotosTitle),
                 subtitle: Text(l10n.capturePhotosSubtitle, style: Theme.of(context).textTheme.bodySmall),
@@ -1186,12 +1303,31 @@ class _PhotoVaultCardState extends State<_PhotoVaultCard> {
                   widget.repo.setCapturePhotos(value);
                 },
               ),
+              SettingsTile(
+                icon: Icons.perm_media_outlined,
+                title: l10n.downloadedMediaTitle,
+                subtitle: _folders == 0 ? l10n.downloadedMediaSubtitle : l10n.downloadedMediaApps(_folders),
+                onTap: () => DownloadedMediaScreen.open(context).then((_) => _loadStats()),
+              ),
               if (stats != null && stats.count > 0)
-                _SettingsTile(
+                SettingsTile(
+                  icon: Icons.collections_outlined,
+                  title: l10n.galleryTitle,
+                  subtitle: l10n.photoStorageUsage(stats.count, stats.formattedSize),
+                  onTap: () => GalleryScreen.open(context).then((_) => _loadStats()),
+                ),
+              SettingsTile(
+                icon: Icons.data_usage_rounded,
+                title: l10n.mediaLimitTitle,
+                subtitle: _limitLabel(l10n, _limit),
+                onTap: () => _pickLimit(l10n),
+              ),
+              if (stats != null && stats.count > 0)
+                SettingsTile(
                   icon: Icons.delete_sweep_rounded,
                   destructive: true,
                   title: l10n.deleteAllPhotosTitle,
-                  subtitle: l10n.photoStorageUsage(stats.count, stats.formattedSize),
+                  subtitle: l10n.deleteAllPhotosSubtitle,
                   onTap: () => _confirmDeleteAll(l10n),
                 ),
               Padding(
@@ -1278,10 +1414,30 @@ class _VaultCardState extends State<_VaultCard> with WidgetsBindingObserver {
       _snack(l10n.vaultSetupDone);
       return;
     }
+    final archive = context.read<NotificationProvider>();
     if (vault.hasPin && !await _confirmPin()) return;
     await vault.disable();
     await settings.setBiometricLockEnabled(false);
+    // Without a PIN there is nothing to keep them behind.
+    if (archive.hiddenApps.isNotEmpty) await archive.setHiddenApps({});
     if (mounted) _snack(l10n.vaultTurnedOff);
+  }
+
+  Future<void> _hiddenApps() async {
+    if (await _confirmPin() && mounted) await HiddenAppsScreen.open(context);
+  }
+
+  void _showFailures(List<DateTime> failures) {
+    final l10n = AppLocalizations.of(context)!;
+    final format = DateFormat.yMMMMd(Localizations.localeOf(context).toString()).add_Hms();
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.vaultFailuresTitle),
+        content: SingleChildScrollView(child: Text([for (final at in failures) format.format(at)].join('\n'))),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l10n.closeAction))],
+      ),
+    );
   }
 
   Future<void> _changePin() async {
@@ -1289,6 +1445,32 @@ class _VaultCardState extends State<_VaultCard> with WidgetsBindingObserver {
     if (!await _confirmPin() || !mounted) return;
     final changed = await VaultSetupScreen.open(context, mode: VaultSetupMode.change);
     if (changed == true && mounted) _snack(l10n.vaultPinChanged);
+  }
+
+  static String _relockLabel(AppLocalizations l10n, Duration after) {
+    if (after == Duration.zero) return l10n.vaultRelockAtOnce;
+    return after.inSeconds < 60 ? l10n.vaultRelockSeconds(after.inSeconds) : l10n.vaultRelockMinutes(after.inMinutes);
+  }
+
+  Future<void> _chooseRelock(VaultProvider vault) async {
+    final l10n = AppLocalizations.of(context)!;
+    final chosen = await showDialog<Duration>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text(l10n.vaultRelockTitle),
+        children: [
+          for (final after in VaultProvider.relockChoices)
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: Space.xl),
+              title: Text(_relockLabel(l10n, after)),
+              trailing: after == vault.relockAfter ? Icon(Icons.check_rounded, color: ctx.colors.primary) : null,
+              selected: after == vault.relockAfter,
+              onTap: () => Navigator.pop(ctx, after),
+            ),
+        ],
+      ),
+    );
+    if (chosen != null) await vault.setRelockAfter(chosen);
   }
 
   Future<void> _toggleBiometric(bool on) async {
@@ -1310,7 +1492,7 @@ class _VaultCardState extends State<_VaultCard> with WidgetsBindingObserver {
     final on = vault.hasPin || settings.biometricLockEnabled;
     final fingerprints = vault.hasPin && _status != null && _status != BiometricStatus.unsupported;
 
-    Widget icon(IconData data, bool active) => _TileIcon(data, tone: active ? _Tone.active : _Tone.neutral);
+    Widget icon(IconData data, bool active) => TileIcon(data, tone: active ? TileTone.active : TileTone.neutral);
 
     return AppCard(
       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -1326,6 +1508,44 @@ class _VaultCardState extends State<_VaultCard> with WidgetsBindingObserver {
             value: on,
             onChanged: _toggleVault,
           ),
+          if (on) ...[
+            ListTile(
+              leading: icon(Icons.lock_clock_rounded, true),
+              title: Text(l10n.vaultRelockTitle),
+              subtitle: Text(
+                _relockLabel(l10n, vault.relockAfter),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => _chooseRelock(vault),
+            ),
+            ListTile(
+              leading: icon(Icons.lock_outline_rounded, true),
+              title: Text(l10n.vaultLockNow),
+              onTap: vault.lockNow,
+            ),
+          ],
+          if (vault.hasPin)
+            ListTile(
+              leading: icon(Icons.visibility_off_outlined, true),
+              title: Text(l10n.hiddenAppsTitle),
+              subtitle: Text(l10n.hiddenAppsSubtitle, style: Theme.of(context).textTheme.bodySmall),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: _hiddenApps,
+            ),
+          if (vault.failures case final failures when vault.hasPin && failures.isNotEmpty)
+            ListTile(
+              leading: icon(Icons.gpp_maybe_outlined, false),
+              title: Text(l10n.vaultFailuresTitle),
+              subtitle: Text(
+                l10n.vaultFailuresLast(
+                  DateFormat.MMMd(Localizations.localeOf(context).toString()).add_Hm().format(failures.first),
+                ),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => _showFailures(failures),
+            ),
           if (vault.hasPin)
             ListTile(
               leading: icon(Icons.pin_rounded, true),

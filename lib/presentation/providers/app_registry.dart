@@ -143,6 +143,8 @@ extension AppRegistryLookup on BuildContext {
     return registry.labelFor(packageName);
   }
 
+  String appLabels(Iterable<String> packageNames) => packageNames.map(appLabel).join(', ');
+
   Uint8List? appIcon(String packageName) {
     final registry = _registry;
     if (registry == null) return null;
