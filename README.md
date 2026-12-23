@@ -8,11 +8,11 @@
 *Built with Flutter, Kotlin, Room DB and Material 3.*
 
 [![CI](https://github.com/berkelmali/NotificationKeeper/actions/workflows/ci.yml/badge.svg)](https://github.com/berkelmali/NotificationKeeper/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-2.2.0-6366F1)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.3.0-6366F1)](CHANGELOG.md)
 [![GitHub License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Dart SDK](https://img.shields.io/badge/Dart%20SDK-%5E3.10.7-02569B?logo=dart)](https://dart.dev)
 [![Kotlin](https://img.shields.io/badge/Kotlin-Android-7F52FF?logo=kotlin)](https://kotlinlang.org)
-[![Room Database](https://img.shields.io/badge/Storage-Room%20DB%20v9-4285F4?logo=sqlite)](https://developer.android.com/training/data-storage/room)
+[![Room Database](https://img.shields.io/badge/Storage-Room%20DB%20v10-4285F4?logo=sqlite)](https://developer.android.com/training/data-storage/room)
 [![Security](https://img.shields.io/badge/Security-AES--256%20%2B%20PIN%20%2B%20Fingerprint-10B981)](#-security--privacy-first-architecture)
 [![Localization](https://img.shields.io/badge/Languages-EN%20%7C%20TR-purple)](#-11-multi-language-support--material-3-design)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/berkelmali/NotificationKeeper/pulls)
@@ -42,7 +42,7 @@ Four tabs, each answering one question:
 | 💬 **Chats** | *What did people write to me?* | Messages grouped by person or group, and app, newest chat first, like a messenger. Each row shows the last message, how many are unread and how many the sender deleted. A search finds the message itself and opens the chat right there. A long press gives a chat a name of your own, merges two chats with one person, pins or hides it. Inside a chat, which can be searched too and shared as text, messages sit in bubbles under day headers, photos and stickers are shown in place, an emoji on its own is drawn large, and a message the sender deleted stays readable, marked with how long after it was sent they deleted it. |
 | 🔔 **Notifications** | *What arrived, from anything?* | The whole archive: search with recent searches, a date range, filters (unread, starred, photos, deleted by sender, tagged, by tag, by app) and the recent codes ribbon. Swipe to delete — with a real undo. |
 | 📱 **Apps** | *Who is making the noise?* | Today's activity compared with yesterday, opening full statistics; *Pop the noise*; and which apps are kept, the loudest first. |
-| ⚙️ **Settings** | *What is kept, who can see it, when am I told?* | Grouped by decision: Privacy (vault, code shredder, notification access), Alerts (keyword radar, quiet hours), Photos and files (downloaded media, gallery, storage limit), Storage (retention, backup), Appearance and About. |
+| ⚙️ **Settings** | *What is kept, who can see it, when am I told?* | Grouped by decision: Privacy (vault, code shredder, notification access), Alerts (keyword radar, quiet hours), Less noise (rules, digest, why something was not kept), Photos and files (downloaded media, gallery, storage limit), Storage (retention, backup), Appearance and About. |
 
 ---
 
@@ -107,13 +107,18 @@ Four tabs, each answering one question:
 - **Per-App Pause**: Stop saving one app for 1, 8 or 24 hours. The phone still shows its notifications; the Apps tab says until when they are not being kept. What came meanwhile stays out afterwards too, even while its notification is still showing.
 - **Quiet Hours (Do Not Disturb)**: Schedule quiet windows where notifications keep being archived but no instant alert popup is raised. Nothing is dropped — Statistics shows how many were captured quietly.
 
+- **Rules**: *Settings > Less noise > Rules* does something with every notification that fits, by app, by words and by time of day: star it, tag it, always alert, keep it and clear it from the phone's shade, hold it for the digest, or do not keep it at all. The screen says how many notifications in the archive a rule fits before it is saved, and ready-made ones for parcels, ads, spending and nights are a start. A verification code, or anything with one of your keywords in it, is never cleared or left out.
+- **Digest**: What rules hold back is told about together, at the times you choose, instead of one sound at a time.
+- **Remind Me**: Any notification can come back in half an hour, tonight, tomorrow or at a time you pick, and once more an hour later with one tap. No exact-alarm permission: it may be a few minutes late.
+- **Why Was It Not Kept?**: What became of the last 200 notifications: kept, app switched off, paused, a progress bar, a group header… Without their texts, in memory only. One that is not even listed there never reached the app.
+
 ### 🧹 8. Automated Data Hygiene & Retention
 - **WorkManager Auto-Cleanup**: Set automated background retention policies (Keep Forever, 3, 7, 30, or 90 days).
 - **Orphan File Cleanup**: Automatically purges obsolete image attachments when older notification records expire.
 - **Starred Means Kept**: Neither automatic cleanup nor *Clear old notifications* ever removes a starred notification — or its photo.
 
 ### 💾 9. Backup, Restore & Export
-- **Encrypted Round-Trip Backups**: Export your entire archive to a portable `.nkbackup` file, together with the kept apps and the settings: Keyword Radar, cleanup, quiet hours, code shredder, photo vault and alerts, and how the chats are named, merged, pinned and hidden. Restoring puts them all back, in Settings too; backups from earlier versions still restore what they carry.
+- **Encrypted Round-Trip Backups**: Export your entire archive to a portable `.nkbackup` file, together with the kept apps and the settings: Keyword Radar, cleanup, quiet hours, code shredder, photo vault and alerts, how the chats are named, merged, pinned and hidden, and the rules. Restoring puts them all back, in Settings too; backups from earlier versions still restore what they carry.
 - **AES-256-CBC Encryption, Authenticated**: Optional passphrase protection, with the keys stretched through PBKDF2-HMAC-SHA256 over a per-file random salt, and an HMAC-SHA256 over the whole file: a backup changed in any way is refused before anything is restored.
 - **No Duplicates**: Restoring the same backup twice — or onto the phone it came from — adds nothing; the message says how many were already there.
 - **Data Export**: Export notification records to **CSV** or **JSON** for external audits or spreadsheets. A cell that a spreadsheet would read as a formula (starting with `=`, `+`, `-` or `@`) is written as plain text, since notification text comes from other apps. Excel opens the CSV with Turkish letters and emoji intact.
@@ -162,7 +167,7 @@ flowchart TD
         NLS -->|OTP & Keyword Parser| NLS
         NLS -->|Recall Radar: flags withdrawn messages| ROOM
         NLS -->|Cache Images| FS[(Internal Storage)]
-        NLS -->|Persist Records| ROOM[(Room DB SQLite v9)]
+        NLS -->|Persist Records| ROOM[(Room DB SQLite v10)]
         
         WM[WorkManager RetentionWorker] -->|Daily Auto-Clean| ROOM
         WM -->|Delete Expired Media| FS
@@ -201,7 +206,7 @@ flowchart TD
 |---|---|
 | **Framework** | [Flutter](https://flutter.dev) (Dart SDK `^3.10.7`) |
 | **Native Android** | Kotlin, Android SDK 34, `NotificationListenerService`, `AppWidgetProvider` |
-| **Local Database** | Native Android **Room ORM** (v9 schema migration pipeline) |
+| **Local Database** | Native Android **Room ORM** (v10 schema migration pipeline) |
 | **Background Tasks** | Android Jetpack **WorkManager** (`androidx.work:work-runtime-ktx`) |
 | **State Management** | [Provider](https://pub.dev/packages/provider) (`^6.1.5`) |
 | **Security & Auth** | [androidx.biometric](https://developer.android.com/jetpack/androidx/releases/biometric) (BiometricPrompt + Keystore), [local_auth](https://pub.dev/packages/local_auth), [encrypt](https://pub.dev/packages/encrypt) (AES-256), [pointycastle](https://pub.dev/packages/pointycastle) (PBKDF2-HMAC-SHA256), [crypto](https://pub.dev/packages/crypto) (SHA-256) |
@@ -300,12 +305,15 @@ NotificationKeeper/
 │       │   │   ├── app/MainActivity.kt                # Platform MethodChannel handler
 │       │   │   ├── apps/AppCatalog.kt                  # Real app names & icons from Android
 │       │   │   ├── data/
-│       │   │   │   ├── database/AppDatabase.kt         # Room DB instance & migration v1-v9
+│       │   │   │   ├── database/AppDatabase.kt         # Room DB instance & migration v1-v10
 │       │   │   │   ├── dao/NotificationDao.kt          # SQLite Data Access Object
 │       │   │   │   └── entity/NotificationEntity.kt    # Notification & Preference entities
 │       │   │   ├── media/DownloadedMedia.kt            # Copies what chat apps download, from the folder picked for it
 │       │   │   ├── media/MediaMatcher.kt               # Which file belongs to which message
 │       │   │   ├── media/KeptFiles.kt                  # The app's own copies, and the room they may take
+│       │   │   ├── rules/Rule.kt                       # What the user wants done with which notifications
+│       │   │   ├── rules/Planner.kt                    # Digests and reminders, one alarm for whatever is next
+│       │   │   ├── service/CaptureLog.kt               # What became of the last notifications, in memory
 │       │   │   ├── service/NotificationListener.kt     # Interceptor + Recall Radar
 │       │   │   ├── service/CodeExtractor.kt            # Finds the one-time code in a message
 │       │   │   ├── service/CaptureMemory.kt            # What was already taken from each notification

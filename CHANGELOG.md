@@ -1622,3 +1622,47 @@ da siliyor. Bu sürüm onları da saklıyor.
 - WhatsApp kapalı kaynak: Klasörlerini ve dosya adlarını dışarıdan biliyorum.
   Emülatörde aynı klasörlere yazan bir taklitle denedim
 - Yedek dosyasında hâlâ yalnızca metin var
+
+---
+
+# Faz 21 — Sürüm 2.3.0: Daha az gürültü
+
+## A. Kurallar
+
+- Ayarlar > Daha az gürültü > Kurallar. Bir kural uygulamaya, kelimelere ve
+  saate bakıyor; boş bırakılan koşul sayılmıyor. Yaptıkları: yıldızla, etiketle,
+  her zaman uyar, sakla ve telefonun bildirimlerinden temizle, özete kadar
+  beklet, hiç saklama
+- Kaydetmeden önce arşivdeki kaç bildirime uyduğunu söylüyor. Kargo, kampanya,
+  harcama ve gece için hazır olanlar var; hiçbiri kendiliğinden açık gelmiyor
+- "kargo" yazınca "kargonuz" ve "kargoya" da bulunuyor, "akarta" ise "kart" ile
+  bulunmuyor
+- Doğrulama kodu olan ya da takip ettiğim kelimelerden birini içeren bildirim
+  asla temizlenmiyor ve dışarıda bırakılmıyor, kural ne derse desin
+- Kurallar yedekle birlikte taşınıyor
+
+## B. Özet
+
+- Kuralların beklettikleri seçtiğim saatlerde (başta 13:00 ve 20:00) tek
+  bildirimde geliyor. Kasa açıkken yalnızca sayısını söylüyor
+
+## C. Hatırlat
+
+- Bir bildirimin ayrıntılarında: 30 dakika sonra, 2 saat sonra, bu akşam, yarın
+  ya da seçilen zaman. Gelince "1 saat sonra" düğmesi var
+- Kesin alarm izni istemiyor, o yüzden birkaç dakika gecikebilir. Telefon
+  yeniden başlasa da kaçan hatırlatma, dinleyici bağlanınca ya da uygulama
+  açılınca geliyor
+
+## D. Neden saklanmadı?
+
+- Son 200 bildirime ne olduğu: saklandı, uygulaması kapalı, duraklatılmış, süren
+  bir iş, grup başlığı… Metinleri tutulmuyor ve kaydedilmiyor. Orada da
+  olmayan bir bildirim uygulamaya hiç ulaşmamış demek
+
+## E. Bilinen sınırlar
+
+- Telefonun bildirimlerinden temizlenen bir mesajı gönderen sonradan silerse bu
+  artık fark edilemiyor. Kural ekranı bunu söylüyor
+- Uygulama temizleyene kadar bildirim bir an görünüyor ve ses çıkarabiliyor;
+  Android buna engel olma imkânı vermiyor
