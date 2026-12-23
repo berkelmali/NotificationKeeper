@@ -703,7 +703,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get filterPhotos => 'Fotoğraflar';
 
   @override
-  String get sectionPhotos => 'Fotoğraflar';
+  String get sectionPhotos => 'Fotoğraflar ve dosyalar';
 
   @override
   String get capturePhotosTitle => 'Mesajlardaki fotoğrafları sakla';
@@ -714,22 +714,22 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String photoStorageUsage(int count, String size) {
-    return '$count fotoğraf · $size';
+    return '$count fotoğraf ve dosya · $size';
   }
 
   @override
   String get photoPrivacyNote =>
-      'Kopyalar bu telefonda gizli olarak, küçültülerek ve konum gibi gizli bilgileri temizlenerek saklanır.';
+      'Kopyalar bu telefonda gizli olarak saklanır. Fotoğraflar küçültülür, konum gibi gizli bilgileri temizlenir.';
 
   @override
-  String get deleteAllPhotosTitle => 'Tüm fotoğrafları sil';
+  String get deleteAllPhotosTitle => 'Tüm fotoğraf ve dosyaları sil';
 
   @override
   String get deleteAllPhotosBody =>
-      'Saklanan tüm fotoğraflar silinecek. Bildirimlerin kendisi arşivde kalır.';
+      'Saklanan tüm fotoğraf, video, sesli mesaj ve belgeler silinecek. Bildirimlerin kendisi arşivde kalır.';
 
   @override
-  String get photosDeleted => 'Fotoğraflar silindi';
+  String get photosDeleted => 'Fotoğraf ve dosyalar silindi';
 
   @override
   String get photoKeptAfterRecall =>
@@ -1340,4 +1340,140 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get chatLinks => 'Bağlantılar';
+
+  @override
+  String get chatVideo => 'Video';
+
+  @override
+  String get fileVoice => 'Sesli mesaj';
+
+  @override
+  String get fileDocument => 'Belge';
+
+  @override
+  String get filePlaying => 'Çalıyor';
+
+  @override
+  String get fileNoApp => 'Bu telefonda bu dosyayı açacak bir uygulama yok';
+
+  @override
+  String get fileNotSaved => 'Kaydedilemedi. Bunun yerine paylaşabilirsin.';
+
+  @override
+  String filesSaved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count dosya telefona kaydedildi',
+      one: 'Telefona kaydedildi',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get fileSaveAction => 'Telefona kaydet';
+
+  @override
+  String fileMatchedByTime(String name) {
+    return '$name. Sohbet uygulamasının klasöründen alındı ve bu mesajla saatine göre eşleştirildi.';
+  }
+
+  @override
+  String get galleryTitle => 'Galeri';
+
+  @override
+  String get galleryVideos => 'Videolar';
+
+  @override
+  String get galleryFiles => 'Ses ve belgeler';
+
+  @override
+  String get galleryEmpty =>
+      'Burada henüz bir şey yok. Saklanan fotoğraf, video, sesli mesaj ve belgeler burada görünür.';
+
+  @override
+  String galleryDeleteTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count dosya silinsin mi?',
+      one: 'Bu dosya silinsin mi?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get galleryDeleteBody =>
+      'Yalnızca fotoğraf veya dosya silinir, mesaj arşivde kalır. Bu geri alınamaz.';
+
+  @override
+  String galleryDeleted(int count) {
+    return '$count dosya silindi';
+  }
+
+  @override
+  String selectedCount(int count) {
+    return '$count seçildi';
+  }
+
+  @override
+  String get downloadedMediaTitle => 'Videolar, sesli mesajlar, belgeler';
+
+  @override
+  String get downloadedMediaSubtitle =>
+      'Kapalı. Sohbet uygulamalarının indirdiklerinin kopyasını sakla';
+
+  @override
+  String downloadedMediaApps(int count) {
+    return '$count uygulama için açık';
+  }
+
+  @override
+  String get downloadedMediaIntro =>
+      'Sohbet uygulamaları videoları, sesli mesajları ve belgeleri bildirime koymaz, kendi klasörüne indirir. O klasörü seçersen bir şey gelir gelmez kopyası burada saklanır; gönderen herkesten silse bile kalır.';
+
+  @override
+  String get downloadedMediaNoApps =>
+      'İndirdiklerini başka bir uygulamanın okuyabileceği yerde tutan bir sohbet uygulaması bulunamadı.';
+
+  @override
+  String get downloadedMediaOff => 'Kapalı';
+
+  @override
+  String get downloadedMediaOn => 'Açık. İndirdiği her şey saklanıyor';
+
+  @override
+  String get downloadedMediaLost => 'Klasör artık okunamıyor. Yeniden aç.';
+
+  @override
+  String get downloadedMediaStepFolder =>
+      'Android\'in klasör seçicisi uygulamanın kendi klasöründe açılır. “Bu klasörü kullan”a, sonra “İzin ver”e dokun.';
+
+  @override
+  String get downloadedMediaStepAuto =>
+      'Yalnızca inen dosyalar saklanabilir. Sohbet uygulamasında otomatik indirmeyi aç. WhatsApp\'ta Ayarlar > Depolama ve veriler altındadır.';
+
+  @override
+  String get downloadedMediaStepTime =>
+      'Dosya mesajıyla saatine göre eşleştirilir. İki sohbete aynı anda dosya gelirse karışabilirler.';
+
+  @override
+  String get downloadedMediaStepPrivate =>
+      'Telefondaki başka hiçbir şey okunamaz, hiçbir şey telefondan çıkmaz. Kendi gönderdiklerin alınmaz.';
+
+  @override
+  String get mediaLimitTitle => 'Fotoğraf ve dosyalar için yer sınırı';
+
+  @override
+  String get mediaLimitBody =>
+      'Sınıra ulaşılınca en eskiler silinir. Yıldızlılar ve gönderenin sildikleri kalır, mesajların kendisi de.';
+
+  @override
+  String get mediaLimitNone => 'Sınır yok';
+
+  @override
+  String get deleteAllPhotosSubtitle => 'Mesajlar kalır';
+
+  @override
+  String get shareAction => 'Paylaş';
 }

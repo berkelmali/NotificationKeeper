@@ -20,6 +20,7 @@ import '../widgets/chat_avatar.dart';
 import '../widgets/chat_menu.dart';
 import '../widgets/code_chip.dart';
 import '../widgets/highlighted_text.dart';
+import '../widgets/kept_file_tile.dart';
 import '../widgets/kept_picture.dart';
 import '../widgets/notification_detail_sheet.dart';
 
@@ -760,6 +761,11 @@ class _Bubble extends StatelessWidget {
                             height: m.hasSeeThroughImage ? 160 : 180,
                           ),
                         ),
+                      ),
+                    if (m.hasFile && !(m.isVideo && m.hasImage))
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: Space.xs),
+                        child: KeptFileTile(notification: m),
                       ),
                     if (before != null)
                       Padding(

@@ -16,6 +16,7 @@ String messageBody(NotificationModel m, AppLocalizations l10n) {
 String messagePreview(NotificationModel m, AppLocalizations l10n) {
   final body = messageBody(m, l10n);
   if (body.isNotEmpty || !m.hasImage) return body;
+  if (m.isVideo) return l10n.chatVideo;
   return m.hasSeeThroughImage ? l10n.chatSticker : l10n.chatPhoto;
 }
 

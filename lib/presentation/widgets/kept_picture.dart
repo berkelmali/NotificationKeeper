@@ -2,8 +2,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../domain/models/notification_model.dart';
 import '../../l10n/generated/app_localizations.dart';
-import '../screens/photo_viewer_screen.dart';
 import '../theme/app_tokens.dart';
+import '../util/kept_media.dart';
 
 /// A picture the photo vault kept, drawn the same way everywhere. A photo fills
 /// its frame, cropped at the edges; a see-through picture - a sticker - is
@@ -46,8 +46,24 @@ class KeptPicture extends StatelessWidget {
   }
 }
 
+/// Over the picture of a video.
+class PlayMark extends StatelessWidget {
+  const PlayMark({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Center(
+        child: DecoratedBox(
+          decoration: BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
+          child: Padding(
+            padding: EdgeInsets.all(Space.sm),
+            child: Icon(Icons.play_arrow_rounded, color: Colors.white, size: 28),
+          ),
+        ),
+      );
+}
+
 /// A [KeptPicture] that opens full screen when tapped, where it zooms, can be
-/// shared, and says when the sender deleted the message.
+/// shared, and says when the sender deleted the message. A video plays.
 class KeptPictureButton extends StatelessWidget {
   final KeptPicture picture;
 
@@ -62,16 +78,22 @@ class KeptPictureButton extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final n = picture.notification;
     final tag = heroTag ?? 'photo-${n.id}';
-    void open() => PhotoViewerScreen.open(context, n, heroTag: tag);
+    void open() => openKept(context, n, heroTag: tag);
     return Semantics(
       button: true,
       image: true,
-      label: n.hasSeeThroughImage ? l10n.chatSticker : l10n.chatPhoto,
+      label: n.isVideo
+          ? l10n.chatVideo
+          : n.hasSeeThroughImage
+              ? l10n.chatSticker
+              : l10n.chatPhoto,
       onTap: open,
       excludeSemantics: true,
       child: GestureDetector(
         onTap: open,
-        child: Hero(tag: tag, child: picture),
+        child: n.isVideo
+            ? Stack(alignment: Alignment.center, children: [picture, const PlayMark()])
+            : Hero(tag: tag, child: picture),
       ),
     );
   }

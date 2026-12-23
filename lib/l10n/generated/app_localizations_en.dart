@@ -704,7 +704,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filterPhotos => 'Photos';
 
   @override
-  String get sectionPhotos => 'Photos';
+  String get sectionPhotos => 'Photos and files';
 
   @override
   String get capturePhotosTitle => 'Keep photos from messages';
@@ -715,22 +715,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String photoStorageUsage(int count, String size) {
-    return '$count photos · $size';
+    return '$count photos and files · $size';
   }
 
   @override
   String get photoPrivacyNote =>
-      'Saved copies are stored privately on this phone, resized, with location and other hidden data removed.';
+      'Copies are stored privately on this phone. Photos are made smaller, and their location and other hidden data removed.';
 
   @override
-  String get deleteAllPhotosTitle => 'Delete all photos';
+  String get deleteAllPhotosTitle => 'Delete all photos and files';
 
   @override
   String get deleteAllPhotosBody =>
-      'Every stored photo will be removed. The notifications themselves stay in the archive.';
+      'Every stored photo, video, voice message and document will be removed. The notifications themselves stay in the archive.';
 
   @override
-  String get photosDeleted => 'Photos deleted';
+  String get photosDeleted => 'Photos and files deleted';
 
   @override
   String get photoKeptAfterRecall =>
@@ -1414,4 +1414,153 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatLinks => 'Links';
+
+  @override
+  String get chatVideo => 'Video';
+
+  @override
+  String get fileVoice => 'Voice message';
+
+  @override
+  String get fileDocument => 'Document';
+
+  @override
+  String get filePlaying => 'Playing';
+
+  @override
+  String get fileNoApp => 'No app on this phone can open this file';
+
+  @override
+  String get fileNotSaved => 'Could not be saved. You can share it instead.';
+
+  @override
+  String filesSaved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files saved to the phone',
+      one: 'Saved to the phone',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get fileSaveAction => 'Save to phone';
+
+  @override
+  String fileMatchedByTime(String name) {
+    return '$name. Taken from the chat app\'s folder and matched to this message by its time.';
+  }
+
+  @override
+  String get galleryTitle => 'Gallery';
+
+  @override
+  String get galleryVideos => 'Videos';
+
+  @override
+  String get galleryFiles => 'Voice and documents';
+
+  @override
+  String get galleryEmpty =>
+      'Nothing here yet. Photos, videos, voice messages and documents that are kept appear here.';
+
+  @override
+  String galleryDeleteTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Delete $count files?',
+      one: 'Delete this file?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get galleryDeleteBody =>
+      'Only the photo or file is deleted. The message stays in the archive. This cannot be undone.';
+
+  @override
+  String galleryDeleted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files deleted',
+      one: '1 file deleted',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String selectedCount(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get downloadedMediaTitle => 'Videos, voice messages, documents';
+
+  @override
+  String get downloadedMediaSubtitle =>
+      'Off. Keep a copy of what chat apps download';
+
+  @override
+  String downloadedMediaApps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'On for $count apps',
+      one: 'On for 1 app',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get downloadedMediaIntro =>
+      'Chat apps leave videos, voice messages and documents out of their notifications. They download them to a folder of their own. Choose that folder, and a copy is kept here as soon as something arrives, even if the sender deletes it for everyone.';
+
+  @override
+  String get downloadedMediaNoApps =>
+      'No chat app was found that keeps its downloads where another app may read them.';
+
+  @override
+  String get downloadedMediaOff => 'Off';
+
+  @override
+  String get downloadedMediaOn => 'On. Everything it downloads is kept';
+
+  @override
+  String get downloadedMediaLost =>
+      'The folder can no longer be read. Turn this on again.';
+
+  @override
+  String get downloadedMediaStepFolder =>
+      'Android\'s folder picker opens at the app\'s own folder. Tap “Use this folder”, then “Allow”.';
+
+  @override
+  String get downloadedMediaStepAuto =>
+      'Only what is downloaded can be kept. Turn on automatic download in the chat app. In WhatsApp it is under Settings > Storage and data.';
+
+  @override
+  String get downloadedMediaStepTime =>
+      'A file is matched to its message by its time. If two chats get one at the same moment, they can be mixed up.';
+
+  @override
+  String get downloadedMediaStepPrivate =>
+      'Nothing else on the phone can be read, and nothing leaves it. What you send yourself is left out.';
+
+  @override
+  String get mediaLimitTitle => 'Storage limit for photos and files';
+
+  @override
+  String get mediaLimitBody =>
+      'When it is reached, the oldest go first. What is starred or was deleted by its sender stays, and so do the messages.';
+
+  @override
+  String get mediaLimitNone => 'No limit';
+
+  @override
+  String get deleteAllPhotosSubtitle => 'The messages stay';
+
+  @override
+  String get shareAction => 'Share';
 }

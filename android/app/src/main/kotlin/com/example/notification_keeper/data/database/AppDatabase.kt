@@ -11,7 +11,7 @@ import com.example.notification_keeper.data.dao.NotificationDao
 import com.example.notification_keeper.data.entity.AppPreferenceEntity
 import com.example.notification_keeper.data.entity.NotificationEntity
 
-@Database(entities = [NotificationEntity::class, AppPreferenceEntity::class], version = 8, exportSchema = false)
+@Database(entities = [NotificationEntity::class, AppPreferenceEntity::class], version = 9, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun notificationDao(): NotificationDao
     abstract fun appPreferenceDao(): AppPreferenceDao
@@ -99,6 +99,16 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // Videos, voice messages and documents, and reminders.
+        private val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE notifications ADD COLUMN attachmentPath TEXT DEFAULT NULL")
+                db.execSQL("ALTER TABLE notifications ADD COLUMN attachmentType TEXT DEFAULT NULL")
+                db.execSQL("ALTER TABLE notifications ADD COLUMN attachmentName TEXT DEFAULT NULL")
+                db.execSQL("ALTER TABLE notifications ADD COLUMN remindAt INTEGER DEFAULT NULL")
+            }
+        }
+
         /**
          * Up to 2.0.5 the Code Shredder took the digits out of the chat's name
          * too, so the codes of every short number ended up in one chat called
@@ -139,7 +149,7 @@ abstract class AppDatabase : RoomDatabase() {
             Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "notification_keeper_database")
                 .addMigrations(
                     MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7,
-                    MIGRATION_7_8,
+                    MIGRATION_7_8, MIGRATION_8_9,
                 )
                 // Every upgrade path has a migration above. A missing one must
                 // fail loudly in testing, not wipe someone's archive: only a

@@ -1331,7 +1331,7 @@ abstract class AppLocalizations {
   /// No description provided for @sectionPhotos.
   ///
   /// In en, this message translates to:
-  /// **'Photos'**
+  /// **'Photos and files'**
   String get sectionPhotos;
 
   /// No description provided for @capturePhotosTitle.
@@ -1349,31 +1349,31 @@ abstract class AppLocalizations {
   /// No description provided for @photoStorageUsage.
   ///
   /// In en, this message translates to:
-  /// **'{count} photos · {size}'**
+  /// **'{count} photos and files · {size}'**
   String photoStorageUsage(int count, String size);
 
   /// No description provided for @photoPrivacyNote.
   ///
   /// In en, this message translates to:
-  /// **'Saved copies are stored privately on this phone, resized, with location and other hidden data removed.'**
+  /// **'Copies are stored privately on this phone. Photos are made smaller, and their location and other hidden data removed.'**
   String get photoPrivacyNote;
 
   /// No description provided for @deleteAllPhotosTitle.
   ///
   /// In en, this message translates to:
-  /// **'Delete all photos'**
+  /// **'Delete all photos and files'**
   String get deleteAllPhotosTitle;
 
   /// No description provided for @deleteAllPhotosBody.
   ///
   /// In en, this message translates to:
-  /// **'Every stored photo will be removed. The notifications themselves stay in the archive.'**
+  /// **'Every stored photo, video, voice message and document will be removed. The notifications themselves stay in the archive.'**
   String get deleteAllPhotosBody;
 
   /// No description provided for @photosDeleted.
   ///
   /// In en, this message translates to:
-  /// **'Photos deleted'**
+  /// **'Photos and files deleted'**
   String get photosDeleted;
 
   /// No description provided for @photoKeptAfterRecall.
@@ -2359,6 +2359,210 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Links'**
   String get chatLinks;
+
+  /// No description provided for @chatVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Video'**
+  String get chatVideo;
+
+  /// No description provided for @fileVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice message'**
+  String get fileVoice;
+
+  /// No description provided for @fileDocument.
+  ///
+  /// In en, this message translates to:
+  /// **'Document'**
+  String get fileDocument;
+
+  /// No description provided for @filePlaying.
+  ///
+  /// In en, this message translates to:
+  /// **'Playing'**
+  String get filePlaying;
+
+  /// No description provided for @fileNoApp.
+  ///
+  /// In en, this message translates to:
+  /// **'No app on this phone can open this file'**
+  String get fileNoApp;
+
+  /// No description provided for @fileNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not be saved. You can share it instead.'**
+  String get fileNotSaved;
+
+  /// No description provided for @filesSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Saved to the phone} other{{count} files saved to the phone}}'**
+  String filesSaved(int count);
+
+  /// No description provided for @fileSaveAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to phone'**
+  String get fileSaveAction;
+
+  /// No description provided for @fileMatchedByTime.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}. Taken from the chat app\'s folder and matched to this message by its time.'**
+  String fileMatchedByTime(String name);
+
+  /// No description provided for @galleryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Gallery'**
+  String get galleryTitle;
+
+  /// No description provided for @galleryVideos.
+  ///
+  /// In en, this message translates to:
+  /// **'Videos'**
+  String get galleryVideos;
+
+  /// No description provided for @galleryFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice and documents'**
+  String get galleryFiles;
+
+  /// No description provided for @galleryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing here yet. Photos, videos, voice messages and documents that are kept appear here.'**
+  String get galleryEmpty;
+
+  /// No description provided for @galleryDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Delete this file?} other{Delete {count} files?}}'**
+  String galleryDeleteTitle(int count);
+
+  /// No description provided for @galleryDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the photo or file is deleted. The message stays in the archive. This cannot be undone.'**
+  String get galleryDeleteBody;
+
+  /// No description provided for @galleryDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file deleted} other{{count} files deleted}}'**
+  String galleryDeleted(int count);
+
+  /// No description provided for @selectedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String selectedCount(int count);
+
+  /// No description provided for @downloadedMediaTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Videos, voice messages, documents'**
+  String get downloadedMediaTitle;
+
+  /// No description provided for @downloadedMediaSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Off. Keep a copy of what chat apps download'**
+  String get downloadedMediaSubtitle;
+
+  /// No description provided for @downloadedMediaApps.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{On for 1 app} other{On for {count} apps}}'**
+  String downloadedMediaApps(int count);
+
+  /// No description provided for @downloadedMediaIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat apps leave videos, voice messages and documents out of their notifications. They download them to a folder of their own. Choose that folder, and a copy is kept here as soon as something arrives, even if the sender deletes it for everyone.'**
+  String get downloadedMediaIntro;
+
+  /// No description provided for @downloadedMediaNoApps.
+  ///
+  /// In en, this message translates to:
+  /// **'No chat app was found that keeps its downloads where another app may read them.'**
+  String get downloadedMediaNoApps;
+
+  /// No description provided for @downloadedMediaOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get downloadedMediaOff;
+
+  /// No description provided for @downloadedMediaOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On. Everything it downloads is kept'**
+  String get downloadedMediaOn;
+
+  /// No description provided for @downloadedMediaLost.
+  ///
+  /// In en, this message translates to:
+  /// **'The folder can no longer be read. Turn this on again.'**
+  String get downloadedMediaLost;
+
+  /// No description provided for @downloadedMediaStepFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Android\'s folder picker opens at the app\'s own folder. Tap “Use this folder”, then “Allow”.'**
+  String get downloadedMediaStepFolder;
+
+  /// No description provided for @downloadedMediaStepAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Only what is downloaded can be kept. Turn on automatic download in the chat app. In WhatsApp it is under Settings > Storage and data.'**
+  String get downloadedMediaStepAuto;
+
+  /// No description provided for @downloadedMediaStepTime.
+  ///
+  /// In en, this message translates to:
+  /// **'A file is matched to its message by its time. If two chats get one at the same moment, they can be mixed up.'**
+  String get downloadedMediaStepTime;
+
+  /// No description provided for @downloadedMediaStepPrivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing else on the phone can be read, and nothing leaves it. What you send yourself is left out.'**
+  String get downloadedMediaStepPrivate;
+
+  /// No description provided for @mediaLimitTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage limit for photos and files'**
+  String get mediaLimitTitle;
+
+  /// No description provided for @mediaLimitBody.
+  ///
+  /// In en, this message translates to:
+  /// **'When it is reached, the oldest go first. What is starred or was deleted by its sender stays, and so do the messages.'**
+  String get mediaLimitBody;
+
+  /// No description provided for @mediaLimitNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No limit'**
+  String get mediaLimitNone;
+
+  /// No description provided for @deleteAllPhotosSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The messages stay'**
+  String get deleteAllPhotosSubtitle;
+
+  /// No description provided for @shareAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get shareAction;
 }
 
 class _AppLocalizationsDelegate

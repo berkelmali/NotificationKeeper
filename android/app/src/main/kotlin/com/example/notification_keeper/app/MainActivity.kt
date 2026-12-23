@@ -25,8 +25,8 @@ import com.example.notification_keeper.data.entity.AppPreferenceEntity
 import com.example.notification_keeper.data.entity.NotificationEntity
 import com.example.notification_keeper.data.restore.NotificationKey
 import com.example.notification_keeper.data.restore.RestoreDedup
+import com.example.notification_keeper.media.KeptFiles
 import com.example.notification_keeper.service.EditHistory
-import com.example.notification_keeper.service.NotificationImageStore
 import com.example.notification_keeper.service.NotificationEvents
 import com.example.notification_keeper.service.NotificationListener
 import com.example.notification_keeper.service.OpenRequest
@@ -53,6 +53,9 @@ class MainActivity: FlutterFragmentActivity() {
     private val CHANNEL = "com.example.notification_keeper/notifications"
     // Supervised, so one call that fails cannot stop every later one.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    /** Everything newer than 2.1, in a class of its own. */
+    private val tools = ToolsChannel(this, scope)
 
     /** The notification an alert or a widget row was tapped for, until the app shows it. */
     private var openRequest: Long? = null
@@ -104,6 +107,11 @@ class MainActivity: FlutterFragmentActivity() {
         OpenRequest.take(intent)?.let { openRequest = it }
     }
 
+    override fun onStop() {
+        super.onStop()
+        tools.stopPlaying()
+    }
+
     override fun onStart() {
         super.onStart()
         // An export or a backup shared a while ago has been read by now.
@@ -125,6 +133,10 @@ class MainActivity: FlutterFragmentActivity() {
         // Live updates: the listener service pushes "the archive changed" here.
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, NotificationEvents.CHANNEL)
             .setStreamHandler(NotificationEvents.streamHandler)
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, ToolsChannel.NAME)
+            .also { tools.channel = it }
+            .setMethodCallHandler(tools)
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
@@ -279,8 +291,7 @@ class MainActivity: FlutterFragmentActivity() {
                                 val db = AppDatabase.getDatabase(applicationContext)
                                 // BUG FIX: deleting a single row left its cached image
                                 // file behind forever - only bulk deletes cleaned up.
-                                db.notificationDao().getById(id)?.imagePath
-                                    ?.let { path -> try { File(path).delete() } catch (e: Exception) {} }
+                                db.notificationDao().getById(id)?.let(KeptFiles::delete)
                                 db.notificationDao().deleteById(id)
                                 // The widget may be showing exactly this one.
                                 NotificationWidgetProvider.requestUpdate(applicationContext)
@@ -306,11 +317,7 @@ class MainActivity: FlutterFragmentActivity() {
                                 val cal = Calendar.getInstance().apply {
                                     add(Calendar.DAY_OF_YEAR, -days)
                                 }
-                                // New feature: clean up orphaned image files too (see imagePath)
-                                val withImages = db.notificationDao().getOlderThanWithImages(cal.timeInMillis)
-                                withImages.forEach { entity ->
-                                    entity.imagePath?.let { path -> try { File(path).delete() } catch (e: Exception) {} }
-                                }
+                                db.notificationDao().getOlderThanWithFiles(cal.timeInMillis).forEach(KeptFiles::delete)
                                 db.notificationDao().deleteOlderThan(cal.timeInMillis)
                                 com.example.notification_keeper.widget.NotificationWidgetProvider.requestUpdate(applicationContext)
                                 withContext(Dispatchers.Main) {
@@ -331,10 +338,7 @@ class MainActivity: FlutterFragmentActivity() {
                         try {
                             val db = AppDatabase.getDatabase(applicationContext)
                             db.notificationDao().deleteAll()
-                            // New feature: also clear the saved images folder
-                            try {
-                                File(applicationContext.filesDir, "notification_images").deleteRecursively()
-                            } catch (e: Exception) { /* non-fatal */ }
+                            KeptFiles.deleteAll(applicationContext)
                             // All of it means the copies that were shared, too.
                             ExportCleanup.run(cacheDir, System.currentTimeMillis(), olderThanMs = 0)
                             com.example.notification_keeper.widget.NotificationWidgetProvider.requestUpdate(applicationContext)
@@ -776,7 +780,7 @@ class MainActivity: FlutterFragmentActivity() {
                 }
                 "getPhotoStorageStats" -> {
                     scope.launch(Dispatchers.IO) {
-                        val (count, bytes) = NotificationImageStore(applicationContext).stats()
+                        val (count, bytes) = KeptFiles.stats(applicationContext)
                         withContext(Dispatchers.Main) {
                             result.success(mapOf("count" to count, "bytes" to bytes))
                         }
@@ -785,8 +789,8 @@ class MainActivity: FlutterFragmentActivity() {
                 "deleteAllPhotos" -> {
                     scope.launch(Dispatchers.IO) {
                         try {
-                            NotificationImageStore(applicationContext).deleteAll()
-                            AppDatabase.getDatabase(applicationContext).notificationDao().clearAllImagePaths()
+                            KeptFiles.deleteAll(applicationContext)
+                            AppDatabase.getDatabase(applicationContext).notificationDao().clearAllFiles()
                             withContext(Dispatchers.Main) { result.success(true) }
                         } catch (e: Exception) {
                             withContext(Dispatchers.Main) { result.error("DB_ERROR", e.message, null) }
@@ -950,7 +954,11 @@ class MainActivity: FlutterFragmentActivity() {
             "recalledAt" to recalledAt,
             "codeShredded" to codeShredded,
             "isOwn" to isOwn,
-            "earlierText" to earlierText
+            "earlierText" to earlierText,
+            "attachmentPath" to attachmentPath,
+            "attachmentType" to attachmentType,
+            "attachmentName" to attachmentName,
+            "remindAt" to remindAt
         )
     }
 }

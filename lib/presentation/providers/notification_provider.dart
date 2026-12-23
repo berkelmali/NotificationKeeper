@@ -388,7 +388,7 @@ class NotificationProvider extends ChangeNotifier {
       filtered = filtered.where((n) => n.isRecalled).toList();
     } else if (_filterMode == 'photos') {
       // Photo vault: only notifications that carried a picture
-      filtered = filtered.where((n) => n.hasImage).toList();
+      filtered = filtered.where((n) => n.hasImage || n.hasFile).toList();
     }
 
     // Filter by specific tag

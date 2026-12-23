@@ -18,6 +18,8 @@ import 'package:app/presentation/screens/archive_screen.dart';
 import 'package:app/presentation/screens/chat_photos_screen.dart';
 import 'package:app/presentation/screens/conversation_screen.dart';
 import 'package:app/presentation/screens/conversations_screen.dart';
+import 'package:app/presentation/screens/downloaded_media_screen.dart';
+import 'package:app/presentation/screens/gallery_screen.dart';
 import 'package:app/presentation/screens/merge_chat_screen.dart';
 import 'package:app/presentation/screens/settings_screen.dart';
 import 'package:app/presentation/screens/statistics_screen.dart';
@@ -51,6 +53,8 @@ void main() {
     String? tags,
     bool own = false,
     String? earlier,
+    String? file,
+    String? type,
   }) =>
       {
         'id': id,
@@ -70,6 +74,8 @@ void main() {
         'recalledAt': recalledAfter == null ? null : ago(age - recalledAfter),
         'isOwn': own,
         'earlierText': earlier,
+        'attachmentPath': file,
+        'attachmentType': type,
       };
 
   final notifications = [
@@ -89,6 +95,8 @@ void main() {
     row(9, 'com.whatsapp', 'Can', 'Dokuzda gelirim', age: const Duration(minutes: 20), earlier: 'Sekizde gelirim'),
     row(10, 'com.whatsapp', 'Can', 'Tamam, bekliyorum', age: const Duration(minutes: 19), sender: 'Siz', own: true,
         read: true),
+    row(11, 'com.whatsapp', 'Aile: Babam', '🎤 Sesli mesaj (0:05)', age: const Duration(minutes: 6), sender: 'Babam',
+        file: '/none/voice.opus', type: 'audio/ogg', recalledAfter: const Duration(seconds: 40)),
   ];
 
   setUp(() {
@@ -214,6 +222,8 @@ void main() {
     'A chat opened at one message': () =>
         const ConversationScreen(packageName: 'com.whatsapp', title: 'Mehmet', messageId: 2),
     'The photos of a chat': () => const ChatPhotosScreen(packageName: 'com.whatsapp', title: 'Aile'),
+    'The gallery': () => const GalleryScreen(),
+    'Downloaded media': () => const DownloadedMediaScreen(),
     'Notifications': () => const ArchiveScreen(),
     'Apps': () => const AppsScreen(),
     'Statistics': () => const StatisticsScreen(),

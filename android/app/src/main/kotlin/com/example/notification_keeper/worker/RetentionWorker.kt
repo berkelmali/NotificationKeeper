@@ -4,9 +4,9 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.example.notification_keeper.data.database.AppDatabase
+import com.example.notification_keeper.media.KeptFiles
 import com.example.notification_keeper.service.NotificationEvents
 import com.example.notification_keeper.widget.NotificationWidgetProvider
-import java.io.File
 import java.util.concurrent.TimeUnit
 
 /**
@@ -35,18 +35,8 @@ class RetentionWorker(appContext: Context, workerParams: WorkerParameters) :
             val cutoffTimestamp = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(retentionDays.toLong())
             val db = AppDatabase.getDatabase(applicationContext)
 
-            // New feature: delete orphaned image files for rows we're about to remove,
-            // so saved attachment images (see imagePath) don't pile up forever.
-            val withImages = db.notificationDao().getOlderThanWithImages(cutoffTimestamp)
-            withImages.forEach { entity ->
-                entity.imagePath?.let { path ->
-                    try {
-                        File(path).delete()
-                    } catch (e: Exception) {
-                        // Non-fatal - the DB row will still be cleaned up below
-                    }
-                }
-            }
+            // Their photos and files go with them, or they would pile up forever.
+            db.notificationDao().getOlderThanWithFiles(cutoffTimestamp).forEach(KeptFiles::delete)
 
             // What is gone from the archive must not stay on the home screen, nor
             // in a list somebody has open.

@@ -16,6 +16,7 @@ import '../widgets/notification_card.dart';
 import '../widgets/notification_detail_sheet.dart';
 import '../widgets/recent_codes_widget.dart';
 import '../widgets/shimmer_loading.dart';
+import 'gallery_screen.dart';
 
 /// Notifications: everything kept, newest first, grouped by day - with search
 /// (and its history), a date range, filters and the latest codes on top.
@@ -117,6 +118,12 @@ class _ArchiveScreenState extends State<ArchiveScreen> with AutomaticKeepAliveCl
               title: Text(l10n.navNotifications),
               actions: [
                 MarkReadButton(shown: provider.notifications),
+                if (provider.allNotifications.any((n) => n.hasImage || n.hasFile))
+                  IconButton(
+                    tooltip: l10n.galleryTitle,
+                    icon: const Icon(Icons.photo_library_outlined),
+                    onPressed: () => GalleryScreen.open(context),
+                  ),
                 IconButton(
                   tooltip: l10n.filterByDateRange,
                   icon: Icon(range != null ? Icons.date_range_rounded : Icons.date_range_outlined),
@@ -263,7 +270,7 @@ class _Filters extends StatelessWidget {
       ('all', l10n.filterAll, Icons.inbox_outlined),
       ('unread', l10n.statUnread, Icons.mark_email_unread_outlined),
       ('starred', l10n.statStarred, Icons.star_outline_rounded),
-      if (provider.allNotifications.any((n) => n.hasImage)) ('photos', l10n.filterPhotos, Icons.photo_outlined),
+      if (provider.allNotifications.any((n) => n.hasImage || n.hasFile)) ('photos', l10n.filterPhotos, Icons.photo_outlined),
       if (provider.allNotifications.any((n) => n.isRecalled)) ('recalled', l10n.filterRecalled, Icons.undo_rounded),
       ('tagged', l10n.filterTagged, Icons.label_outline_rounded),
     ];

@@ -5,6 +5,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../providers/app_registry.dart';
 import '../theme/app_tokens.dart';
 import 'app_icon_widget.dart';
+import 'kept_file_tile.dart';
 import 'kept_picture.dart';
 
 /// One notification in the archive, as a list row: the app's icon, the title
@@ -156,6 +157,10 @@ class NotificationCard extends StatelessWidget {
                       if (n.hasImage) ...[
                         const SizedBox(height: Space.sm),
                         KeptPicture(notification: n, height: 96),
+                      ],
+                      if (n.hasFile && !(n.isVideo && n.hasImage)) ...[
+                        const SizedBox(height: Space.sm),
+                        KeptFileTile(notification: n),
                       ],
                       const SizedBox(height: Space.sm),
                       Wrap(

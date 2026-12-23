@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../domain/models/notification_model.dart';
 import '../theme/app_tokens.dart';
+import '../util/kept_media.dart';
 import '../../l10n/generated/app_localizations.dart';
 
 /// Full-screen view of a photo kept by the photo vault.
@@ -153,6 +154,11 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen>
                       onPressed: () => Navigator.of(context).pop(),
                     ),
                     const Spacer(),
+                    IconButton(
+                      tooltip: l10n.fileSaveAction,
+                      icon: const Icon(Icons.download_rounded, color: Colors.white),
+                      onPressed: () => saveKept(context, [n]),
+                    ),
                     IconButton(
                       tooltip: l10n.sharePhoto,
                       icon: const Icon(Icons.ios_share_rounded, color: Colors.white),

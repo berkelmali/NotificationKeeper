@@ -13,8 +13,10 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
+import androidx.annotation.RequiresApi
 import java.io.File
 import java.io.FileOutputStream
+import java.nio.ByteBuffer
 import java.util.UUID
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -70,6 +72,13 @@ class NotificationImageStore(private val context: Context) {
         return message.getParcelable<Uri>(KEY_DATA_URI) != null
     }
 
+    /** Where the file of this one chat message is, when it is not a picture: a voice message, a video. */
+    fun fileOf(message: Bundle): Pair<Uri, String>? {
+        val type = message.getString(KEY_DATA_TYPE)?.takeIf { "/" in it && !it.startsWith("image/") } ?: return null
+        @Suppress("DEPRECATION")
+        return message.getParcelable<Uri>(KEY_DATA_URI)?.let { it to type }
+    }
+
     /**
      * Whether the notification itself shows a picture (BigPictureStyle). The
      * extras are there but null while an app is still loading the picture.
@@ -106,16 +115,35 @@ class NotificationImageStore(private val context: Context) {
         }
     }
 
+    /** Keeps a picture that a chat app downloaded, like one from a notification. */
+    fun keep(picture: ByteArray): String? = try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            keep(decode(ImageDecoder.createSource(ByteBuffer.wrap(picture))))
+        } else {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(picture, 0, picture.size, bounds)
+            val options = BitmapFactory.Options().apply { inSampleSize = sampleSizeFor(bounds.outWidth, bounds.outHeight) }
+            BitmapFactory.decodeByteArray(picture, 0, picture.size, options)?.let(::keep)
+        }
+    } catch (e: Exception) {
+        Log.w(TAG, "Could not read a downloaded photo: ${e.message}")
+        null
+    }
+
+    fun keep(picture: Bitmap): String? = save(picture)
+
+    @RequiresApi(Build.VERSION_CODES.P)
+    private fun decode(source: ImageDecoder.Source): Bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+        val (w, h) = info.size.width to info.size.height
+        val scale = MAX_DIMENSION.toFloat() / max(w, h)
+        if (scale < 1f) decoder.setTargetSize((w * scale).roundToInt(), (h * scale).roundToInt())
+        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+    }
+
     private fun decodeUri(uri: Uri): Bitmap? {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             // ImageDecoder applies EXIF orientation and decodes HEIF/WebP too.
-            val source = ImageDecoder.createSource(context.contentResolver, uri)
-            return ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
-                val (w, h) = info.size.width to info.size.height
-                val scale = MAX_DIMENSION.toFloat() / max(w, h)
-                if (scale < 1f) decoder.setTargetSize((w * scale).roundToInt(), (h * scale).roundToInt())
-                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-            }
+            return decode(ImageDecoder.createSource(context.contentResolver, uri))
         }
 
         val resolver = context.contentResolver

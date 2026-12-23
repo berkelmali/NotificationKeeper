@@ -1,0 +1,148 @@
+package com.example.notification_keeper.app
+
+import android.app.Activity
+import android.content.Context
+import android.media.MediaPlayer
+import android.util.Log
+import androidx.activity.result.contract.ActivityResultContracts
+import com.example.notification_keeper.data.database.AppDatabase
+import com.example.notification_keeper.media.DownloadedMedia
+import com.example.notification_keeper.media.KeptFileProvider
+import com.example.notification_keeper.media.KeptFiles
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * What the app asks of Android beyond the archive itself: the folders chat apps
+ * download to, playing and opening what is kept.
+ */
+class ToolsChannel(private val activity: MainActivity, private val scope: CoroutineScope) : MethodChannel.MethodCallHandler {
+    /** To tell the app something it did not ask for: a sound came to its end. */
+    var channel: MethodChannel? = null
+
+    private val context: Context get() = activity.applicationContext
+    private val prefs get() = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private val dao get() = AppDatabase.getDatabase(context).notificationDao()
+
+    override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        when (call.method) {
+            // --- What chat apps download ---
+            "mediaFolders" -> answer(result) {
+                DownloadedMedia.folders(context).keys.associateWith { DownloadedMedia.isReadable(context, it) }
+            }
+            "linkMediaFolder" -> pickFolder(call.argument<String>("packageName")!!, result)
+            "unlinkMediaFolder" -> answer(result) {
+                DownloadedMedia.unlink(context, call.argument<String>("packageName")!!)
+                true
+            }
+            "mediaLimit" -> result.success(prefs.getInt(KeptFiles.PREF_LIMIT_MB, 0))
+            "setMediaLimit" -> answer(result) {
+                prefs.edit().putInt(KeptFiles.PREF_LIMIT_MB, call.argument<Int>("megabytes") ?: 0).apply()
+                KeptFiles.makeRoom(context)
+            }
+            // Only the photo or the file goes, the message stays.
+            "deleteFiles" -> answer(result) {
+                val ids = call.argument<List<Number>>("ids").orEmpty().map { it.toLong() }
+                dao.getByIds(ids).forEach(KeptFiles::delete)
+                dao.clearFiles(ids)
+                true
+            }
+            "openFile" -> result.success(
+                KeptFileProvider.open(activity, call.argument<String>("path")!!, call.argument<String>("type"))
+            )
+            "saveFile" -> answer(result) {
+                KeptFileProvider.saveCopy(
+                    context, call.argument<String>("path")!!, call.argument<String>("type")!!, call.argument<String>("name")
+                )
+            }
+            "play" -> result.success(play(call.argument<String>("path")!!))
+            "stopPlaying" -> {
+                stopPlaying()
+                result.success(true)
+            }
+            else -> result.notImplemented()
+        }
+    }
+
+    /** Runs [work] off the main thread and answers with what it returns. */
+    private fun answer(result: MethodChannel.Result, work: suspend () -> Any?) {
+        scope.launch(Dispatchers.IO) {
+            try {
+                val value = work()
+                withContext(Dispatchers.Main) { result.success(value) }
+            } catch (e: Exception) {
+                Log.w(TAG, "Not done", e)
+                withContext(Dispatchers.Main) { result.error("FAILED", e.message, null) }
+            }
+        }
+    }
+
+    // --- Android's folder picker ---
+
+    private var picking: Pair<String, MethodChannel.Result>? = null
+
+    private val picker = activity.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { picked ->
+        val (packageName, result) = picking ?: return@registerForActivityResult
+        picking = null
+        val tree = picked.data?.data?.takeIf { picked.resultCode == Activity.RESULT_OK }
+        if (tree == null) result.success(false)
+        else answer(result) {
+            DownloadedMedia.link(context, packageName, tree)
+            // What came in the last day may still be there.
+            DownloadedMedia.take(context, packageName)
+            true
+        }
+    }
+
+    private fun pickFolder(packageName: String, result: MethodChannel.Result) {
+        picking?.second?.success(false)
+        picking = packageName to result
+        try {
+            picker.launch(DownloadedMedia.pickIntent(packageName))
+        } catch (e: Exception) {
+            picking = null
+            result.success(false)
+        }
+    }
+
+    // --- Voice messages ---
+
+    private var player: MediaPlayer? = null
+
+    /** Plays [path], one sound at a time. Returns how long it is in ms, or null when it cannot be played. */
+    private fun play(path: String): Int? {
+        stopPlaying()
+        return try {
+            MediaPlayer().run {
+                player = this
+                setDataSource(path)
+                setOnCompletionListener {
+                    stopPlaying()
+                    channel?.invokeMethod("played", path)
+                }
+                prepare()
+                start()
+                duration
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not play: ${e.message}")
+            stopPlaying()
+            null
+        }
+    }
+
+    fun stopPlaying() {
+        player?.release()
+        player = null
+    }
+
+    companion object {
+        const val NAME = "com.example.notification_keeper/tools"
+        private const val TAG = "ToolsChannel"
+        private const val PREFS = "notification_keeper_prefs"
+    }
+}

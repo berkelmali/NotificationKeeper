@@ -18,6 +18,49 @@ interface NotificationDao {
     @Query("UPDATE notifications SET imagePath = :path WHERE id = :id AND imagePath IS NULL")
     suspend fun attachImage(id: Long, path: String): Int
 
+    // The same for a video, a voice message or a document.
+    @Query(
+        "UPDATE notifications SET attachmentPath = :path, attachmentType = :type, attachmentName = :name " +
+        "WHERE id = :id AND attachmentPath IS NULL"
+    )
+    suspend fun attachFile(id: Long, path: String, type: String, name: String?): Int
+
+    /** What a photo taken from the chat app's folder is called there, so that it is not taken twice. */
+    @Query("UPDATE notifications SET attachmentName = :name WHERE id = :id")
+    suspend fun nameFile(id: Long, name: String)
+
+    @Query("SELECT attachmentName FROM notifications WHERE packageName = :packageName AND timestamp >= :since AND attachmentName IS NOT NULL")
+    suspend fun getFileNames(packageName: String, since: Long): List<String>
+
+    // Messages that may have brought something that is not kept (yet).
+    @Query(
+        "SELECT * FROM notifications WHERE packageName = :packageName AND timestamp >= :since AND isOwn = 0 " +
+        "AND imagePath IS NULL AND attachmentPath IS NULL ORDER BY timestamp"
+    )
+    suspend fun getWithoutFile(packageName: String, since: Long): List<NotificationEntity>
+
+    // What may go when room is short, oldest first (see KeptFiles.makeRoom).
+    @Query(
+        "SELECT * FROM notifications WHERE (imagePath IS NOT NULL OR attachmentPath IS NOT NULL) " +
+        "AND isStarred = 0 AND recalledAt IS NULL ORDER BY timestamp"
+    )
+    suspend fun getRemovableFiles(): List<NotificationEntity>
+
+    @Query("SELECT * FROM notifications WHERE id IN (:ids)")
+    suspend fun getPart(ids: List<Long>): List<NotificationEntity>
+
+    @Transaction
+    suspend fun getByIds(ids: List<Long>): List<NotificationEntity> = ids.chunked(500).flatMap { getPart(it) }
+
+    @Query("UPDATE notifications SET imagePath = NULL, attachmentPath = NULL, attachmentType = NULL WHERE id IN (:ids)")
+    suspend fun clearPart(ids: List<Long>)
+
+    /** The files are gone, the messages stay. The name stays too, or the file would be taken again. */
+    @Transaction
+    suspend fun clearFiles(ids: List<Long>) {
+        for (part in ids.chunked(500)) clearPart(part)
+    }
+
     // New feature: bulk insert, used when restoring from a backup file
     @Insert
     suspend fun insertAll(notifications: List<NotificationEntity>)
@@ -101,15 +144,17 @@ interface NotificationDao {
     suspend fun deleteById(id: Long)
 
     // Starred means "keep this": cleanup, automatic or by hand, leaves those
-    // rows alone. The image query below must match, or a starred notification
+    // rows alone, and what somebody is still to be reminded of. The query below
+    // for their photos and files must match, or a starred notification
     // would keep its text and lose its photo.
-    @Query("DELETE FROM notifications WHERE timestamp < :timestamp AND isStarred = 0")
+    @Query("DELETE FROM notifications WHERE timestamp < :timestamp AND isStarred = 0 AND remindAt IS NULL")
     suspend fun deleteOlderThan(timestamp: Long): Int
 
-    // New feature: needed so RetentionWorker can delete orphaned image files
-    // for notifications it's about to remove (see imagePath on NotificationEntity)
-    @Query("SELECT * FROM notifications WHERE timestamp < :timestamp AND isStarred = 0 AND imagePath IS NOT NULL")
-    suspend fun getOlderThanWithImages(timestamp: Long): List<NotificationEntity>
+    @Query(
+        "SELECT * FROM notifications WHERE timestamp < :timestamp AND isStarred = 0 AND remindAt IS NULL " +
+        "AND (imagePath IS NOT NULL OR attachmentPath IS NOT NULL)"
+    )
+    suspend fun getOlderThanWithFiles(timestamp: Long): List<NotificationEntity>
 
     // What a restore needs to recognise rows that are already here - only the
     // columns of the key, only in the backup's time span.
@@ -122,9 +167,12 @@ interface NotificationDao {
     @Query("DELETE FROM notifications")
     suspend fun deleteAll()
 
-    // Photo vault: "delete all photos" keeps every notification, only the pictures go.
-    @Query("UPDATE notifications SET imagePath = NULL WHERE imagePath IS NOT NULL")
-    suspend fun clearAllImagePaths()
+    // "Delete all photos and files" keeps every notification.
+    @Query(
+        "UPDATE notifications SET imagePath = NULL, attachmentPath = NULL, attachmentType = NULL " +
+        "WHERE imagePath IS NOT NULL OR attachmentPath IS NOT NULL"
+    )
+    suspend fun clearAllFiles()
 
     @Query("UPDATE notifications SET isStarred = :isStarred WHERE id = :id")
     suspend fun updateStarred(id: Long, isStarred: Boolean)

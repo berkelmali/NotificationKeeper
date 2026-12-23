@@ -22,6 +22,10 @@ import com.example.notification_keeper.app.R
 import com.example.notification_keeper.apps.AppCatalog
 import com.example.notification_keeper.data.database.AppDatabase
 import com.example.notification_keeper.data.entity.NotificationEntity
+import com.example.notification_keeper.media.DownloadedMedia
+import com.example.notification_keeper.media.FileStore
+import com.example.notification_keeper.media.FileType
+import com.example.notification_keeper.media.KeptFiles
 import com.example.notification_keeper.widget.NotificationWidgetProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -324,7 +328,15 @@ class NotificationListener : NotificationListenerService() {
                 }
             }
         }
+        // A voice message, a video or a document, where the app attaches it. Most do
+        // not: then it is taken from the folder the app downloads to, if the user
+        // picked that (see DownloadedMedia).
+        for (row in saved) keepFile(row)
+        DownloadedMedia.expect(
+            applicationContext, serviceScope, packageName, saved.filter { !it.entity.isOwn }.map { it.entity.copy(id = it.id) }, live
+        )
         if (saved.isEmpty()) return 0
+        KeptFiles.makeRoom(applicationContext)
 
         // Counted here rather than at the top so the dashboard's "captured
         // quietly" number reflects what was actually archived while an alert
@@ -368,6 +380,22 @@ class NotificationListener : NotificationListenerService() {
         dao.findDuplicate(packageName, item.title, item.text, item.time - DUPLICATE_WINDOW_MS)?.let { return it }
         if (!keepPhotos || !item.hasPicture || !memory.lackedPicture(key, item.id)) return null
         return dao.findWithoutPicture(packageName, item.title, item.text, item.time - LATE_PICTURE_WINDOW_MS)
+    }
+
+    /** Keeps the file a chat message was posted with. */
+    private suspend fun keepFile(row: Saved) {
+        val (uri, type) = row.item.bundle?.let(imageStore::fileOf) ?: return
+        val path = try {
+            contentResolver.openInputStream(uri)?.use {
+                FileStore(applicationContext).save(it, "file.${FileType.extension(type)}")
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "No access to a message's file: ${e.message}")
+            null
+        } ?: return
+        if (DownloadedMedia.attach(applicationContext, row.id, path, type, null)) {
+            NotificationEvents.emit(NotificationEvents.UPDATED)
+        }
     }
 
     /** Whether [item] says one of the user's [keywords]. */
@@ -515,6 +543,7 @@ class NotificationListener : NotificationListenerService() {
                 }
             }
             Log.d(TAG, "Caught up on the shade: ${shade.size} showing, $saved new")
+            DownloadedMedia.takeAll(applicationContext)
         }
     }
 

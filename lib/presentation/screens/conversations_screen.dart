@@ -273,7 +273,11 @@ class _ConversationTile extends StatelessWidget {
                           Icon(Icons.undo_rounded, size: 16, color: context.tokens.recalled),
                           const SizedBox(width: Space.xs),
                         ] else if (shown.hasImage) ...[
-                          Icon(Icons.photo_outlined, size: 16, color: cs.onSurfaceVariant),
+                          Icon(
+                            shown.isVideo ? Icons.videocam_outlined : Icons.photo_outlined,
+                            size: 16,
+                            color: cs.onSurfaceVariant,
+                          ),
                           const SizedBox(width: Space.xs),
                         ],
                         Expanded(

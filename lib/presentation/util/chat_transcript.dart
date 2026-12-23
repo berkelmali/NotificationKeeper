@@ -41,7 +41,8 @@ String _line(NotificationModel m, Conversation chat, AppLocalizations l10n) {
   final body = messageBody(m, l10n);
   final line = [
     if (sender != null) '$sender:',
-    if (m.hasImage) '[${m.hasSeeThroughImage ? l10n.chatSticker : l10n.chatPhoto}]',
+    if (m.hasImage)
+      '[${m.isVideo ? l10n.chatVideo : m.hasSeeThroughImage ? l10n.chatSticker : l10n.chatPhoto}]',
     if (body.isNotEmpty) body,
     if (m.isEdited) '(${l10n.chatEditedFrom(m.earlierTexts.join(' → '))})',
     if (m.isRecalled) '(${deletedLabel(m, l10n)})',

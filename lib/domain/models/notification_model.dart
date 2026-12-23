@@ -37,6 +37,15 @@ class NotificationModel {
   /// first, as the listener keeps them (EditHistory.kt); see [earlierTexts].
   final String? earlierText;
 
+  /// The app's own copy of a video, a voice message or a document that came with
+  /// it, and its type. [attachmentName] is what the chat app calls the file.
+  final String? attachmentPath;
+  final String? attachmentType;
+  final String? attachmentName;
+
+  /// When the owner wants to be reminded of it, in epoch millis.
+  final int? remindAt;
+
   NotificationModel({
     required this.id,
     required this.packageName,
@@ -59,6 +68,10 @@ class NotificationModel {
     this.codeShredded = false,
     this.isOwn = false,
     this.earlierText,
+    this.attachmentPath,
+    this.attachmentType,
+    this.attachmentName,
+    this.remindAt,
   });
 
   /// New feature A: whether this notification was withdrawn by the app that
@@ -100,6 +113,22 @@ class NotificationModel {
   /// 2.0.6 it kept some photos as PNG as well.
   bool get hasSeeThroughImage => hasImage && imagePath!.endsWith('-cutout.png');
 
+  /// Whether a video, a voice message or a document was kept with it.
+  bool get hasFile => attachmentPath != null;
+
+  bool get isVideo => hasFile && (attachmentType?.startsWith('video/') ?? false);
+
+  bool get isSound => hasFile && (attachmentType?.startsWith('audio/') ?? false);
+
+  /// The file to share or save: of a video that itself, not the picture of it.
+  String? get keptPath => attachmentPath ?? imagePath;
+
+  String get keptType =>
+      attachmentType ?? (imagePath?.endsWith('.png') ?? false ? 'image/png' : 'image/jpeg');
+
+  /// A photo is kept in a type of its own, so its old name may not fit it.
+  String? get keptName => hasFile ? attachmentName : null;
+
   /// Title and text as search compares them (see [foldText]), worked out once:
   /// a search looks at every row of the archive on every letter typed.
   late final String foldedText = '${foldText(title ?? '')}\n$foldedContent';
@@ -137,6 +166,10 @@ class NotificationModel {
       codeShredded: map['codeShredded'] == 1 || map['codeShredded'] == true,
       isOwn: map['isOwn'] == true,
       earlierText: map['earlierText'] as String?,
+      attachmentPath: map['attachmentPath'] as String?,
+      attachmentType: map['attachmentType'] as String?,
+      attachmentName: map['attachmentName'] as String?,
+      remindAt: (map['remindAt'] as num?)?.toInt(),
     );
   }
 
@@ -162,6 +195,10 @@ class NotificationModel {
     bool? codeShredded,
     bool? isOwn,
     String? earlierText,
+    String? attachmentPath,
+    String? attachmentType,
+    String? attachmentName,
+    int? remindAt,
   }) {
     return NotificationModel(
       id: id ?? this.id,
@@ -185,6 +222,10 @@ class NotificationModel {
       codeShredded: codeShredded ?? this.codeShredded,
       isOwn: isOwn ?? this.isOwn,
       earlierText: earlierText ?? this.earlierText,
+      attachmentPath: attachmentPath ?? this.attachmentPath,
+      attachmentType: attachmentType ?? this.attachmentType,
+      attachmentName: attachmentName ?? this.attachmentName,
+      remindAt: remindAt ?? this.remindAt,
     );
   }
 }

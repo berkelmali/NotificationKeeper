@@ -6,10 +6,12 @@ import '../theme/app_tokens.dart';
 import '../providers/notification_provider.dart';
 import '../screens/conversation_screen.dart';
 import '../util/copy_notification.dart';
+import '../util/kept_media.dart';
 import '../util/message_label.dart';
 import '../util/open_app.dart';
 import '../util/undo_message.dart';
 import 'app_icon_widget.dart';
+import 'kept_file_tile.dart';
 import 'kept_picture.dart';
 import 'tag_chips.dart';
 import '../../l10n/generated/app_localizations.dart';
@@ -229,6 +231,33 @@ class NotificationDetailSheet extends StatelessWidget {
                     if (n.hasImage) ...[
                       KeptPictureButton(picture: KeptPicture(notification: n, height: 220, cacheWidth: 1080)),
                       const SizedBox(height: Space.md),
+                    ],
+                    if (n.hasFile && !(n.isVideo && n.hasImage)) ...[
+                      KeptFileTile(notification: n),
+                      const SizedBox(height: Space.md),
+                    ],
+                    if (n.hasFile) ...[
+                      Wrap(
+                        spacing: Space.sm,
+                        children: [
+                          TextButton.icon(
+                            onPressed: () => saveKept(context, [n]),
+                            icon: const Icon(Icons.download_rounded),
+                            label: Text(l10n.fileSaveAction),
+                          ),
+                          TextButton.icon(
+                            onPressed: () => shareKept([n]),
+                            icon: const Icon(Icons.share_rounded),
+                            label: Text(l10n.shareAction),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: Space.sm),
+                    ],
+                    // Only a file from the chat app's folder has its name.
+                    if (n.attachmentName != null && (n.hasFile || n.hasImage)) ...[
+                      infoRow(Icons.folder_open_rounded, l10n.fileMatchedByTime(n.attachmentName!)),
+                      const SizedBox(height: Space.sm),
                     ],
                     if (n.isOwn) ...[
                       infoRow(Icons.reply_rounded, l10n.ownReplyLabel),

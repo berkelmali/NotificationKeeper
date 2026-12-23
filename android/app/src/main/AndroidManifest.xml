@@ -49,7 +49,16 @@
             android:name="flutterEmbedding"
             android:value="2" />
 
-        <!-- New feature: home screen widget showing recent notifications -->
+        <!-- Opens a kept video or document in the app that can show it. -->
+        <provider android:name="com.example.notification_keeper.media.KeptFileProvider"
+                  android:authorities="${applicationId}.kept"
+                  android:exported="false"
+                  android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/kept_files" />
+        </provider>
+
         <!-- The "Copy code" button on a code alert. Only our own PendingIntent reaches it. -->
         <receiver android:name="com.example.notification_keeper.service.CopyCodeReceiver"
                   android:exported="false" />

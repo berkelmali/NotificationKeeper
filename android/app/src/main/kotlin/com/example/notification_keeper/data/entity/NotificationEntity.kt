@@ -45,5 +45,13 @@ data class NotificationEntity(
     val isOwn: Boolean = false,
     // What the message said before its sender edited it (see EditHistory). Null
     // for one that never changed.
-    val earlierText: String? = null
+    val earlierText: String? = null,
+    // The app's own copy of a video, a voice message or a document that came with
+    // it, its type and the name it had. A photo is under imagePath; one taken
+    // from the chat app's folder has its name here as well.
+    val attachmentPath: String? = null,
+    val attachmentType: String? = null,
+    val attachmentName: String? = null,
+    // When the user wants to be reminded of it.
+    val remindAt: Long? = null
 )
