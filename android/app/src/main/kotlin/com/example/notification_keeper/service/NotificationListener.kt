@@ -709,6 +709,7 @@ class NotificationListener : NotificationListenerService() {
         super.onNotificationRemoved(sbn, rankingMap, reason)
 
         if (sbn.packageName == applicationContext.packageName) return
+        if (reason in OPENED_REASONS) noteOpened(sbn)
         if (reason != RECALL_REASON_APP_CANCEL && reason != RECALL_REASON_APP_CANCEL_ALL) return
 
         val withdrawnAt = System.currentTimeMillis()
@@ -735,6 +736,21 @@ class NotificationListener : NotificationListenerService() {
                 announceRecall(listOf(row), sbn.packageName, certain = false, alert = !isQuietHoursActive() && !paused)
             } catch (e: Exception) {
                 Log.e(TAG, "Error processing removal", e)
+            }
+        }
+    }
+
+    /** A chat app takes a chat's notification away when the chat is opened, and downloads its photos then. */
+    private fun noteOpened(sbn: StatusBarNotification) {
+        if ((sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
+        if (sbn.packageName !in DownloadedMedia.folders(applicationContext)) return
+        val at = System.currentTimeMillis()
+        serviceScope.launch {
+            try {
+                val rows = captureLock.withLock { memory.held(sbn.key, sbn.postTime).mapNotNull { rowOf(sbn, it) } }
+                DownloadedMedia.opened(applicationContext, serviceScope, sbn.packageName, rows.filter { !it.isOwn }, at)
+            } catch (e: Exception) {
+                Log.e(TAG, "Error looking for the files of an opened chat", e)
             }
         }
     }
@@ -1294,6 +1310,9 @@ class NotificationListener : NotificationListenerService() {
         // which is also the first version that reports a removal reason at all.
         private const val RECALL_REASON_APP_CANCEL = 8
         private const val RECALL_REASON_APP_CANCEL_ALL = 9
+
+        /** The same two, and REASON_CLICK. */
+        private val OPENED_REASONS = setOf(1, RECALL_REASON_APP_CANCEL, RECALL_REASON_APP_CANCEL_ALL)
 
         // How soon after posting a withdrawal still counts as a "recall".
         // Deleting a message you just sent happens in seconds; an app clearing a

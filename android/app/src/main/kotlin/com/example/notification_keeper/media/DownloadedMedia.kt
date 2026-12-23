@@ -38,6 +38,7 @@ object DownloadedMedia {
     private const val TAG = "DownloadedMedia"
     private const val PREFS = "notification_keeper_prefs"
     private const val PREF_FOLDERS = "media_folders"
+    private const val PREF_OPENED = "media_opened"
 
     /**
      * When to look after a message came. Most files are there within seconds, and
@@ -48,6 +49,9 @@ object DownloadedMedia {
 
     /** A message older than this gets no file any more. */
     private const val LOOK_BACK_MS = 24 * 60 * 60_000L
+
+    /** A message is still waited for this long, once its chat is opened. */
+    private const val OPENED_LOOK_BACK_MS = 7 * LOOK_BACK_MS
 
     /** A file written to this lately may not be complete. */
     private const val SETTLE_MS = 1_000L
@@ -128,6 +132,36 @@ object DownloadedMedia {
         if (waiting.isEmpty()) return
         if (arrived.size > 500) arrived.values.removeAll { it.last < now - LOOK_BACK_MS }
         for (row in waiting) arrived[row.id] = (if (live) now else minOf(row.timestamp, now))..now
+        look(context, scope, packageName)
+    }
+
+    /**
+     * The notification that held [rows] went away because their chat was opened,
+     * [at] that moment. That is when a chat app downloads what it did not before.
+     */
+    fun opened(context: Context, scope: CoroutineScope, packageName: String, rows: List<NotificationEntity>, at: Long) {
+        if (packageName !in folders(context)) return
+        val waiting = rows.filter { MediaKind.of(it.content) != null && it.imagePath == null && it.attachmentPath == null }
+        if (waiting.isEmpty()) return
+        noteOpened(context, waiting.map { it.id }, at)
+        look(context, scope, packageName)
+    }
+
+    /** On disk: Android may well stop this app before the file is there. */
+    internal fun noteOpened(context: Context, ids: List<Long>, at: Long) = synchronized(this) {
+        val all = openedChats(context).filterValues { it > at - LOOK_BACK_MS } + ids.associateWith { at }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(PREF_OPENED, JSONObject(all.mapKeys { it.key.toString() }).toString()).apply()
+    }
+
+    private fun openedChats(context: Context): Map<Long, Long> = try {
+        val json = JSONObject(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(PREF_OPENED, null) ?: "{}")
+        json.keys().asSequence().associate { it.toLong() to json.getLong(it) }
+    } catch (e: Exception) {
+        emptyMap()
+    }
+
+    private fun look(context: Context, scope: CoroutineScope, packageName: String) {
         looks.put(packageName, scope.launch {
             val began = SystemClock.elapsedRealtime()
             for (at in LOOKS_MS) {
@@ -156,8 +190,10 @@ object DownloadedMedia {
     internal suspend fun take(context: Context, packageName: String, tree: MediaTree, files: NewFiles, now: Long): Int {
         val dao = AppDatabase.getDatabase(context.applicationContext).notificationDao()
         val keepPhotos = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("capture_photos_enabled", true)
-        val rows = dao.getWithoutFile(packageName, now - LOOK_BACK_MS).filter { row ->
-            when (MediaKind.of(row.content)) {
+        val opened = openedChats(context)
+        val rows = dao.getWithoutFile(packageName, now - OPENED_LOOK_BACK_MS).filter { row ->
+            if (row.timestamp < now - LOOK_BACK_MS && row.id !in opened) false
+            else when (MediaKind.of(row.content)) {
                 null -> false
                 MediaKind.PHOTO, MediaKind.STICKER -> keepPhotos
                 else -> true
@@ -169,16 +205,18 @@ object DownloadedMedia {
             val came = arrived[it.id] ?: it.timestamp..it.timestamp
             MediaMatcher.Waiting(
                 it.id, MediaKind.of(it.content)!!, it.content.orEmpty(),
-                arrived = came.last, sent = came.first, deleted = it.recalledAt ?: Long.MAX_VALUE
+                arrived = came.last, sent = came.first, deleted = it.recalledAt ?: Long.MAX_VALUE, opened = opened[it.id]
             )
         }
         val waiting = rows.map(::waitingFor)
-        val fresh = files.since(waiting.minOf { it.sent } - MediaMatcher.BEFORE_MS)
+        val fresh = files.since(
+            waiting.minOf { if (it.sent < now - LOOK_BACK_MS) it.opened ?: it.sent else it.sent } - MediaMatcher.BEFORE_MS
+        )
         if (fresh == null) {
             Log.w(TAG, "The folder of $packageName cannot be read")
             return 0
         }
-        val known = dao.getFileNames(packageName, now - LOOK_BACK_MS * 2).toSet()
+        val known = dao.getFileNames(packageName, now - OPENED_LOOK_BACK_MS * 2).toSet()
         val candidates = fresh.filter { it.name !in known && it.modified <= now - SETTLE_MS && it.size > 0 }
             .map { MediaMatcher.Found(it.id, it.name, it.modified, it.size) }
         var kept = 0
@@ -192,7 +230,9 @@ object DownloadedMedia {
             NotificationEvents.emit(NotificationEvents.UPDATED)
         }
         // Those whose time is up, or whose sender deleted them, are not waited for.
-        return maxOf(0, waiting.count { it.arrived + MediaMatcher.AFTER_MS > now && it.deleted > now } - kept)
+        return maxOf(0, waiting.count {
+            it.arrived + MediaMatcher.AFTER_MS > now && it.deleted > now || (it.opened ?: 0) + MediaMatcher.OPENED_MS > now
+        } - kept)
     }
 
     // --- Looking together with the user ---

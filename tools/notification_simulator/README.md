@@ -64,6 +64,7 @@ Every action, driven the same way with `--es action <name>`:
 | `media` | A paused music player | Keep nothing |
 | `voice_attached` | A voice message with its sound attached | Keep the sound, play it in the chat |
 | `download` | A message, and `delay_ms` later the file it is about, in WhatsApp's folders below the simulator's own media folder. `--es kind voice` (default), `photo` or `document` | Keep a copy of the file with its message |
+| `download_on_open` | A photo that is only downloaded once its chat is opened | Keep it with that chat's message |
 | `download_delete` | The same; then the file is deleted and "Bu mesaj silindi" takes the message's place | Keep both, marked as deleted |
 
 `download` needs the simulator to be an app whose folder can be picked under

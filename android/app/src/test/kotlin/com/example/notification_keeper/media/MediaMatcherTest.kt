@@ -57,6 +57,27 @@ class MediaMatcherTest {
     }
 
     @Test
+    fun `what is downloaded when a chat is opened goes to its messages`() {
+        val hour = 3_600_000L
+        fun opened(id: Long, at: Long, opened: Long, deleted: Long = Long.MAX_VALUE) =
+            Waiting(id, MediaKind.PHOTO, "📷 Photo", t0 + at, deleted = deleted, opened = t0 + opened)
+        val two = listOf(opened(1, 0, hour), opened(2, 60_000, hour), waiting(3, "📷 Photo", 120_000))
+        assertTrue("which of the two?", match(two, listOf(file("a.jpg", hour + 5_000))).isEmpty())
+        val files = listOf(file("a.jpg", hour + 5_000), file("b.jpg", hour + 8_000))
+        assertEquals(mapOf(1L to "a.jpg", 2L to "b.jpg"), match(two, files))
+        assertTrue("three for two", match(two, files + file("c.jpg", hour + 9_000)).isEmpty())
+        assertTrue("before it was opened", match(listOf(opened(1, 0, hour)), listOf(file("a.jpg", hour - 60_000))).isEmpty())
+        // The one that has just come is nearer to its own message than to the open chat.
+        assertEquals(mapOf(2L to "b.jpg"), match(listOf(opened(1, 0, hour), waiting(2, "📷 Photo", hour + 60_000)), listOf(file("b.jpg", hour + 62_000))))
+        // One in a chat that was not opened does not get it either.
+        assertEquals(mapOf(1L to "a.jpg"), match(listOf(opened(1, 0, hour), waiting(2, "📷 Photo", hour - 300_000)), listOf(file("a.jpg", hour + 5_000))))
+        // Opened at once, it looks as if it had been deleted.
+        val soon = listOf(opened(1, 0, 30_000, deleted = t0 + 30_000))
+        assertEquals(mapOf(1L to "a.jpg"), match(soon, listOf(file("a.jpg", 70_000))))
+        assertTrue(match(soon, listOf(file("a.jpg", 200_000))).isEmpty())
+    }
+
+    @Test
     fun `what was written after a message was deleted is not its`() {
         val deleted = Waiting(1, MediaKind.VOICE, "🎤 Sesli mesaj", t0, deleted = t0 + 5_000)
         assertTrue(match(listOf(deleted), listOf(file("a.opus", 6_000))).isEmpty())

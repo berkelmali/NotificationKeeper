@@ -80,6 +80,7 @@ class MainActivity : Activity() {
             "progress" -> progressBar(id)
             "media" -> { postPlayer(id); finish() }
             "download" -> downloaded(id, sender, delayMs, intent.getStringExtra("kind") ?: "voice", deletes = false)
+            "download_on_open" -> downloaded(id, sender, delayMs, "photo", deletes = false, opens = true)
             "download_delete" -> downloaded(id, sender, delayMs, intent.getStringExtra("kind") ?: "voice", deletes = true)
             "voice_attached" -> { postVoice(id, sender); finish() }
             else -> { Log.w(TAG, "unknown action '$action'"); finish() }
@@ -334,7 +335,7 @@ class MainActivity : Activity() {
      * tells of it: in WhatsApp's folders, below this app's own media folder. When
      * the sender [deletes] it, the file goes and a notice takes the message's place.
      */
-    private fun downloaded(id: Int, sender: String, delayMs: Long, kind: String, deletes: Boolean) {
+    private fun downloaded(id: Int, sender: String, delayMs: Long, kind: String, deletes: Boolean, opens: Boolean = false) {
         val now = System.currentTimeMillis()
         val media = File(externalMediaDirs.first(), "WhatsApp/Media")
         val (text, file) = when (kind) {
@@ -342,8 +343,10 @@ class MainActivity : Activity() {
             "photo" -> "📷 Fotoğraf" to File(media, "WhatsApp Images/IMG-$now.png")
             else -> "🎤 Sesli mesaj (0:03)" to File(media, "WhatsApp Voice Notes/202652/PTT-$now.wav")
         }
-        val steps = mutableListOf<() -> Unit>(
-            { post(id, sender, chat(message(text, now, sender))) },
+        val steps = mutableListOf<() -> Unit>({ post(id, sender, chat(message(text, now, sender))) })
+        // Reading a chat takes its notification away, like deleting its message.
+        if (opens) steps += { unsend(id) }
+        steps += listOf<() -> Unit>(
             {
                 file.parentFile!!.mkdirs()
                 when (kind) {

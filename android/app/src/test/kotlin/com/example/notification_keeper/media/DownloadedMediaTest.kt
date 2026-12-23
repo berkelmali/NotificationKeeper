@@ -119,6 +119,26 @@ class DownloadedMediaTest {
     }
 
     @Test
+    fun `a photo of days ago is kept when its chat is opened`() = runBlocking {
+        val folder = Folder()
+        val files = NewFiles(folder)
+        val photo = message("📷 Bir fotoğraf gönderdi", 0)
+        val opened = T0 + 2 * DAY
+        folder.put("Images/IMG-0.jpg", opened - 3_600_000)
+        DownloadedMedia.take(context, APP, folder, files, opened - 1_000)
+        assertNull(row(photo).imagePath)
+        DownloadedMedia.noteOpened(context, listOf(photo), opened)
+        assertEquals("not there yet", 1, DownloadedMedia.take(context, APP, folder, files, opened + 1_500))
+        folder.put("Images/IMG-1.jpg", opened + 3_000)
+        assertEquals(0, DownloadedMedia.take(context, APP, folder, files, opened + 5_000))
+        assertEquals("IMG-1.jpg", row(photo).attachmentName)
+        val next = message("📷 Bir fotoğraf gönderdi", 1_000)
+        DownloadedMedia.noteOpened(context, listOf(next), opened + 1_000)
+        DownloadedMedia.take(context, APP, folder, files, opened + 9_000)
+        assertNull("one file is one message's", row(next).imagePath)
+    }
+
+    @Test
     fun `a photo that was downloaded hours later is for the user to point at`() = runBlocking {
         val folder = Folder()
         folder.put("Images/IMG-0.jpg", T0 - 60_000)
