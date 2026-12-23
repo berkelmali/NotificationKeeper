@@ -8,7 +8,7 @@
 *Built with Flutter, Kotlin, Room DB and Material 3.*
 
 [![CI](https://github.com/berkelmali/NotificationKeeper/actions/workflows/ci.yml/badge.svg)](https://github.com/berkelmali/NotificationKeeper/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-2.3.0-6366F1)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.4.0-6366F1)](CHANGELOG.md)
 [![GitHub License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Dart SDK](https://img.shields.io/badge/Dart%20SDK-%5E3.10.7-02569B?logo=dart)](https://dart.dev)
 [![Kotlin](https://img.shields.io/badge/Kotlin-Android-7F52FF?logo=kotlin)](https://kotlinlang.org)
@@ -65,6 +65,8 @@ Four tabs, each answering one question:
 - **Instant Code Detection**: Finds the 4–8 digit one-time code by its distance to a code word — in English and Turkish (also typed without Turkish letters), plus a few other languages — and ignores what only looks like one: the sender's phone number, call-centre numbers, amounts of money, times, dates and years.
 - **Recent Codes Ribbon**: Displays captured codes at the top of the archive for 1-tap clipboard copying.
 - **Copied Out of Sight**: Wherever a code is copied, the copy is marked sensitive: Android 13 and later keep it out of the clipboard preview, and keyboards that honour the mark out of their suggestions.
+- **One Tap from Anywhere**: A Quick Settings tile and a small home screen widget copy the last code, if it is no more than 15 minutes old. Neither shows it, and with the vault on neither hands it out.
+- **Clipboard Emptied Again**: *Settings > Verification codes* can empty the clipboard a minute after a code was copied. Off by default: Android does not let an app in the background see what is on the clipboard by then, so something copied since goes too.
 - **Auto-Masking Privacy**: Masked previews hide sensitive codes after copying to protect your privacy from shoulder surfers.
 
 ### 📡 3. Keyword Radar & Instant Alerts
@@ -89,9 +91,12 @@ Four tabs, each answering one question:
 - **Weekly Trends & Charts**: Interactive bar charts powered by `fl_chart`.
 - **Key Metrics**: Real-time counters for Total, Today, Weekly, Unread, OTP Codes, Priority Alerts, and Quiet Hours filters.
 - **App Breakdown**: View and rank which apps generate the most notifications.
+- **The Week at a Glance**: Which hours of which days are busiest, over the last 30 days, with the busiest one named in words.
 
 ### 🔍 6. Advanced Search, Filters & Organization
 - **Full-Text Search**: Instant search across titles, message content, senders, and tags. It does not mind Turkish letters: `isik` finds `IŞIK`, and `hala` finds `hâlâ`.
+- **Search Filters**: `app:`, `from:`, `is:unread`, `is:starred`, `is:deleted`, `has:photo`, `has:voice`, `has:link`, `has:code`, `before:` and `after:` narrow a search down, and words in quotes are looked for each on their own. They are offered under the search field, so nobody has to know them by heart.
+- **Several at Once**: A long press picks notifications; then they are starred, marked as read, copied or deleted together, with one undo. A swipe to the right stars, a swipe to the left deletes.
 - **Found Where It Was Said**: Searching the chats shows the message that was found, not the last one, with the words marked. Opening it leads to its place in the chat, however far back. Inside a chat the search lists every match; tapping one shows it among the messages around it.
 - **Chats Your Way**: A long press on a chat gives it a name of your own (a search still finds it by the one its app has), pins it to the top, or moves it to the *hidden chats* at the end of the list. When one person writes from two apps or numbers, their chats can be merged into one, in the order things were said, each message with the app it came from. All of it can be undone; the archive itself is not changed.
 - **Unread Means Unseen**: A message counts as read once it has been on the screen. Whoever reads further up keeps their place while new ones arrive, and a button with their number leads down to them.
@@ -105,8 +110,8 @@ Four tabs, each answering one question:
 ### ⏳ 7. Granular App Controls & Quiet Hours
 - **Per-App Monitoring**: Selectively enable or disable notification recording for specific apps.
 - **Per-App Pause**: Stop saving one app for 1, 8 or 24 hours. The phone still shows its notifications; the Apps tab says until when they are not being kept. What came meanwhile stays out afterwards too, even while its notification is still showing.
+- **From the List**: A long press on an app pauses it without opening its details, and the details have a search of their own and *Delete all from this app*.
 - **Quiet Hours (Do Not Disturb)**: Schedule quiet windows where notifications keep being archived but no instant alert popup is raised. Nothing is dropped — Statistics shows how many were captured quietly.
-
 - **Rules**: *Settings > Less noise > Rules* does something with every notification that fits, by app, by words and by time of day: star it, tag it, always alert, keep it and clear it from the phone's shade, hold it for the digest, or do not keep it at all. The screen says how many notifications in the archive a rule fits before it is saved, and ready-made ones for parcels, ads, spending and nights are a start. A verification code, or anything with one of your keywords in it, is never cleared or left out.
 - **Digest**: What rules hold back is told about together, at the times you choose, instead of one sound at a time.
 - **Remind Me**: Any notification can come back in half an hour, tonight, tomorrow or at a time you pick, and once more an hour later with one tap. No exact-alarm permission: it may be a few minutes late.
@@ -127,9 +132,12 @@ Four tabs, each answering one question:
 ### 📱 10. Native Home Screen Widget
 - **Launcher Widget**: Native Android AppWidget (`NotificationWidgetProvider`) displaying the 4 most recent notifications right on your home screen with real-time updates — or, while the vault is on, only that the archive is locked. Tapping a row opens that notification, and a long message is never cut in the middle of an emoji.
 
+- **Shortcuts**: A long press on the app's icon leads to the search, the deleted messages and the gallery.
+
 ### 🌐 11. Multi-Language Support & Material 3 Design
 - **Languages**: Full localization for English (`en`) and Turkish (`tr`), covering the Flutter UI as well as the alerts the native listener posts.
 - **One Colour System**: The whole light and dark colour scheme is generated from a single brand indigo (Material 3, `DynamicSchemeVariant.fidelity`), plus two extra tones for *deleted* and *success* derived the same way. No screen picks its own colours, so nothing drifts between screens or themes.
+- **True Black and Your Wallpaper's Colours**: Two switches under *Appearance*: pure black in the dark theme for OLED screens, and the colour Android 12 and later take from the wallpaper. Text contrast is tested for both, in every hue.
 - **Familiar Components**: The standard Material 3 navigation bar (with an unread badge on Chats), large titles that collapse on scroll, pill-shaped search fields, filter chips, segmented buttons for theme and language, and card-shaped skeleton loaders.
 - **Motion With Manners**: The navigation indicator slides between tabs (with a haptic tick), a new tab fades in with a slight zoom, and counters count up in same-width digits so they never jitter. Android's *Remove animations* setting turns all of it off.
 - **Accessible, and Tested That Way**: Every main screen is rendered in both themes, in Turkish, with realistic data, and checked by an automated test against WCAG AA text contrast, Android's 48 dp touch target and a label on everything that can be tapped. Every key of the vault's PIN pad and every tab can be pressed with TalkBack, and the selected tab is announced as selected.
@@ -142,12 +150,14 @@ Four tabs, each answering one question:
 - **What It Said Before**: A message its sender edits stays one message, marked *Edited*. A tap shows what it said before, every version of it, and a search finds those words too.
 - **Reading Is Not Deleting**: Messages that leave from the top of a chat, or several at once, were read on another device, and a chat you have just opened from here was read by you. An SMS cannot be taken back, so the phone's SMS app is left out.
 - **Honest by Design**: Apps also cancel their own notifications innocently. When a chat comes back without a message or with a notice in its place, the alert says it was deleted; when the whole notification merely disappeared within a minute, it says the message **may** have been deleted. Somebody can also just write *Message deleted*: a line that cannot be traced to a message is kept like any other.
+- **Answer from Here**: While the notification a message came with is still in the phone's shade, the chat has a field to answer it. The answer goes out through that notification, the way Android's own quick reply does; once it is gone, the field says so and keeps what was typed.
 
 ### 🔥 13. Code Shredder — Ephemeral Verification Codes
 - **Self-Destructing OTPs**: A one-time code is useless a minute after it arrives but stays dangerous forever. Choose a shred window (5 minutes, 15 minutes, 1 hour, 1 day, or off) and expired codes destroy themselves.
 - **Real Destruction, Not Masking**: The digits are `UPDATE`d out of the database row — `extractedCode` is nulled and every code in the body (4-8 digits in a row, or split in two like `482 913`) is replaced with bullets, and in the title too when one stands there; the home screen widget and an open archive update at once. They are gone from the archive, from CSV/JSON exports, and from any backup taken afterwards.
 - **History Survives**: The notification row is kept, so the archive still records *that* a code arrived, from whom and when. The sender's number is not a secret and stays, so the codes of different numbers do not end up in one chat. Only the secret is destroyed.
 - **Runs While Closed**: A WorkManager job shreds on a schedule; the app also runs a pass on launch and on every archive refresh, so nothing expired is ever drawn on screen.
+- **All of Them Now**: *Destroy all codes now* does not wait for the window, and next to each recent code stands how many minutes it has left.
 - **Off by Default**: Destroying data is never turned on behind a user's back.
 
 ### 🫧 14. Pop the Noise — a Fun Mode

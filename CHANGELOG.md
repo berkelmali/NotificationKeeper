@@ -1666,3 +1666,64 @@ da siliyor. Bu sürüm onları da saklıyor.
   artık fark edilemiyor. Kural ekranı bunu söylüyor
 - Uygulama temizleyene kadar bildirim bir an görünüyor ve ses çıkarabiliyor;
   Android buna engel olma imkânı vermiyor
+
+## F. Doğrulama
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
+| `flutter test` | **451 geçti** (önce 427) |
+| Kotlin birim testleri | **180/180 geçti** (önce 169) |
+
+---
+
+# Faz 22 — Sürüm 2.4.0: Araçlar
+
+## A. Arama ve toplu işlem
+
+- Aramada süzgeçler: `app:`, `from:`, `is:unread`, `is:starred`, `is:deleted`,
+  `has:photo`, `has:voice`, `has:link`, `has:code`, `before:`, `after:`. Türkçeleri
+  de oluyor (`uygulama:`, `kimden:`, `durum:okunmamış`). Arama alanının altında
+  hazır duruyorlar, ezberlemek gerekmiyor
+- Basılı tutunca birden çok bildirim seçiliyor: yıldızla, okundu yap, metnini
+  kopyala, sil. Silmenin tek bir geri alması var
+- Sağa kaydırmak yıldızlıyor; sola kaydırmak eskisi gibi siliyor
+- Uygulama ayrıntılarında arama ve "Bu uygulamadan hepsini sil"
+
+## B. Kodlar
+
+- Hızlı Ayarlar kutucuğu ve küçük bir ana ekran widget'ı son kodu kopyalıyor, 15
+  dakikadan eski değilse. İkisi de kodu göstermiyor; kasa açıkken kod vermiyorlar
+- "Bütün kodları şimdi yok et" ve her kodun yanında kalan dakikası
+- İstenirse kod kopyalandıktan bir dakika sonra pano boşaltılıyor. Başta kapalı,
+  çünkü Android arka plandaki bir uygulamaya panoda ne olduğunu göstermiyor:
+  arada başka bir şey kopyalandıysa o da gidiyor
+
+## C. Sohbetten yanıt
+
+- Mesajın bildirimi telefonda duruyorsa sohbetin altında yanıt alanı var. Yanıt o
+  bildirimin kendi yanıt düğmesinden gidiyor. Bildirim gitmişse alan bunu
+  söylüyor ve yazılanı silmiyor
+
+## D. Görünüm ve kısayollar
+
+- Tam siyah tema ve duvar kâğıdının rengi (Android 12 ve sonrası)
+- İstatistikte haftanın hangi günü, hangi saatte bildirim geldiği
+- Uygulama simgesine basılı tutunca: ara, silinen mesajlar, galeri
+- Uygulama listesinde basılı tutunca duraklatma
+
+## E. Düzeltmeler ve telefon üreticileri
+
+- Uygulama açıkken yeni kurulan bir uygulama, yeniden başlatmadan Uygulamalar
+  sekmesinde görünmüyordu. Artık sekme açılınca bakılıyor
+- Xiaomi'nin yanında Samsung, Huawei/Honor, Oppo/OnePlus/Realme ve Vivo için
+  arka planda açık tutma tarifi. Bu telefonlar bende yok, tarifler onlarda
+  denenmedi
+
+## F. Doğrulama
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
+| `flutter test` | **468 geçti** (önce 451) |
+| Kotlin birim testleri | **185/185 geçti** (önce 180) |
