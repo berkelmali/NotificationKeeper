@@ -8,11 +8,11 @@
 *Built with Flutter, Kotlin, Room DB and Material 3.*
 
 [![CI](https://github.com/berkelmali/NotificationKeeper/actions/workflows/ci.yml/badge.svg)](https://github.com/berkelmali/NotificationKeeper/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-2.1.0-6366F1)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.2.0-6366F1)](CHANGELOG.md)
 [![GitHub License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Dart SDK](https://img.shields.io/badge/Dart%20SDK-%5E3.10.7-02569B?logo=dart)](https://dart.dev)
 [![Kotlin](https://img.shields.io/badge/Kotlin-Android-7F52FF?logo=kotlin)](https://kotlinlang.org)
-[![Room Database](https://img.shields.io/badge/Storage-Room%20DB%20v8-4285F4?logo=sqlite)](https://developer.android.com/training/data-storage/room)
+[![Room Database](https://img.shields.io/badge/Storage-Room%20DB%20v9-4285F4?logo=sqlite)](https://developer.android.com/training/data-storage/room)
 [![Security](https://img.shields.io/badge/Security-AES--256%20%2B%20PIN%20%2B%20Fingerprint-10B981)](#-security--privacy-first-architecture)
 [![Localization](https://img.shields.io/badge/Languages-EN%20%7C%20TR-purple)](#-11-multi-language-support--material-3-design)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/berkelmali/NotificationKeeper/pulls)
@@ -42,7 +42,7 @@ Four tabs, each answering one question:
 | 💬 **Chats** | *What did people write to me?* | Messages grouped by person or group, and app, newest chat first, like a messenger. Each row shows the last message, how many are unread and how many the sender deleted. A search finds the message itself and opens the chat right there. A long press gives a chat a name of your own, merges two chats with one person, pins or hides it. Inside a chat, which can be searched too and shared as text, messages sit in bubbles under day headers, photos and stickers are shown in place, an emoji on its own is drawn large, and a message the sender deleted stays readable, marked with how long after it was sent they deleted it. |
 | 🔔 **Notifications** | *What arrived, from anything?* | The whole archive: search with recent searches, a date range, filters (unread, starred, photos, deleted by sender, tagged, by tag, by app) and the recent codes ribbon. Swipe to delete — with a real undo. |
 | 📱 **Apps** | *Who is making the noise?* | Today's activity compared with yesterday, opening full statistics; *Pop the noise*; and which apps are kept, the loudest first. |
-| ⚙️ **Settings** | *What is kept, who can see it, when am I told?* | Grouped by decision: Privacy (vault, code shredder, notification access), Alerts (keyword radar, quiet hours), Photos, Storage (retention, backup), Appearance and About. |
+| ⚙️ **Settings** | *What is kept, who can see it, when am I told?* | Grouped by decision: Privacy (vault, code shredder, notification access), Alerts (keyword radar, quiet hours), Photos and files (downloaded media, gallery, storage limit), Storage (retention, backup), Appearance and About. |
 
 ---
 
@@ -57,6 +57,9 @@ Four tabs, each answering one question:
 - **Your Answers Too**: What you answer from the notification stands on your side of the chat, as in any chat app, and never raises an alert. What you write inside the chat app itself appears in no notification, so it is not in the archive.
 - **A Group Is One Chat**: Android titles a group's notification after whoever wrote last ("Family: Ayşe", then "Family: Mehmet"), and WhatsApp adds the unread count ("Family (3 messages): Ayşe"). They are read as one chat called "Family", with each writer's name above their message. Only a number that counts messages is left out of a name, so "Parents (2nd grade)" and "Parents (3rd grade)" stay two groups.
 - **Photos and Stickers, Even Late Ones**: Photos in messages and `BigPictureStyle` pictures are saved to protected app-internal storage, with an in-app zoomable viewer. Chat apps often post a photo message first and add the photo once it has loaded; it is then added to the message that is already there. Every photo of an album is kept, although chat apps give them all the same text and time. Stickers keep their see-through background and are shown whole.
+- **What Chat Apps Download, Too**: Videos, voice messages and documents are in no notification; the chat app downloads them to a folder of its own. *Settings > Photos and files > Videos, voice messages, documents* lets you pick that folder in Android's own folder picker. From then on a private copy is taken as soon as something arrives, and it stays when the sender deletes the message for everyone. Off by default, no permission, and nothing else on the phone can be read. A file is matched to its message by kind, name and time, and the details say so.
+- **One Gallery**: Every photo, video, voice message and document kept, from every app, by month. Voice messages play in place, the rest opens in the app that can show it. Pick several to save them to the phone, share them, or delete the files and keep the messages.
+- **As Much Room as You Give It**: An optional storage limit removes the oldest files first. What is starred or was deleted by its sender stays.
 
 ### 🔢 2. Smart OTP & Verification Code Radar
 - **Instant Code Detection**: Finds the 4–8 digit one-time code by its distance to a code word — in English and Turkish (also typed without Turkish letters), plus a few other languages — and ignores what only looks like one: the sender's phone number, call-centre numbers, amounts of money, times, dates and years.
@@ -159,7 +162,7 @@ flowchart TD
         NLS -->|OTP & Keyword Parser| NLS
         NLS -->|Recall Radar: flags withdrawn messages| ROOM
         NLS -->|Cache Images| FS[(Internal Storage)]
-        NLS -->|Persist Records| ROOM[(Room DB SQLite v8)]
+        NLS -->|Persist Records| ROOM[(Room DB SQLite v9)]
         
         WM[WorkManager RetentionWorker] -->|Daily Auto-Clean| ROOM
         WM -->|Delete Expired Media| FS
@@ -198,7 +201,7 @@ flowchart TD
 |---|---|
 | **Framework** | [Flutter](https://flutter.dev) (Dart SDK `^3.10.7`) |
 | **Native Android** | Kotlin, Android SDK 34, `NotificationListenerService`, `AppWidgetProvider` |
-| **Local Database** | Native Android **Room ORM** (v8 schema migration pipeline) |
+| **Local Database** | Native Android **Room ORM** (v9 schema migration pipeline) |
 | **Background Tasks** | Android Jetpack **WorkManager** (`androidx.work:work-runtime-ktx`) |
 | **State Management** | [Provider](https://pub.dev/packages/provider) (`^6.1.5`) |
 | **Security & Auth** | [androidx.biometric](https://developer.android.com/jetpack/androidx/releases/biometric) (BiometricPrompt + Keystore), [local_auth](https://pub.dev/packages/local_auth), [encrypt](https://pub.dev/packages/encrypt) (AES-256), [pointycastle](https://pub.dev/packages/pointycastle) (PBKDF2-HMAC-SHA256), [crypto](https://pub.dev/packages/crypto) (SHA-256) |
@@ -213,7 +216,7 @@ flowchart TD
 1. **Zero Cloud Dependencies**: The app operates completely offline. No tracking SDKs, no analytics endpoints, no third-party ads.
 2. **Encrypted Backups**: Backup files (`.nkbackup`) can be encrypted with AES-256-CBC under keys derived with **PBKDF2-HMAC-SHA256 (120,000 iterations, random 16-byte salt)**, plus a randomly generated IV per backup, and authenticated with **HMAC-SHA256 over the whole file (encrypt-then-MAC)**, checked in constant time before anything is decrypted. The salt and iteration count travel in the file (inside the MAC), so the cost can be raised later without stranding existing backups — and files written by older versions (2.0.0 without a MAC, unsalted SHA-256 before that) still restore.
 3. **Vault**: A PIN of its own (salted PBKDF2-HMAC-SHA256, persisted attempt limit), with fingerprint unlock through `BiometricPrompt` and a `CryptoObject` over an Android Keystore key that is invalidated whenever a biometric is enrolled — only the fingers that were on the phone when fingerprint unlock was switched on can open it until the PIN is entered again. Re-locks after 30 seconds in the background, or as soon or late as chosen.
-4. **Sandboxed Media**: Cached notification images are stored in `context.filesDir/notification_images/`—isolated from the public gallery and invisible to other apps.
+4. **Sandboxed Media**: Kept photos are stored in `context.filesDir/notification_images/`, videos, voice messages and documents in `context.filesDir/notification_files/` — isolated from the public gallery and invisible to other apps. The chat app's folder is only read through the access Android's folder picker grants, which can be taken back at any time.
 5. **Ephemeral Secrets**: With the [Code Shredder](#-13-code-shredder--ephemeral-verification-codes) enabled, captured verification codes are destroyed in place once they expire, so an old archive stops being a liability.
 
 ### Known limits, stated plainly
@@ -226,6 +229,7 @@ flowchart TD
     adb shell cmd appops set com.example.notification_keeper.app RECEIVE_SENSITIVE_NOTIFICATIONS allow
     ```
 - **Chats are grouped by app and by the name the app puts in the notification's title.** A contact renamed in the phone book starts a new chat, which can be merged with the old one, and an app that puts something other than the chat's name there groups less neatly.
+- **Only what a chat app downloads can be kept.** With automatic download off, a video that is deleted before it was opened was never on the phone. Files are matched to messages by kind, name and time, so two that reach two chats at the same moment can be mixed up. View-once media is not written to that folder, and Signal keeps everything to itself.
 - **An edit is only seen while the chat's notification is showing.** A message edited after its notification was read or swiped away keeps the text it was first saved with. Two messages of the same moment that change at once cannot be told apart; then the new text is kept as a message of its own.
 - The vault is an **access lock**: the archive sits in the app's private storage and is not separately encrypted, and *Forgot PIN* trusts the phone's screen lock.
 - Backups made **without a passphrase** carry no integrity check — anyone can read and change them. Set a passphrase for a file that will leave the phone.
@@ -296,9 +300,12 @@ NotificationKeeper/
 │       │   │   ├── app/MainActivity.kt                # Platform MethodChannel handler
 │       │   │   ├── apps/AppCatalog.kt                  # Real app names & icons from Android
 │       │   │   ├── data/
-│       │   │   │   ├── database/AppDatabase.kt         # Room DB instance & migration v1-v8
+│       │   │   │   ├── database/AppDatabase.kt         # Room DB instance & migration v1-v9
 │       │   │   │   ├── dao/NotificationDao.kt          # SQLite Data Access Object
 │       │   │   │   └── entity/NotificationEntity.kt    # Notification & Preference entities
+│       │   │   ├── media/DownloadedMedia.kt            # Copies what chat apps download, from the folder picked for it
+│       │   │   ├── media/MediaMatcher.kt               # Which file belongs to which message
+│       │   │   ├── media/KeptFiles.kt                  # The app's own copies, and the room they may take
 │       │   │   ├── service/NotificationListener.kt     # Interceptor + Recall Radar
 │       │   │   ├── service/CodeExtractor.kt            # Finds the one-time code in a message
 │       │   │   ├── service/CaptureMemory.kt            # What was already taken from each notification

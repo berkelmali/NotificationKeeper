@@ -1549,3 +1549,76 @@ da bu sürümde düzeldi.
 - PIN beklemesi, bittiği görülmeden telefon yeniden başlatılırsa baştan
   başlıyor. Saate güvenmek beklemeyi atlatmanın yolu olurdu
 - Gerçek bir Xiaomi'de ve Android 15 ile öncesinde denenmedi
+
+---
+
+# Faz 20 — Sürüm 2.2.0: Videolar, sesli mesajlar, belgeler
+
+Şimdiye kadar yalnızca fotoğraflar ve çıkartmalar saklanıyordu, çünkü
+bildirimin içinde yalnızca onlar var. Sohbet uygulaması videoyu, sesli mesajı
+ve belgeyi kendi klasörüne indiriyor; gönderen "herkesten sil" deyince oradan
+da siliyor. Bu sürüm onları da saklıyor.
+
+## A. Sohbet uygulamasının indirdikleri
+
+- Ayarlar > Fotoğraflar ve dosyalar > "Videolar, sesli mesajlar, belgeler":
+  WhatsApp, WhatsApp Business, Telegram ve Viber için klasör seçilebiliyor.
+  Android'in kendi klasör seçicisi doğru yerde açılıyor. Kapalı geliyor
+- İzin istemiyor: yalnızca seçilen klasör okunabiliyor, istenince geri
+  veriliyor. İnternet izni hâlâ yok
+- Mesaj gelince ilk 30 saniyede yedi kez, sonra seyrekleşerek 10 dakikaya kadar
+  klasöre bakılıyor; dosya inince kopyası alınıyor. Uygulama kapalıyken inenler, bildirim
+  erişimi geri gelince alınıyor
+- Dosya, türüne, adına ve saatine göre en yakın mesajla eşleştiriliyor,
+  ayrıntılarda bu yazıyor. Dosyası hiç inmeyen bir mesaj sonrakinin dosyasını
+  almıyor. Belge adıyla bulunuyor, adı tutmayan belge hiç alınmıyor
+- Kendi gönderdiklerim ("Sent"), durumlar ve profil fotoğrafları atlanıyor
+- On binlerce dosyalık klasör bir kez okunuyor, sonra yalnızca bir şey
+  eklenen alt klasörlere bakılıyor
+- Bir uygulama dosyayı bildirimin kendisine eklerse (fotoğraf olmasa da) o da
+  saklanıyor; bunun için klasör gerekmiyor
+
+## B. Galeri
+
+- Bütün uygulamalardan saklanan her şey tek ekranda, aylara göre. Süzgeçler:
+  Fotoğraflar, Videolar, Ses ve belgeler, Gönderenin sildikleri
+- Sesli mesaj yerinde çalıyor; video ve belge onu açabilen uygulamada açılıyor
+- Uzun basınca çoklu seçim: telefona kaydet, paylaş, sil. Silmek yalnızca
+  dosyayı siliyor, mesaj kalıyor
+- Sohbette ve ayrıntılarda da video resmiyle, ses oynatma düğmesiyle duruyor
+
+## C. Yer
+
+- İsteğe bağlı sınır (500 MB – 5 GB): dolunca en eski dosyalar gidiyor.
+  Yıldızlılar ve gönderenin sildikleri kalıyor
+- 200 MB'tan büyük dosya kopyalanmıyor
+- Otomatik temizlik, tek tek silme ve "Tümünü sil" dosyaları da siliyor
+
+## D. Doğrulama
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
+| `flutter test` | **427 geçti** (önce 418) |
+| Kotlin birim testleri | **169/169 geçti** (önce 153) |
+| `flutter build apk --release` | Başarılı, 60,4 MB; internet izni yok |
+| 2.1.0'ın üstüne kurulum, Android 16 emülatörü | Bütün sohbetler yerinde |
+| Klasör seçici | WhatsApp'ın klasöründe açıldı, izin tek onayla verildi |
+| İnen sesli mesaj, 5 saniye sonra herkesten silindi | Klasörden gitti, uygulamada duruyor ve çalıyor |
+| Aynısı fotoğrafla; silinmeyen belgeyle | İkisi de saklandı |
+| Bildirime eklenmiş ses | Klasör olmadan saklandı |
+| Galeriden telefona kaydetme | Müzik klasörüne yazıldı |
+| Telefon yeni açılmışken, işlemci tam yük altında | İlk sesli mesaj 5 saniyede yetişmedi. Bakma saatlerini mesajın gelişine bağladım; yine de çok yavaş bir telefonda hemen silinen dosya kaçabilir |
+
+## E. Bilinen sınırlar
+
+- Yalnızca inen dosya saklanabilir: Sohbet uygulamasında otomatik indirme
+  kapalıysa ve dosya açılmadan silinirse ortada kopyalanacak bir şey olmuyor
+- İki sohbete aynı anda aynı türden dosya gelirse karışabilirler; dosya adında
+  kimden geldiği yazmıyor
+- Tek seferlik görüntülenen fotoğraf ve videolarda bu yola güvenmiyorum:
+  WhatsApp'ın onları bu klasöre koyduğunu görmedim
+- Signal her şeyi kendine saklıyor, orada bu yol yok
+- WhatsApp kapalı kaynak: Klasörlerini ve dosya adlarını dışarıdan biliyorum.
+  Emülatörde aynı klasörlere yazan bir taklitle denedim
+- Yedek dosyasında hâlâ yalnızca metin var
