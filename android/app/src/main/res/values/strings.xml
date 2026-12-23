@@ -37,4 +37,15 @@
     <string name="recall_maybe_body_generic">It is still in your archive</string>
     <!-- Kept with a notification whose text Android took out (Android 15 and later) -->
     <string name="hidden_by_android">Android hid this text: since version 15 it keeps messages with a verification code from other apps. To see them here, turn off “Enhanced notifications” in Android\'s notification settings, if your phone has it.</string>
+
+    <!-- Reminders and digests (Planner) -->
+    <string name="reminder_channel">Reminders</string>
+    <string name="reminder_title">Reminder</string>
+    <string name="reminder_later">In an hour</string>
+    <string name="digest_channel">Digest</string>
+    <plurals name="digest_title">
+        <item quantity="one">1 notification held back</item>
+        <item quantity="other">%d notifications held back</item>
+    </plurals>
+    <string name="digest_body">Tap to see them all</string>
 </resources>

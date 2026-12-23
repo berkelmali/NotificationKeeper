@@ -5,6 +5,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.example.notification_keeper.data.database.AppDatabase
 import com.example.notification_keeper.service.CodeExtractor
+import com.example.notification_keeper.rules.Planner
 import com.example.notification_keeper.service.NotificationEvents
 import com.example.notification_keeper.widget.NotificationWidgetProvider
 
@@ -104,6 +105,8 @@ class CodeShredWorker(appContext: Context, workerParams: WorkerParameters) :
     override suspend fun doWork(): Result {
         return try {
             CodeShredder.shredExpired(applicationContext)
+            // A digest or a reminder whose alarm the phone dropped.
+            Planner.run(applicationContext)
             Result.success()
         } catch (e: Exception) {
             Result.failure()

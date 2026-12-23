@@ -26,6 +26,9 @@ import com.example.notification_keeper.media.DownloadedMedia
 import com.example.notification_keeper.media.FileStore
 import com.example.notification_keeper.media.FileType
 import com.example.notification_keeper.media.KeptFiles
+import com.example.notification_keeper.rules.Planner
+import com.example.notification_keeper.rules.Rule
+import com.example.notification_keeper.rules.Verdict
 import com.example.notification_keeper.widget.NotificationWidgetProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -70,6 +73,8 @@ class NotificationListener : NotificationListenerService() {
         // What arrived while Android was not delivering is still in the shade,
         // unless it was read or withdrawn meanwhile: take it now.
         catchUpOnShade()
+        // A restart of the phone drops the alarm for digests and reminders.
+        serviceScope.launch { Planner.run(applicationContext) }
     }
 
     override fun onListenerDisconnected() {
@@ -106,15 +111,21 @@ class NotificationListener : NotificationListenerService() {
 
     /** The cheap checks, made before any work is scheduled. */
     private fun isWorthKeeping(sbn: StatusBarNotification): Boolean {
+        val why = whyNot(sbn) ?: return sbn.packageName != applicationContext.packageName
+        CaptureLog.add(sbn.packageName, why)
+        return false
+    }
+
+    private fun whyNot(sbn: StatusBarNotification): CaptureLog.Outcome? {
         val flags = sbn.notification.flags
 
         // New feature safeguard: never process our own app's notifications
         // (including the instant alerts below) - avoids a feedback loop.
-        if (sbn.packageName == applicationContext.packageName) return false
+        if (sbn.packageName == applicationContext.packageName) return null
 
         // Merged from base.apk: ignore ongoing/foreground-service notifications
         // (media playback controls, download progress, etc.) - these are noise, not "kept" content.
-        if ((flags and Notification.FLAG_ONGOING_EVENT) != 0) return false
+        if ((flags and Notification.FLAG_ONGOING_EVENT) != 0) return CaptureLog.Outcome.ONGOING
 
         // BUG FIX: the README promises that noisy group-summary updates are
         // filtered out, but nothing was actually filtering them - the flag was
@@ -122,11 +133,13 @@ class NotificationListener : NotificationListenerService() {
         // individual notifications that arrive alongside it, so it is dropped
         // here. isGroupSummary stays on the entity for rows captured before
         // this fix.
-        if ((flags and Notification.FLAG_GROUP_SUMMARY) != 0) return false
+        if ((flags and Notification.FLAG_GROUP_SUMMARY) != 0) return CaptureLog.Outcome.SUMMARY
 
         // A paused player is no longer "ongoing", so that it can be swiped away:
         // without this, every song paused became a notification in the archive.
-        return !sbn.notification.extras.containsKey(Notification.EXTRA_MEDIA_SESSION)
+        val player = sbn.notification.category == Notification.CATEGORY_TRANSPORT ||
+            sbn.notification.extras.containsKey(Notification.EXTRA_MEDIA_SESSION)
+        return if (player) CaptureLog.Outcome.PLAYER else null
     }
 
     /** A download, an upload, an order on its way: posted again as it moves along. */
@@ -169,7 +182,10 @@ class NotificationListener : NotificationListenerService() {
 
         // 1. Check if app is monitored
         val app = database.appPreferenceDao().get(packageName)
-        if (app == null || !app.isMonitored) return 0
+        if (app == null || !app.isMonitored) {
+            CaptureLog.add(packageName, CaptureLog.Outcome.NOT_MONITORED)
+            return 0
+        }
 
         // New feature: per-app temporary snooze (separate from Quiet Hours, which is global)
         // It goes by when this was posted, and what it holds is remembered: it is
@@ -179,7 +195,15 @@ class NotificationListener : NotificationListenerService() {
 
         // 2. Extract Data
         val items = itemsOf(sbn)
-        if (items.isEmpty()) return 0
+        if (items.isEmpty()) {
+            CaptureLog.add(packageName, CaptureLog.Outcome.EMPTY)
+            return 0
+        }
+
+        // What the user's rules say about each of its messages.
+        val rules = Planner.rules(applicationContext)
+        val verdicts = items.associateWith { verdictOn(it, packageName, rules) }
+        var discarded = 0
 
         // Kept apart from what is remembered of the chat itself: a post Android
         // hid says nothing about which of its messages are still there. Its row
@@ -239,6 +263,12 @@ class NotificationListener : NotificationListenerService() {
                 val extractedCode = CodeExtractor.extract(item.title, item.text)
                 val isOwn = isOwn(item, notification, packageName)
 
+                val verdict = verdicts.getValue(item)
+                if (verdict.discard && extractedCode == null && !isOwn) {
+                    discarded++
+                    continue
+                }
+
                 // 6. Create Entity
                 val entity = NotificationEntity(
                     packageName = packageName,
@@ -259,8 +289,11 @@ class NotificationListener : NotificationListenerService() {
                     isRead = isOwn,
                     isOtp = extractedCode != null,
                     extractedCode = extractedCode,
-                    isPriorityFlagged = !isOwn && saysKeyword(item, keywords),
-                    isOwn = isOwn
+                    isPriorityFlagged = !isOwn && (verdict.alert || saysKeyword(item, keywords)),
+                    isOwn = isOwn,
+                    isStarred = verdict.star,
+                    tags = verdict.tags,
+                    digestAt = if (verdict.digest && extractedCode == null) 0 else null
                 )
 
                 // 7. Store. The text goes in first, on its own: a picture must never
@@ -291,7 +324,20 @@ class NotificationListener : NotificationListenerService() {
             NotificationEvents.emit(NotificationEvents.UPDATED)
             NotificationWidgetProvider.requestUpdate(applicationContext)
         }
-        if (saved.isEmpty() && latePhotos.isEmpty()) return 0
+        CaptureLog.add(
+            packageName,
+            when {
+                saved.isNotEmpty() -> CaptureLog.Outcome.KEPT
+                discarded > 0 -> CaptureLog.Outcome.DISCARDED
+                paused -> CaptureLog.Outcome.PAUSED
+                else -> CaptureLog.Outcome.KNOWN
+            }
+        )
+        val sweep = !paused && !hidden && sbn.isClearable && items.all { mayGo(it, verdicts.getValue(it), keywords) }
+        if (saved.isEmpty() && latePhotos.isEmpty()) {
+            if (sweep) takeAway(sbn)
+            return 0
+        }
 
         if (saved.isNotEmpty()) NotificationEvents.emit(NotificationEvents.POSTED)
         Log.d(
@@ -332,6 +378,8 @@ class NotificationListener : NotificationListenerService() {
         // not: then it is taken from the folder the app downloads to, if the user
         // picked that (see DownloadedMedia).
         for (row in saved) keepFile(row)
+        // Not before: its photo and file can only be read while it is there.
+        if (sweep) takeAway(sbn)
         DownloadedMedia.expect(
             applicationContext, serviceScope, packageName, saved.filter { !it.entity.isOwn }.map { it.entity.copy(id = it.id) }, live
         )
@@ -349,8 +397,12 @@ class NotificationListener : NotificationListenerService() {
         // New feature: instant alert for captured codes / priority matches.
         // Suppressed during Quiet Hours - the capture above still happened -
         // and when catching up, when the news is old.
-        if (live && !quietNow) {
-            saved.lastOrNull { !it.entity.isOwn && (it.entity.isOtp || it.entity.isPriorityFlagged) }?.let {
+        if (live) {
+            // A rule can ask for an alert in quiet hours as well.
+            saved.lastOrNull {
+                !it.entity.isOwn && if (quietNow) verdicts.getValue(it.item).alert
+                else it.entity.isOtp || it.entity.isPriorityFlagged
+            }?.let {
                 postInstantAlert(it.entity, it.id)
             }
         }
@@ -381,6 +433,42 @@ class NotificationListener : NotificationListenerService() {
         if (!keepPhotos || !item.hasPicture || !memory.lackedPicture(key, item.id)) return null
         return dao.findWithoutPicture(packageName, item.title, item.text, item.time - LATE_PICTURE_WINDOW_MS)
     }
+
+    private fun verdictOn(item: Item, packageName: String, rules: List<Rule>): Verdict {
+        if (rules.isEmpty() || item.isHidden) return Verdict.NONE
+        val at = Calendar.getInstance().apply { timeInMillis = item.time }
+        return Verdict.of(
+            rules, packageName, "${item.title.orEmpty()} ${item.text.orEmpty()}",
+            at.get(Calendar.HOUR_OF_DAY) * 60 + at.get(Calendar.MINUTE)
+        )
+    }
+
+    /** Whether [item] may disappear from the shade: never a code, or what the user looks out for. */
+    private fun mayGo(item: Item, verdict: Verdict, keywords: Set<String>): Boolean =
+        verdict.sweep && !item.isHidden && CodeExtractor.extract(item.title, item.text) == null && !saysKeyword(item, keywords)
+
+    /**
+     * Clears [sbn] from the shade, as one of the user's rules says, once what it
+     * brought is kept. Every message in it is one the rule is about: one from
+     * somebody else in the same chat keeps all of it there.
+     */
+    private fun takeAway(sbn: StatusBarNotification) {
+        clear(sbn.key)
+        CaptureLog.add(sbn.packageName, CaptureLog.Outcome.SWEPT)
+        // The summary of a group is left behind when the last of the group goes.
+        val group = try {
+            activeNotifications.orEmpty().filter {
+                it.key != sbn.key && it.packageName == sbn.packageName && it.groupKey == sbn.groupKey
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+        val summary = group.singleOrNull()?.takeIf { it.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0 }
+        if (summary != null) clear(summary.key)
+    }
+
+    /** Takes a notification out of the shade; a test puts something else here. */
+    internal var clear: (String) -> Unit = { cancelNotification(it) }
 
     /** Keeps the file a chat message was posted with. */
     private suspend fun keepFile(row: Saved) {

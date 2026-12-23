@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'conversation_screen.dart';
+import 'digest_screen.dart';
 import 'conversations_screen.dart';
 import 'archive_screen.dart';
 import 'apps_screen.dart';
@@ -14,6 +15,7 @@ import '../providers/app_list_provider.dart';
 import '../providers/listener_status_provider.dart';
 import '../../domain/models/notification_model.dart';
 import '../../data/repositories/notification_repository.dart';
+import '../../data/repositories/tools_repository.dart';
 import '../../data/services/notification_events.dart';
 import '../providers/notification_provider.dart';
 import '../providers/stats_provider.dart';
@@ -147,6 +149,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver, Si
   /// Back leads to the tabs, not through every alert of the day.
   Future<void> _openRequested() async {
     if (!mounted || !_hasPermission || _vaultInFront.value) return;
+    if (await const ToolsRepository().takeOpenPlace() case final place? when mounted) return _openPlace(place);
+    if (!mounted) return;
     final id = _requested = await _repo.takeOpenRequest() ?? _requested;
     if (id == null || !mounted) return;
     final archive = context.read<NotificationProvider>();
@@ -169,6 +173,15 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver, Si
     } else {
       navigator.popUntil((route) => route.isFirst);
       NotificationDetailSheet.show(context, notification);
+    }
+  }
+
+  /// Goes where a notification of this app, or a shortcut to it, leads.
+  void _openPlace(String place) {
+    final navigator = Navigator.of(context)..popUntil((route) => route.isFirst);
+    switch (place) {
+      case 'digest':
+        DigestScreen.open(navigator.context);
     }
   }
 

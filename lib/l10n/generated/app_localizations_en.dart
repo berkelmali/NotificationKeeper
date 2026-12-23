@@ -1563,4 +1563,256 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shareAction => 'Share';
+
+  @override
+  String get sectionNoise => 'Less noise';
+
+  @override
+  String get rulesTitle => 'Rules';
+
+  @override
+  String get rulesSubtitle =>
+      'Clear, hold back, star or tag certain notifications';
+
+  @override
+  String get rulesIntro =>
+      'A rule does something with every notification it fits, as soon as it arrives. A notification with a verification code is never cleared or left out, and neither is one with a keyword you follow.';
+
+  @override
+  String get rulesEmpty =>
+      'No rules yet. Start with one of these, or make your own.';
+
+  @override
+  String get ruleNew => 'New rule';
+
+  @override
+  String get ruleEdit => 'Edit rule';
+
+  @override
+  String get ruleSave => 'Save';
+
+  @override
+  String get ruleName => 'Name (optional)';
+
+  @override
+  String get ruleWhen => 'When a notification…';
+
+  @override
+  String get ruleThen => '…then';
+
+  @override
+  String get ruleApps => 'is from one of these apps';
+
+  @override
+  String get ruleAnyApp => 'Any app';
+
+  @override
+  String get ruleWords => 'says one of these words';
+
+  @override
+  String get ruleWordsHint => 'Add a word';
+
+  @override
+  String get ruleWordsHelp => '“kargo” also finds “kargonuz” and “kargoya”';
+
+  @override
+  String get ruleTime => 'arrives between';
+
+  @override
+  String get ruleAnyTime => 'At any time';
+
+  @override
+  String get ruleTag => 'and add this tag (optional)';
+
+  @override
+  String get ruleTagNeeded => 'and add this tag';
+
+  @override
+  String get ruleActionTag => 'Only add a tag';
+
+  @override
+  String get ruleActionTagHelp => 'It stays where it is.';
+
+  @override
+  String get ruleActionStar => 'Star it';
+
+  @override
+  String get ruleActionStarHelp => 'Starred ones are never cleaned up.';
+
+  @override
+  String get ruleActionAlert => 'Always alert me';
+
+  @override
+  String get ruleActionAlertHelp => 'In quiet hours too.';
+
+  @override
+  String get ruleActionSweep =>
+      'Keep it, and clear it from the phone\'s notifications';
+
+  @override
+  String get ruleActionSweepHelp =>
+      'It is only here then. If its sender deletes it later, that can no longer be noticed.';
+
+  @override
+  String get ruleActionDigest => 'Hold it back for the digest';
+
+  @override
+  String get ruleActionDigestHelp =>
+      'Kept and cleared, then listed with the others at the times you choose.';
+
+  @override
+  String get ruleActionDiscard => 'Do not keep it';
+
+  @override
+  String get ruleActionDiscardHelp =>
+      'It stays in the phone\'s notifications, but never gets into the archive. This cannot be undone.';
+
+  @override
+  String ruleFits(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Fits $count notifications in the archive',
+      one: 'Fits 1 notification in the archive',
+      zero: 'Fits none of what is in the archive',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ruleNeedsMore => 'Choose an app, a word or a time';
+
+  @override
+  String get ruleNeedsTag => 'Write the tag to add';
+
+  @override
+  String get ruleDelete => 'Delete rule';
+
+  @override
+  String get ruleDeleted => 'Rule deleted';
+
+  @override
+  String get ruleTemplateCargo => 'Deliveries';
+
+  @override
+  String get ruleTemplateAds => 'Offers and ads';
+
+  @override
+  String get ruleTemplateMoney => 'Spending';
+
+  @override
+  String get ruleTemplateNight => 'Nights';
+
+  @override
+  String get ruleTemplateCargoWords =>
+      'delivery,courier,shipment,parcel,package';
+
+  @override
+  String get ruleTemplateAdsWords => 'sale,discount,offer,deal,coupon';
+
+  @override
+  String get ruleTemplateMoneyWords => 'spent,purchase,payment,transaction';
+
+  @override
+  String get ruleTemplateCargoTag => 'delivery';
+
+  @override
+  String get ruleTemplateMoneyTag => 'spending';
+
+  @override
+  String get digestTitle => 'Digest';
+
+  @override
+  String get digestSubtitle => 'What rules held back, a few times a day';
+
+  @override
+  String get digestTimesTitle => 'Given at';
+
+  @override
+  String get digestAddTime => 'Add a time';
+
+  @override
+  String get digestWaiting => 'Waiting for the next digest';
+
+  @override
+  String get digestEmpty =>
+      'Nothing was held back. Make a rule that holds notifications back, and they are listed here a few times a day instead of ringing one by one.';
+
+  @override
+  String get digestMakeRule => 'Go to the rules';
+
+  @override
+  String get remindMeAction => 'Remind me';
+
+  @override
+  String remindAtLabel(String time) {
+    return 'Reminder: $time';
+  }
+
+  @override
+  String get remindCancel => 'Cancel the reminder';
+
+  @override
+  String get remindHalfHour => 'In 30 minutes';
+
+  @override
+  String get remindTwoHours => 'In 2 hours';
+
+  @override
+  String get remindTonight => 'Tonight at 20:00';
+
+  @override
+  String get remindTomorrow => 'Tomorrow at 09:00';
+
+  @override
+  String get remindPick => 'Pick a time';
+
+  @override
+  String get filterReminders => 'Reminders';
+
+  @override
+  String get captureLogTitle => 'Why was it not kept?';
+
+  @override
+  String get captureLogSubtitle => 'What became of the last notifications';
+
+  @override
+  String get captureLogIntro =>
+      'The last 200 notifications this app was told about, without their text. It is not stored: it starts over when the app does. One that is missing here never reached the app.';
+
+  @override
+  String get captureLogEmpty => 'Nothing has arrived since the app started.';
+
+  @override
+  String get captureKept => 'Kept';
+
+  @override
+  String get captureKnown => 'Already in the archive';
+
+  @override
+  String get captureNotMonitored =>
+      'Not kept: this app is switched off under Apps';
+
+  @override
+  String get capturePaused => 'Not kept: this app is paused';
+
+  @override
+  String get captureOngoing =>
+      'Not kept: something in progress, such as a call or a download';
+
+  @override
+  String get captureSummary => 'Not kept: only the heading of a group';
+
+  @override
+  String get capturePlayer => 'Not kept: a music player\'s controls';
+
+  @override
+  String get captureEmpty => 'Not kept: it had no text';
+
+  @override
+  String get captureDiscarded => 'Not kept: one of your rules says so';
+
+  @override
+  String get captureSwept =>
+      'Cleared from the phone\'s notifications by a rule';
 }

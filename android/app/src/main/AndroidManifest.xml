@@ -63,6 +63,10 @@
         <receiver android:name="com.example.notification_keeper.service.CopyCodeReceiver"
                   android:exported="false" />
 
+        <!-- The alarm for digests and reminders -->
+        <receiver android:name="com.example.notification_keeper.rules.PlanReceiver"
+                  android:exported="false" />
+
         <receiver android:name="com.example.notification_keeper.widget.NotificationWidgetProvider"
                   android:exported="false">
             <intent-filter>

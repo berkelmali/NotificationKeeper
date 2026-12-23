@@ -1476,4 +1476,254 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get shareAction => 'Paylaş';
+
+  @override
+  String get sectionNoise => 'Daha az gürültü';
+
+  @override
+  String get rulesTitle => 'Kurallar';
+
+  @override
+  String get rulesSubtitle =>
+      'Belirli bildirimleri temizle, beklet, yıldızla ya da etiketle';
+
+  @override
+  String get rulesIntro =>
+      'Kural, uyduğu her bildirime gelir gelmez bir şey yapar. Doğrulama kodu içeren ya da takip ettiğin bir kelimenin geçtiği bildirim asla temizlenmez, dışarıda bırakılmaz.';
+
+  @override
+  String get rulesEmpty =>
+      'Henüz kural yok. Bunlardan biriyle başla ya da kendin yaz.';
+
+  @override
+  String get ruleNew => 'Yeni kural';
+
+  @override
+  String get ruleEdit => 'Kuralı düzenle';
+
+  @override
+  String get ruleSave => 'Kaydet';
+
+  @override
+  String get ruleName => 'Ad (isteğe bağlı)';
+
+  @override
+  String get ruleWhen => 'Bir bildirim…';
+
+  @override
+  String get ruleThen => '…ise';
+
+  @override
+  String get ruleApps => 'şu uygulamalardan birinden geldiyse';
+
+  @override
+  String get ruleAnyApp => 'Herhangi bir uygulama';
+
+  @override
+  String get ruleWords => 'şu kelimelerden birini içeriyorsa';
+
+  @override
+  String get ruleWordsHint => 'Kelime ekle';
+
+  @override
+  String get ruleWordsHelp => '“kargo”, “kargonuz” ve “kargoya”yı da bulur';
+
+  @override
+  String get ruleTime => 'şu saatler arasında geldiyse';
+
+  @override
+  String get ruleAnyTime => 'Her saatte';
+
+  @override
+  String get ruleTag => 've şu etiketi ekle (isteğe bağlı)';
+
+  @override
+  String get ruleTagNeeded => 've şu etiketi ekle';
+
+  @override
+  String get ruleActionTag => 'Yalnızca etiket ekle';
+
+  @override
+  String get ruleActionTagHelp => 'Olduğu yerde kalır.';
+
+  @override
+  String get ruleActionStar => 'Yıldızla';
+
+  @override
+  String get ruleActionStarHelp => 'Yıldızlılar temizlikte silinmez.';
+
+  @override
+  String get ruleActionAlert => 'Her zaman uyar';
+
+  @override
+  String get ruleActionAlertHelp => 'Sessiz saatlerde de.';
+
+  @override
+  String get ruleActionSweep => 'Sakla ve telefonun bildirimlerinden temizle';
+
+  @override
+  String get ruleActionSweepHelp =>
+      'O zaman yalnızca burada olur. Gönderen sonradan silerse bu artık fark edilemez.';
+
+  @override
+  String get ruleActionDigest => 'Özete kadar beklet';
+
+  @override
+  String get ruleActionDigestHelp =>
+      'Saklanır ve temizlenir; seçtiğin saatlerde diğerleriyle birlikte bildirilir.';
+
+  @override
+  String get ruleActionDiscard => 'Saklama';
+
+  @override
+  String get ruleActionDiscardHelp =>
+      'Telefonun bildirimlerinde kalır ama arşive hiç girmez. Bu geri alınamaz.';
+
+  @override
+  String ruleFits(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Arşivdeki $count bildirime uyuyor',
+      zero: 'Arşivdeki hiçbir bildirime uymuyor',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ruleNeedsMore => 'Bir uygulama, kelime ya da saat seç';
+
+  @override
+  String get ruleNeedsTag => 'Eklenecek etiketi yaz';
+
+  @override
+  String get ruleDelete => 'Kuralı sil';
+
+  @override
+  String get ruleDeleted => 'Kural silindi';
+
+  @override
+  String get ruleTemplateCargo => 'Kargo ve teslimat';
+
+  @override
+  String get ruleTemplateAds => 'Kampanya ve reklam';
+
+  @override
+  String get ruleTemplateMoney => 'Harcamalar';
+
+  @override
+  String get ruleTemplateNight => 'Geceler';
+
+  @override
+  String get ruleTemplateCargoWords => 'kargo,kurye,teslimat,dağıtım,paketiniz';
+
+  @override
+  String get ruleTemplateAdsWords =>
+      'kampanya,indirim,fırsat,kupon,hediye çeki';
+
+  @override
+  String get ruleTemplateMoneyWords =>
+      'harcama,ödeme,alışveriş,işleminiz,hesabınız';
+
+  @override
+  String get ruleTemplateCargoTag => 'kargo';
+
+  @override
+  String get ruleTemplateMoneyTag => 'harcama';
+
+  @override
+  String get digestTitle => 'Özet';
+
+  @override
+  String get digestSubtitle => 'Kuralların beklettikleri, günde birkaç kez';
+
+  @override
+  String get digestTimesTitle => 'Verildiği saatler';
+
+  @override
+  String get digestAddTime => 'Saat ekle';
+
+  @override
+  String get digestWaiting => 'Sonraki özeti bekleyenler';
+
+  @override
+  String get digestEmpty =>
+      'Bekletilen bir şey yok. Bildirimleri bekleten bir kural oluşturursan tek tek ses çıkarmak yerine günde birkaç kez burada listelenir.';
+
+  @override
+  String get digestMakeRule => 'Kurallara git';
+
+  @override
+  String get remindMeAction => 'Hatırlat';
+
+  @override
+  String remindAtLabel(String time) {
+    return 'Hatırlatma: $time';
+  }
+
+  @override
+  String get remindCancel => 'Hatırlatmayı iptal et';
+
+  @override
+  String get remindHalfHour => '30 dakika sonra';
+
+  @override
+  String get remindTwoHours => '2 saat sonra';
+
+  @override
+  String get remindTonight => 'Bu akşam 20:00';
+
+  @override
+  String get remindTomorrow => 'Yarın 09:00';
+
+  @override
+  String get remindPick => 'Zaman seç';
+
+  @override
+  String get filterReminders => 'Hatırlatmalar';
+
+  @override
+  String get captureLogTitle => 'Neden saklanmadı?';
+
+  @override
+  String get captureLogSubtitle => 'Son bildirimlere ne olduğu';
+
+  @override
+  String get captureLogIntro =>
+      'Bu uygulamaya bildirilen son 200 bildirim, metinleri olmadan. Kaydedilmez, uygulama yeniden başlayınca sıfırlanır. Burada da olmayan bir bildirim uygulamaya hiç ulaşmamıştır.';
+
+  @override
+  String get captureLogEmpty => 'Uygulama başladığından beri bir şey gelmedi.';
+
+  @override
+  String get captureKept => 'Saklandı';
+
+  @override
+  String get captureKnown => 'Zaten arşivde';
+
+  @override
+  String get captureNotMonitored =>
+      'Saklanmadı: bu uygulama Uygulamalar\'da kapalı';
+
+  @override
+  String get capturePaused => 'Saklanmadı: bu uygulama duraklatılmış';
+
+  @override
+  String get captureOngoing =>
+      'Saklanmadı: arama ya da indirme gibi süren bir iş';
+
+  @override
+  String get captureSummary => 'Saklanmadı: yalnızca bir grubun başlığı';
+
+  @override
+  String get capturePlayer => 'Saklanmadı: müzik çalar düğmeleri';
+
+  @override
+  String get captureEmpty => 'Saklanmadı: metni yoktu';
+
+  @override
+  String get captureDiscarded => 'Saklanmadı: kurallarından biri öyle diyor';
+
+  @override
+  String get captureSwept => 'Bir kural telefonun bildirimlerinden temizledi';
 }

@@ -2563,6 +2563,462 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Share'**
   String get shareAction;
+
+  /// No description provided for @sectionNoise.
+  ///
+  /// In en, this message translates to:
+  /// **'Less noise'**
+  String get sectionNoise;
+
+  /// No description provided for @rulesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rules'**
+  String get rulesTitle;
+
+  /// No description provided for @rulesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear, hold back, star or tag certain notifications'**
+  String get rulesSubtitle;
+
+  /// No description provided for @rulesIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'A rule does something with every notification it fits, as soon as it arrives. A notification with a verification code is never cleared or left out, and neither is one with a keyword you follow.'**
+  String get rulesIntro;
+
+  /// No description provided for @rulesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No rules yet. Start with one of these, or make your own.'**
+  String get rulesEmpty;
+
+  /// No description provided for @ruleNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New rule'**
+  String get ruleNew;
+
+  /// No description provided for @ruleEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit rule'**
+  String get ruleEdit;
+
+  /// No description provided for @ruleSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get ruleSave;
+
+  /// No description provided for @ruleName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name (optional)'**
+  String get ruleName;
+
+  /// No description provided for @ruleWhen.
+  ///
+  /// In en, this message translates to:
+  /// **'When a notification…'**
+  String get ruleWhen;
+
+  /// No description provided for @ruleThen.
+  ///
+  /// In en, this message translates to:
+  /// **'…then'**
+  String get ruleThen;
+
+  /// No description provided for @ruleApps.
+  ///
+  /// In en, this message translates to:
+  /// **'is from one of these apps'**
+  String get ruleApps;
+
+  /// No description provided for @ruleAnyApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Any app'**
+  String get ruleAnyApp;
+
+  /// No description provided for @ruleWords.
+  ///
+  /// In en, this message translates to:
+  /// **'says one of these words'**
+  String get ruleWords;
+
+  /// No description provided for @ruleWordsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a word'**
+  String get ruleWordsHint;
+
+  /// No description provided for @ruleWordsHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'“kargo” also finds “kargonuz” and “kargoya”'**
+  String get ruleWordsHelp;
+
+  /// No description provided for @ruleTime.
+  ///
+  /// In en, this message translates to:
+  /// **'arrives between'**
+  String get ruleTime;
+
+  /// No description provided for @ruleAnyTime.
+  ///
+  /// In en, this message translates to:
+  /// **'At any time'**
+  String get ruleAnyTime;
+
+  /// No description provided for @ruleTag.
+  ///
+  /// In en, this message translates to:
+  /// **'and add this tag (optional)'**
+  String get ruleTag;
+
+  /// No description provided for @ruleTagNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'and add this tag'**
+  String get ruleTagNeeded;
+
+  /// No description provided for @ruleActionTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Only add a tag'**
+  String get ruleActionTag;
+
+  /// No description provided for @ruleActionTagHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'It stays where it is.'**
+  String get ruleActionTagHelp;
+
+  /// No description provided for @ruleActionStar.
+  ///
+  /// In en, this message translates to:
+  /// **'Star it'**
+  String get ruleActionStar;
+
+  /// No description provided for @ruleActionStarHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Starred ones are never cleaned up.'**
+  String get ruleActionStarHelp;
+
+  /// No description provided for @ruleActionAlert.
+  ///
+  /// In en, this message translates to:
+  /// **'Always alert me'**
+  String get ruleActionAlert;
+
+  /// No description provided for @ruleActionAlertHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'In quiet hours too.'**
+  String get ruleActionAlertHelp;
+
+  /// No description provided for @ruleActionSweep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep it, and clear it from the phone\'s notifications'**
+  String get ruleActionSweep;
+
+  /// No description provided for @ruleActionSweepHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'It is only here then. If its sender deletes it later, that can no longer be noticed.'**
+  String get ruleActionSweepHelp;
+
+  /// No description provided for @ruleActionDigest.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold it back for the digest'**
+  String get ruleActionDigest;
+
+  /// No description provided for @ruleActionDigestHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Kept and cleared, then listed with the others at the times you choose.'**
+  String get ruleActionDigestHelp;
+
+  /// No description provided for @ruleActionDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Do not keep it'**
+  String get ruleActionDiscard;
+
+  /// No description provided for @ruleActionDiscardHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'It stays in the phone\'s notifications, but never gets into the archive. This cannot be undone.'**
+  String get ruleActionDiscardHelp;
+
+  /// No description provided for @ruleFits.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Fits none of what is in the archive} =1{Fits 1 notification in the archive} other{Fits {count} notifications in the archive}}'**
+  String ruleFits(int count);
+
+  /// No description provided for @ruleNeedsMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an app, a word or a time'**
+  String get ruleNeedsMore;
+
+  /// No description provided for @ruleNeedsTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Write the tag to add'**
+  String get ruleNeedsTag;
+
+  /// No description provided for @ruleDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete rule'**
+  String get ruleDelete;
+
+  /// No description provided for @ruleDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Rule deleted'**
+  String get ruleDeleted;
+
+  /// No description provided for @ruleTemplateCargo.
+  ///
+  /// In en, this message translates to:
+  /// **'Deliveries'**
+  String get ruleTemplateCargo;
+
+  /// No description provided for @ruleTemplateAds.
+  ///
+  /// In en, this message translates to:
+  /// **'Offers and ads'**
+  String get ruleTemplateAds;
+
+  /// No description provided for @ruleTemplateMoney.
+  ///
+  /// In en, this message translates to:
+  /// **'Spending'**
+  String get ruleTemplateMoney;
+
+  /// No description provided for @ruleTemplateNight.
+  ///
+  /// In en, this message translates to:
+  /// **'Nights'**
+  String get ruleTemplateNight;
+
+  /// No description provided for @ruleTemplateCargoWords.
+  ///
+  /// In en, this message translates to:
+  /// **'delivery,courier,shipment,parcel,package'**
+  String get ruleTemplateCargoWords;
+
+  /// No description provided for @ruleTemplateAdsWords.
+  ///
+  /// In en, this message translates to:
+  /// **'sale,discount,offer,deal,coupon'**
+  String get ruleTemplateAdsWords;
+
+  /// No description provided for @ruleTemplateMoneyWords.
+  ///
+  /// In en, this message translates to:
+  /// **'spent,purchase,payment,transaction'**
+  String get ruleTemplateMoneyWords;
+
+  /// No description provided for @ruleTemplateCargoTag.
+  ///
+  /// In en, this message translates to:
+  /// **'delivery'**
+  String get ruleTemplateCargoTag;
+
+  /// No description provided for @ruleTemplateMoneyTag.
+  ///
+  /// In en, this message translates to:
+  /// **'spending'**
+  String get ruleTemplateMoneyTag;
+
+  /// No description provided for @digestTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Digest'**
+  String get digestTitle;
+
+  /// No description provided for @digestSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What rules held back, a few times a day'**
+  String get digestSubtitle;
+
+  /// No description provided for @digestTimesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Given at'**
+  String get digestTimesTitle;
+
+  /// No description provided for @digestAddTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a time'**
+  String get digestAddTime;
+
+  /// No description provided for @digestWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the next digest'**
+  String get digestWaiting;
+
+  /// No description provided for @digestEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was held back. Make a rule that holds notifications back, and they are listed here a few times a day instead of ringing one by one.'**
+  String get digestEmpty;
+
+  /// No description provided for @digestMakeRule.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to the rules'**
+  String get digestMakeRule;
+
+  /// No description provided for @remindMeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Remind me'**
+  String get remindMeAction;
+
+  /// No description provided for @remindAtLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder: {time}'**
+  String remindAtLabel(String time);
+
+  /// No description provided for @remindCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel the reminder'**
+  String get remindCancel;
+
+  /// No description provided for @remindHalfHour.
+  ///
+  /// In en, this message translates to:
+  /// **'In 30 minutes'**
+  String get remindHalfHour;
+
+  /// No description provided for @remindTwoHours.
+  ///
+  /// In en, this message translates to:
+  /// **'In 2 hours'**
+  String get remindTwoHours;
+
+  /// No description provided for @remindTonight.
+  ///
+  /// In en, this message translates to:
+  /// **'Tonight at 20:00'**
+  String get remindTonight;
+
+  /// No description provided for @remindTomorrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Tomorrow at 09:00'**
+  String get remindTomorrow;
+
+  /// No description provided for @remindPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a time'**
+  String get remindPick;
+
+  /// No description provided for @filterReminders.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminders'**
+  String get filterReminders;
+
+  /// No description provided for @captureLogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Why was it not kept?'**
+  String get captureLogTitle;
+
+  /// No description provided for @captureLogSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What became of the last notifications'**
+  String get captureLogSubtitle;
+
+  /// No description provided for @captureLogIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'The last 200 notifications this app was told about, without their text. It is not stored: it starts over when the app does. One that is missing here never reached the app.'**
+  String get captureLogIntro;
+
+  /// No description provided for @captureLogEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing has arrived since the app started.'**
+  String get captureLogEmpty;
+
+  /// No description provided for @captureKept.
+  ///
+  /// In en, this message translates to:
+  /// **'Kept'**
+  String get captureKept;
+
+  /// No description provided for @captureKnown.
+  ///
+  /// In en, this message translates to:
+  /// **'Already in the archive'**
+  String get captureKnown;
+
+  /// No description provided for @captureNotMonitored.
+  ///
+  /// In en, this message translates to:
+  /// **'Not kept: this app is switched off under Apps'**
+  String get captureNotMonitored;
+
+  /// No description provided for @capturePaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Not kept: this app is paused'**
+  String get capturePaused;
+
+  /// No description provided for @captureOngoing.
+  ///
+  /// In en, this message translates to:
+  /// **'Not kept: something in progress, such as a call or a download'**
+  String get captureOngoing;
+
+  /// No description provided for @captureSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Not kept: only the heading of a group'**
+  String get captureSummary;
+
+  /// No description provided for @capturePlayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Not kept: a music player\'s controls'**
+  String get capturePlayer;
+
+  /// No description provided for @captureEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Not kept: it had no text'**
+  String get captureEmpty;
+
+  /// No description provided for @captureDiscarded.
+  ///
+  /// In en, this message translates to:
+  /// **'Not kept: one of your rules says so'**
+  String get captureDiscarded;
+
+  /// No description provided for @captureSwept.
+  ///
+  /// In en, this message translates to:
+  /// **'Cleared from the phone\'s notifications by a rule'**
+  String get captureSwept;
 }
 
 class _AppLocalizationsDelegate

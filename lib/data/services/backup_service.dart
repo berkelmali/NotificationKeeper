@@ -7,7 +7,9 @@ import 'package:encrypt/encrypt.dart' as enc;
 import 'package:path_provider/path_provider.dart';
 import 'package:pointycastle/export.dart' as pc;
 import '../../domain/models/chat_book.dart';
+import '../../domain/rules/rule.dart';
 import '../repositories/notification_repository.dart';
+import '../repositories/tools_repository.dart';
 
 /// New feature: real round-trip backup/restore, with optional passphrase-based
 /// encryption. Backups are plain JSON (optionally AES-256-CBC encrypted and
@@ -49,6 +51,7 @@ import '../repositories/notification_repository.dart';
 /// their own parameters too, just weaker ones.
 class BackupService {
   final NotificationRepository repository;
+  final ToolsRepository tools = const ToolsRepository();
 
   /// How many hash rounds a new backup's keys cost. A file says how many it was
   /// written with, so tests can write theirs with few.
@@ -178,6 +181,8 @@ class BackupService {
       'retentionDays': retentionDays,
       if (settings != null) 'settings': settings.toJson(),
       if (chats != null) 'chats': chats.toJson(),
+      'rules': [for (final rule in await tools.rules()) rule.toJson()],
+      'digestTimes': await tools.digestTimes(),
     };
 
     final jsonString = jsonEncode(backupData);
@@ -208,6 +213,18 @@ class BackupService {
     final file = File('${dir.path}/$fileName');
     await file.writeAsString(fileContent);
     return file.path;
+  }
+
+  /// The rules in the backup join the ones there are; a backup from before 2.3.0
+  /// has none, and says nothing about when the digest is given.
+  Future<void> _restoreRules(Map<String, dynamic> data) async {
+    final carried = Rule.decode(jsonEncode(data['rules'] ?? const []));
+    if (carried.isEmpty) return;
+    final rules = await tools.rules();
+    final known = {for (final rule in rules) rule.id};
+    await tools.setRules([...rules, for (final rule in carried) if (known.add(rule.id)) rule]);
+    final times = [...?(data['digestTimes'] as List?)].whereType<int>().where((m) => m >= 0 && m < 24 * 60).toList();
+    if (times.isNotEmpty) await tools.setDigestTimes(times);
   }
 
   /// Reads a backup file and restores its notifications + settings into the
@@ -316,6 +333,8 @@ class BackupService {
       if (keywords.isNotEmpty) {
         await repository.updateKeywords(keywords);
       }
+
+      await _restoreRules(data);
 
       final retentionDays = data['retentionDays'] as int?;
       if (retentionDays != null) {

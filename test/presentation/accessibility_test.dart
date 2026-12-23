@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:app/domain/models/chat_book.dart';
 import 'package:app/domain/models/conversation.dart';
+import 'package:app/domain/rules/rule.dart';
 import 'package:app/l10n/generated/app_localizations.dart';
 import 'package:app/presentation/providers/app_list_provider.dart';
 import 'package:app/presentation/providers/app_registry.dart';
@@ -15,12 +16,15 @@ import 'package:app/presentation/providers/stats_provider.dart';
 import 'package:app/presentation/providers/vault_provider.dart';
 import 'package:app/presentation/screens/apps_screen.dart';
 import 'package:app/presentation/screens/archive_screen.dart';
+import 'package:app/presentation/screens/capture_log_screen.dart';
 import 'package:app/presentation/screens/chat_photos_screen.dart';
 import 'package:app/presentation/screens/conversation_screen.dart';
 import 'package:app/presentation/screens/conversations_screen.dart';
+import 'package:app/presentation/screens/digest_screen.dart';
 import 'package:app/presentation/screens/downloaded_media_screen.dart';
 import 'package:app/presentation/screens/gallery_screen.dart';
 import 'package:app/presentation/screens/merge_chat_screen.dart';
+import 'package:app/presentation/screens/rules_screen.dart';
 import 'package:app/presentation/screens/settings_screen.dart';
 import 'package:app/presentation/screens/statistics_screen.dart';
 import 'package:app/presentation/theme/app_theme.dart';
@@ -34,6 +38,11 @@ import 'package:app/presentation/widgets/listener_down_banner.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('com.example.notification_keeper/notifications');
+  const tools = MethodChannel('com.example.notification_keeper/tools');
+  const rules = [
+    Rule(id: '1', name: 'Kargo', words: ['kargo', 'kurye'], action: RuleAction.star, tag: 'kargo'),
+    Rule(id: '2', name: 'Geceler', on: false, from: 1380, to: 420, action: RuleAction.digest),
+  ];
   final now = DateTime.now();
   int ago(Duration d) => now.subtract(d).millisecondsSinceEpoch;
 
@@ -97,10 +106,29 @@ void main() {
         read: true),
     row(11, 'com.whatsapp', 'Aile: Babam', '🎤 Sesli mesaj (0:05)', age: const Duration(minutes: 6), sender: 'Babam',
         file: '/none/voice.opus', type: 'audio/ogg', recalledAfter: const Duration(seconds: 40)),
+    {...row(12, 'com.android.shell', 'Kampanya', 'Bugüne özel indirim', age: const Duration(hours: 4), message: false), 'digestAt': 0},
+    {
+      ...row(13, 'com.android.shell', 'Fatura', 'Son ödeme günü yarın', age: const Duration(hours: 5), message: false),
+      'remindAt': now.add(const Duration(days: 1)).millisecondsSinceEpoch,
+    },
   ];
 
   setUp(() {
     SharedPreferences.setMockInitialValues({'appPickerDone': true});
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      tools,
+      (call) async => switch (call.method) {
+        'mediaFolders' => {'com.whatsapp': true},
+        'mediaLimit' => 0,
+        'rules' => Rule.encode(rules),
+        'digestTimes' => [540, 1080],
+        'captureLog' => [
+            {'at': ago(Duration.zero), 'packageName': 'com.whatsapp', 'outcome': 'KEPT'},
+            {'at': ago(const Duration(minutes: 1)), 'packageName': 'com.android.shell', 'outcome': 'NOT_MONITORED'},
+          ],
+        _ => null,
+      },
+    );
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
       switch (call.method) {
         case 'getAllNotifications':
@@ -134,6 +162,7 @@ void main() {
 
   tearDown(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(tools, null);
   });
 
   Future<void> pumpScreen(
@@ -224,6 +253,11 @@ void main() {
     'The photos of a chat': () => const ChatPhotosScreen(packageName: 'com.whatsapp', title: 'Aile'),
     'The gallery': () => const GalleryScreen(),
     'Downloaded media': () => const DownloadedMediaScreen(),
+    'Rules': () => const RulesScreen(),
+    'A rule': () => RuleEditorScreen(rule: rules.first, isNew: false),
+    'A timed rule': () => RuleEditorScreen(rule: rules.last, isNew: false),
+    'The digest': () => const DigestScreen(),
+    'Why it was not kept': () => const CaptureLogScreen(),
     'Notifications': () => const ArchiveScreen(),
     'Apps': () => const AppsScreen(),
     'Statistics': () => const StatisticsScreen(),

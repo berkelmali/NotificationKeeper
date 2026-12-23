@@ -13,6 +13,7 @@ import 'package:app/presentation/providers/settings_provider.dart';
 import 'package:app/presentation/providers/stats_provider.dart';
 import 'package:app/presentation/providers/vault_provider.dart';
 import 'package:app/presentation/screens/conversation_screen.dart';
+import 'package:app/presentation/screens/digest_screen.dart';
 import 'package:app/presentation/screens/home_screen.dart';
 import 'package:app/presentation/screens/vault_lock_screen.dart';
 import 'package:app/presentation/theme/app_theme.dart';
@@ -22,8 +23,10 @@ import 'package:app/presentation/widgets/notification_detail_sheet.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('com.example.notification_keeper/notifications');
+  const tools = MethodChannel('com.example.notification_keeper/tools');
 
   late int? requested;
+  late String? place;
   late List<Map<String, Object?>> stored;
   late List<Object?> markedRead;
   var loads = 0;
@@ -44,6 +47,7 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({'appPickerDone': true, 'alertPermissionAsked': true});
     requested = null;
+    place = null;
     markedRead = [];
     loads = 0;
     stored = [
@@ -69,10 +73,18 @@ void main() {
       }
       return null;
     });
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(tools, (call) async {
+      if (call.method != 'takeOpenPlace') return null;
+      final asked = place;
+      place = null;
+      return asked;
+    });
   });
 
   tearDown(() {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
+    for (final c in [channel, tools]) {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(c, null);
+    }
   });
 
   Future<void> pumpApp(WidgetTester tester, {VaultProvider? vault}) async {
@@ -169,6 +181,16 @@ void main() {
     expect(find.byType(ConversationScreen, skipOffstage: false), findsNothing);
     expect(find.byType(NotificationDetailSheet, skipOffstage: false), findsNothing);
     expect(find.byType(NavigationBar), findsOneWidget);
+  });
+
+  testWidgets('the digest opens over the tabs, once', (tester) async {
+    place = 'digest';
+    await pumpApp(tester);
+    expect(find.byType(DigestScreen), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await comeBack(tester);
+    expect(find.byType(DigestScreen), findsNothing);
   });
 
   testWidgets('anything else is shown in its details', (tester) async {

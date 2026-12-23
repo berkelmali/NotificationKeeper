@@ -9,6 +9,8 @@ import com.example.notification_keeper.data.database.AppDatabase
 import com.example.notification_keeper.media.DownloadedMedia
 import com.example.notification_keeper.media.KeptFileProvider
 import com.example.notification_keeper.media.KeptFiles
+import com.example.notification_keeper.rules.Planner
+import com.example.notification_keeper.service.CaptureLog
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import kotlinx.coroutines.CoroutineScope
@@ -18,11 +20,14 @@ import kotlinx.coroutines.withContext
 
 /**
  * What the app asks of Android beyond the archive itself: the folders chat apps
- * download to, playing and opening what is kept.
+ * download to, playing and opening what is kept, rules and reminders.
  */
 class ToolsChannel(private val activity: MainActivity, private val scope: CoroutineScope) : MethodChannel.MethodCallHandler {
     /** To tell the app something it did not ask for: a sound came to its end. */
     var channel: MethodChannel? = null
+
+    /** Where in the app a notification or a shortcut leads, until the app goes there. */
+    var openPlace: String? = null
 
     private val context: Context get() = activity.applicationContext
     private val prefs get() = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -59,6 +64,30 @@ class ToolsChannel(private val activity: MainActivity, private val scope: Corout
                     context, call.argument<String>("path")!!, call.argument<String>("type")!!, call.argument<String>("name")
                 )
             }
+            // --- Rules, digests, reminders ---
+            "rules" -> result.success(prefs.getString(Planner.PREF_RULES, null))
+            "setRules" -> answer(result) {
+                prefs.edit().putString(Planner.PREF_RULES, call.argument<String>("rules")).commit()
+                Planner.run(context)
+            }
+            "digestTimes" -> result.success(Planner.digestTimes(context))
+            "setDigestTimes" -> answer(result) {
+                val times = call.argument<List<Int>>("times").orEmpty()
+                prefs.edit().putString(Planner.PREF_DIGEST_TIMES, times.joinToString(",")).commit()
+                Planner.run(context)
+            }
+            "setReminder" -> answer(result) {
+                dao.setReminder(call.argument<Number>("id")!!.toLong(), call.argument<Number>("at")?.toLong())
+                Planner.run(context)
+            }
+            "captureLog" -> result.success(
+                CaptureLog.entries().map { mapOf("at" to it.at, "packageName" to it.packageName, "outcome" to it.outcome.name) }
+            )
+            "takeOpenPlace" -> {
+                result.success(openPlace)
+                openPlace = null
+            }
+
             "play" -> result.success(play(call.argument<String>("path")!!))
             "stopPlaying" -> {
                 stopPlaying()
@@ -72,7 +101,7 @@ class ToolsChannel(private val activity: MainActivity, private val scope: Corout
     private fun answer(result: MethodChannel.Result, work: suspend () -> Any?) {
         scope.launch(Dispatchers.IO) {
             try {
-                val value = work()
+                val value = work().let { if (it == Unit) true else it }
                 withContext(Dispatchers.Main) { result.success(value) }
             } catch (e: Exception) {
                 Log.w(TAG, "Not done", e)

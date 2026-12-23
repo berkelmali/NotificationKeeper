@@ -9,6 +9,7 @@ import '../util/copy_notification.dart';
 import '../util/kept_media.dart';
 import '../util/message_label.dart';
 import '../util/open_app.dart';
+import '../util/reminder.dart';
 import '../util/undo_message.dart';
 import 'app_icon_widget.dart';
 import 'kept_file_tile.dart';
@@ -268,6 +269,10 @@ class NotificationDetailSheet extends StatelessWidget {
                       const SizedBox(height: Space.sm),
                     ],
                     infoRow(Icons.schedule_rounded, formattedDate),
+                    if (!n.isOwn) ...[
+                      const SizedBox(height: Space.sm),
+                      _Reminder(notification: n),
+                    ],
                     const SizedBox(height: Space.lg),
                     Row(
                       children: [
@@ -358,6 +363,37 @@ class NotificationDetailSheet extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Reminds of a notification later, or takes that back.
+class _Reminder extends StatelessWidget {
+  final NotificationModel notification;
+
+  const _Reminder({required this.notification});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final provider = context.read<NotificationProvider>();
+    final at = notification.remindAt;
+    if (at == null) {
+      return ActionChip(
+        avatar: const Icon(Icons.alarm_add_rounded),
+        label: Text(l10n.remindMeAction),
+        onPressed: () async {
+          final time = await pickReminder(context);
+          if (time != null) await provider.setReminder(notification.id, time);
+        },
+      );
+    }
+    final locale = Localizations.localeOf(context).toString();
+    return InputChip(
+      avatar: const Icon(Icons.alarm_rounded),
+      label: Text(l10n.remindAtLabel(reminderLabel(DateTime.fromMillisecondsSinceEpoch(at), locale))),
+      deleteButtonTooltipMessage: l10n.remindCancel,
+      onDeleted: () => provider.setReminder(notification.id, null),
     );
   }
 }

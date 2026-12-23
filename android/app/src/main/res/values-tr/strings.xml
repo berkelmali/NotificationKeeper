@@ -25,4 +25,15 @@
     <string name="recall_maybe_body_generic">Mesaj arşivinizde duruyor</string>
     <!-- Metnini Android'in gizlediği bildirimle saklanır (Android 15 ve sonrası) -->
     <string name="hidden_by_android">Bu metni Android gizledi: 15. sürümden beri doğrulama kodu içeren mesajları diğer uygulamalara göstermiyor. Burada görmek için, telefonunuzda varsa, Android\'in bildirim ayarlarında “Gelişmiş bildirimler”i kapatın.</string>
+
+    <!-- Reminders and digests (Planner) -->
+    <string name="reminder_channel">Hatırlatmalar</string>
+    <string name="reminder_title">Hatırlatma</string>
+    <string name="reminder_later">1 saat sonra</string>
+    <string name="digest_channel">Özet</string>
+    <plurals name="digest_title">
+        <item quantity="one">1 bildirim bekletildi</item>
+        <item quantity="other">%d bildirim bekletildi</item>
+    </plurals>
+    <string name="digest_body">Hepsini görmek için dokun</string>
 </resources>

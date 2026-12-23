@@ -1,8 +1,18 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import '../../domain/rules/rule.dart';
+
+/// One line of "why was it not kept": no text, only the app, when and why.
+class CaptureLogEntry {
+  final DateTime at;
+  final String packageName;
+  final String outcome;
+
+  const CaptureLogEntry({required this.at, required this.packageName, required this.outcome});
+}
 
 /// What the app asks of Android beyond the archive itself: the folders chat apps
-/// download to, playing and opening what is kept. A call that fails, or that
+/// download to, playing and opening what is kept, rules and reminders. A call that fails, or that
 /// this phone does not know, answers with nothing rather than an error.
 class ToolsRepository {
   const ToolsRepository();
@@ -37,6 +47,35 @@ class ToolsRepository {
 
   /// Returns how many files had to go for it.
   Future<int> setMediaLimit(int megabytes) async => await _ask<int>('setMediaLimit', {'megabytes': megabytes}) ?? 0;
+
+  // --- Rules, digests, reminders ---
+
+  Future<List<Rule>> rules() async => Rule.decode(await _ask<String>('rules'));
+
+  Future<void> setRules(List<Rule> rules) => _ask<bool>('setRules', {'rules': Rule.encode(rules)});
+
+  /// When the digest is given, in minutes of the day.
+  Future<List<int>> digestTimes() async => (await _ask<List<Object?>>('digestTimes'))?.cast<int>() ?? const [];
+
+  Future<void> setDigestTimes(List<int> times) => _ask<bool>('setDigestTimes', {'times': times});
+
+  /// Reminds of a notification [at] that time, or no longer.
+  Future<void> setReminder(int id, DateTime? at) =>
+      _ask<bool>('setReminder', {'id': id, 'at': at?.millisecondsSinceEpoch});
+
+  /// What became of the last notifications, the latest first.
+  Future<List<CaptureLogEntry>> captureLog() async => [
+        for (final entry in await _ask<List<Object?>>('captureLog') ?? const [])
+          if (entry is Map)
+            CaptureLogEntry(
+              at: DateTime.fromMillisecondsSinceEpoch(entry['at'] as int),
+              packageName: entry['packageName'] as String,
+              outcome: entry['outcome'] as String,
+            ),
+      ];
+
+  /// Where in the app a notification or a shortcut leads. It is handed out once.
+  Future<String?> takeOpenPlace() => _ask<String>('takeOpenPlace');
 
   // --- What is kept ---
 

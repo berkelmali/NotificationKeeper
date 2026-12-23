@@ -53,5 +53,7 @@ data class NotificationEntity(
     val attachmentType: String? = null,
     val attachmentName: String? = null,
     // When the user wants to be reminded of it.
-    val remindAt: Long? = null
+    val remindAt: Long? = null,
+    // When the digest it was held back for was given; 0 while it still waits.
+    val digestAt: Long? = null
 )

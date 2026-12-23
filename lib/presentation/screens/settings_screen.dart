@@ -15,6 +15,9 @@ import '../widgets/app_card.dart';
 import '../widgets/settings_tile.dart';
 import 'downloaded_media_screen.dart';
 import 'gallery_screen.dart';
+import 'capture_log_screen.dart';
+import 'digest_screen.dart';
+import 'rules_screen.dart';
 import '../../data/repositories/notification_repository.dart';
 import '../../data/repositories/tools_repository.dart';
 import 'package:permission_handler/permission_handler.dart' show openAppSettings;
@@ -85,6 +88,16 @@ class SettingsScreen extends StatelessWidget {
                     title: l10n.notificationAccessTitle,
                     subtitle: l10n.notificationAccessSubtitle,
                     onTap: () => repo.openNotificationSettings(),
+                  ),
+                ),
+                const SizedBox(height: Space.md),
+                AppCard(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: SettingsTile(
+                    icon: Icons.help_outline_rounded,
+                    title: l10n.captureLogTitle,
+                    subtitle: l10n.captureLogSubtitle,
+                    onTap: () => CaptureLogScreen.open(context),
                   ),
                 ),
                 const _XiaomiKeepRunningCard(),
@@ -303,6 +316,26 @@ class SettingsScreen extends StatelessWidget {
                       ),
                     );
                   },
+                ),
+                SectionHeader(title: l10n.sectionNoise),
+                AppCard(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Column(
+                    children: [
+                      SettingsTile(
+                        icon: Icons.rule_rounded,
+                        title: l10n.rulesTitle,
+                        subtitle: l10n.rulesSubtitle,
+                        onTap: () => RulesScreen.open(context),
+                      ),
+                      SettingsTile(
+                        icon: Icons.inbox_rounded,
+                        title: l10n.digestTitle,
+                        subtitle: l10n.digestSubtitle,
+                        onTap: () => DigestScreen.open(context),
+                      ),
+                    ],
+                  ),
                 ),
                 SectionHeader(title: l10n.sectionPhotos),
                 _PhotoVaultCard(repo: repo),

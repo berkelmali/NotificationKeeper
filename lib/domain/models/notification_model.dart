@@ -46,6 +46,9 @@ class NotificationModel {
   /// When the owner wants to be reminded of it, in epoch millis.
   final int? remindAt;
 
+  /// When the digest it was held back for was given; 0 while it still waits.
+  final int? digestAt;
+
   NotificationModel({
     required this.id,
     required this.packageName,
@@ -72,6 +75,7 @@ class NotificationModel {
     this.attachmentType,
     this.attachmentName,
     this.remindAt,
+    this.digestAt,
   });
 
   /// New feature A: whether this notification was withdrawn by the app that
@@ -170,6 +174,7 @@ class NotificationModel {
       attachmentType: map['attachmentType'] as String?,
       attachmentName: map['attachmentName'] as String?,
       remindAt: (map['remindAt'] as num?)?.toInt(),
+      digestAt: (map['digestAt'] as num?)?.toInt(),
     );
   }
 
@@ -198,7 +203,8 @@ class NotificationModel {
     String? attachmentPath,
     String? attachmentType,
     String? attachmentName,
-    int? remindAt,
+    int? Function()? remindAt,
+    int? digestAt,
   }) {
     return NotificationModel(
       id: id ?? this.id,
@@ -225,7 +231,8 @@ class NotificationModel {
       attachmentPath: attachmentPath ?? this.attachmentPath,
       attachmentType: attachmentType ?? this.attachmentType,
       attachmentName: attachmentName ?? this.attachmentName,
-      remindAt: remindAt ?? this.remindAt,
+      remindAt: remindAt == null ? this.remindAt : remindAt(),
+      digestAt: digestAt ?? this.digestAt,
     );
   }
 }

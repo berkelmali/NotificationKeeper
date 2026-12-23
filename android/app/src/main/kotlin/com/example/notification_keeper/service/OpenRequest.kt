@@ -11,6 +11,10 @@ import com.example.notification_keeper.app.MainActivity
  */
 object OpenRequest {
     private const val EXTRA_ID = "open_notification_id"
+    private const val EXTRA_PLACE = "open_place"
+
+    // The places in the app that something outside it leads to.
+    const val DIGEST = "digest"
 
     /**
      * The tap that opens [id], or just the app without one. [requestCode] tells
@@ -25,6 +29,23 @@ object OpenRequest {
         return PendingIntent.getActivity(
             context, requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+    }
+
+    /** The tap that opens one of the places above. */
+    fun placeIntent(context: Context, place: String): PendingIntent = PendingIntent.getActivity(
+        context, place.hashCode(),
+        Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(EXTRA_PLACE, place)
+        },
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+
+    /** The place [intent] asks for, once. */
+    fun takePlace(intent: Intent?): String? {
+        val place = intent?.getStringExtra(EXTRA_PLACE) ?: return null
+        intent.removeExtra(EXTRA_PLACE)
+        return place.takeIf { intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0 }
     }
 
     /**

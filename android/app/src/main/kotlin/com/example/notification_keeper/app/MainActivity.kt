@@ -26,6 +26,7 @@ import com.example.notification_keeper.data.entity.NotificationEntity
 import com.example.notification_keeper.data.restore.NotificationKey
 import com.example.notification_keeper.data.restore.RestoreDedup
 import com.example.notification_keeper.media.KeptFiles
+import com.example.notification_keeper.rules.Planner
 import com.example.notification_keeper.service.EditHistory
 import com.example.notification_keeper.service.NotificationEvents
 import com.example.notification_keeper.service.NotificationListener
@@ -65,7 +66,10 @@ class MainActivity: FlutterFragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Not when Android brings the app back to where it was left.
-        if (savedInstanceState == null) openRequest = OpenRequest.take(intent)
+        if (savedInstanceState == null) {
+            openRequest = OpenRequest.take(intent)
+            tools.openPlace = OpenRequest.takePlace(intent)
+        }
         NotificationListener.ensureEnabled(applicationContext)
 
         val retentionRequest = PeriodicWorkRequestBuilder<RetentionWorker>(24, TimeUnit.HOURS)
@@ -96,6 +100,7 @@ class MainActivity: FlutterFragmentActivity() {
         scope.launch(Dispatchers.IO) {
             try {
                 CodeShredder.shredExpired(applicationContext)
+                Planner.run(applicationContext)
             } catch (e: Exception) {
                 // Non-fatal: the periodic worker will retry.
             }
@@ -105,6 +110,7 @@ class MainActivity: FlutterFragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         OpenRequest.take(intent)?.let { openRequest = it }
+        OpenRequest.takePlace(intent)?.let { tools.openPlace = it }
     }
 
     override fun onStop() {
@@ -958,7 +964,8 @@ class MainActivity: FlutterFragmentActivity() {
             "attachmentPath" to attachmentPath,
             "attachmentType" to attachmentType,
             "attachmentName" to attachmentName,
-            "remindAt" to remindAt
+            "remindAt" to remindAt,
+            "digestAt" to digestAt
         )
     }
 }

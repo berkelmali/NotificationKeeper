@@ -4,6 +4,7 @@ import '../../domain/models/notification_model.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../providers/app_registry.dart';
 import '../theme/app_tokens.dart';
+import '../util/reminder.dart';
 import 'app_icon_widget.dart';
 import 'kept_file_tile.dart';
 import 'kept_picture.dart';
@@ -80,6 +81,13 @@ class NotificationCard extends StatelessWidget {
           label: l10n.codeShreddedLabel,
           background: cs.surfaceContainerHighest,
           foreground: cs.onSurfaceVariant,
+        ),
+      if (n.remindAt case final at?)
+        _Badge(
+          icon: Icons.alarm_rounded,
+          label: reminderLabel(DateTime.fromMillisecondsSinceEpoch(at), locale),
+          background: cs.primaryContainer,
+          foreground: cs.onPrimaryContainer,
         ),
       if (n.tagList.isNotEmpty)
         _Badge(

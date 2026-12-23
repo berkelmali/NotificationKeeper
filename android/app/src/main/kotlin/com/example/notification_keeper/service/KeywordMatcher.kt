@@ -24,14 +24,27 @@ object KeywordMatcher {
         }
     }
 
-    private fun containsWord(haystack: String, needle: String): Boolean {
+    /**
+     * True when a word in [text] begins with one of [words]. For rules, where a
+     * word stands for all its forms: "kargo" for "kargonuz" and "kargoya", but
+     * "kart" not for "akarta".
+     */
+    fun matchesStart(text: String, words: Collection<String>): Boolean {
+        val haystack = TextFolding.fold(text)
+        return words.any { word ->
+            val needle = TextFolding.fold(word.trim())
+            needle.isNotEmpty() && containsWord(haystack, needle, wholeWord = false)
+        }
+    }
+
+    private fun containsWord(haystack: String, needle: String, wholeWord: Boolean = true): Boolean {
         var from = 0
         while (true) {
             val at = haystack.indexOf(needle, from)
             if (at < 0) return false
             val end = at + needle.length
             val openStart = at == 0 || !haystack[at - 1].isLetterOrDigit()
-            val openEnd = end == haystack.length || !haystack[end].isLetterOrDigit()
+            val openEnd = !wholeWord || end == haystack.length || !haystack[end].isLetterOrDigit()
             if (openStart && openEnd) return true
             from = at + 1
         }

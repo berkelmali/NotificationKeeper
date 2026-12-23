@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../data/repositories/notification_repository.dart';
+import '../../data/repositories/tools_repository.dart';
 import '../../domain/models/chat_book.dart';
 import '../../domain/models/conversation.dart';
 import '../../domain/models/notification_model.dart';
@@ -322,6 +323,16 @@ class NotificationProvider extends ChangeNotifier {
     await _repository.setRead(changed, isRead);
   }
 
+  /// Reminds of a notification [at] that time, or no longer.
+  Future<void> setReminder(int id, DateTime? at) async {
+    final index = _allNotifications.indexWhere((n) => n.id == id);
+    if (index == -1) return;
+    _allNotifications[index] = _allNotifications[index].copyWith(remindAt: () => at?.millisecondsSinceEpoch);
+    _archiveChanged();
+    notifyListeners();
+    await const ToolsRepository().setReminder(id, at);
+  }
+
   /// Feature 3: Update tags for a notification
   Future<void> updateTags(int id, List<String> tags) async {
     final index = _allNotifications.indexWhere((n) => n.id == id);
@@ -386,6 +397,8 @@ class NotificationProvider extends ChangeNotifier {
     } else if (_filterMode == 'recalled') {
       // New feature A: only messages their sender tried to take back
       filtered = filtered.where((n) => n.isRecalled).toList();
+    } else if (_filterMode == 'reminders') {
+      filtered = filtered.where((n) => n.remindAt != null).toList();
     } else if (_filterMode == 'photos') {
       // Photo vault: only notifications that carried a picture
       filtered = filtered.where((n) => n.hasImage || n.hasFile).toList();

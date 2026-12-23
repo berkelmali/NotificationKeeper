@@ -272,6 +272,8 @@ class _Filters extends StatelessWidget {
       ('starred', l10n.statStarred, Icons.star_outline_rounded),
       if (provider.allNotifications.any((n) => n.hasImage || n.hasFile)) ('photos', l10n.filterPhotos, Icons.photo_outlined),
       if (provider.allNotifications.any((n) => n.isRecalled)) ('recalled', l10n.filterRecalled, Icons.undo_rounded),
+      if (provider.allNotifications.any((n) => n.remindAt != null))
+        ('reminders', l10n.filterReminders, Icons.alarm_rounded),
       ('tagged', l10n.filterTagged, Icons.label_outline_rounded),
     ];
     final apps = provider.appsByActivity.take(5).toList();

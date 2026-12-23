@@ -61,6 +61,22 @@ interface NotificationDao {
         for (part in ids.chunked(500)) clearPart(part)
     }
 
+    // Reminders and digests (see Planner).
+    @Query("UPDATE notifications SET remindAt = :at WHERE id = :id")
+    suspend fun setReminder(id: Long, at: Long?)
+
+    @Query("SELECT * FROM notifications WHERE remindAt <= :now ORDER BY remindAt")
+    suspend fun getDueReminders(now: Long): List<NotificationEntity>
+
+    @Query("SELECT MIN(remindAt) FROM notifications")
+    suspend fun getNextReminder(): Long?
+
+    @Query("SELECT * FROM notifications WHERE digestAt = 0 ORDER BY timestamp")
+    suspend fun getHeld(): List<NotificationEntity>
+
+    @Query("UPDATE notifications SET digestAt = :now WHERE digestAt = 0")
+    suspend fun closeDigest(now: Long)
+
     // New feature: bulk insert, used when restoring from a backup file
     @Insert
     suspend fun insertAll(notifications: List<NotificationEntity>)
