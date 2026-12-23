@@ -1727,3 +1727,56 @@ da siliyor. Bu sürüm onları da saklıyor.
 | `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
 | `flutter test` | **468 geçti** (önce 451) |
 | Kotlin birim testleri | **185/185 geçti** (önce 180) |
+
+---
+
+# Faz 23 — Sürüm 2.5.0: Yedek ve kasa
+
+## A. Otomatik yedek
+
+- Ayarlar > Otomatik yedek: her gün, haftada ya da ayda bir, seçtiğim klasöre
+  şifreli yedek yazıyor. Uygulamanın açık olması gerekmiyor. Son beşi kalıyor
+- Uygulamanın internet izni yine yok. Kopyanın başka yerde de durması için bulut
+  ya da bilgisayar uygulamasının eşitlediği bir klasör seçilebilir
+- Klasör silinir ya da izni geri alınırsa bildirimle söylüyor
+- Dosya elle alınan yedekle aynı biçimde, "Yedekten geri yükle" ile açılıyor
+
+## B. Yedeği bilgisayarda okumak
+
+- `tools/backup_viewer/index.html`: yedeği tarayıcıda açan tek sayfa. Sohbetler,
+  arama, silinen mesajlar, CSV ve yazdırma var. Sayfa ağa erişimi kendine
+  yasaklıyor, internet kapalıyken de çalışıyor
+
+## C. Kasa
+
+- Gizli uygulamalar: seçtiklerim PIN girilmeden sohbetlerde, bildirimlerde,
+  istatistikte, galeride, aramada, widget'larda ve dışa aktarmada görünmüyor.
+  Saklanmaya devam ediyorlar; uygulamadan çıkınca yeniden gizleniyorlar
+- Yanlış PIN denemeleri: kilidi açınca son girişimden beri kaç kez denendiğini
+  bir kere söylüyor, son yirmisi Ayarlar'da duruyor
+
+## D. Senin için derlenenler
+
+- Kargolar: firmaların yazdıkları Bildirimler'in başında tek satırda. Nerede
+  olduğu, takip numarası ve kurye kodu
+- Harcamalar: bankaların bildirimlerinden bu ayın toplamı, geçen ayla yan yana.
+  İade, reddedilen işlem ve kalan limit sayılmıyor
+- İkisi de başta kapalı ve yalnızca telefonda hesaplanıyor
+- Bildirim ayrıntılarında bağlantı, telefon, e-posta ve IBAN'a dokunulabiliyor
+
+## E. Bilinen sınırlar
+
+- Fotoğraflar ve dosyalar yedekte yok
+- Gizli uygulamalar yedeğin içinde bulunuyor ve bildirimlerini telefonun kendisi
+  göstermeye devam ediyor
+- Kargo ve harcama metinden okunuyor: başka türlü yazan firma ya da banka
+  gözden kaçar
+
+## F. Doğrulama
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
+| `flutter test` | **504 geçti** (önce 468) |
+| Kotlin birim testleri | **193/193 geçti** (önce 185) |
+| Yedek görüntüleyici | Android'in yazdığı şifreli dosyayı açtı; yanlış parolayı reddetti |

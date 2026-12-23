@@ -8,7 +8,7 @@
 *Built with Flutter, Kotlin, Room DB and Material 3.*
 
 [![CI](https://github.com/berkelmali/NotificationKeeper/actions/workflows/ci.yml/badge.svg)](https://github.com/berkelmali/NotificationKeeper/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-2.4.0-6366F1)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.5.0-6366F1)](CHANGELOG.md)
 [![GitHub License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Dart SDK](https://img.shields.io/badge/Dart%20SDK-%5E3.10.7-02569B?logo=dart)](https://dart.dev)
 [![Kotlin](https://img.shields.io/badge/Kotlin-Android-7F52FF?logo=kotlin)](https://kotlinlang.org)
@@ -83,6 +83,8 @@ Four tabs, each answering one question:
 - **Forgot PIN**: The phone's screen lock confirms it is you, then you choose a new PIN — which makes the vault as strong as that screen lock, and Settings says so.
 - **Auto Re-Lock**: The vault re-locks itself after the app has been in the background for 30 seconds — it is not a once-per-boot prompt. Short enough to be a real lock, long enough that hopping to another app to type a captured code does not demand a fingerprint on the way back. It can also be at once, after a minute or after five, and *Lock now* does not wait at all. Back on the lock leaves the app and closes nothing under it.
 - **Configurable Protection**: Toggle security on/off directly from Settings.
+- **Hidden Apps**: Apps you pick stay out of the chats, the archive, Statistics, the gallery, every search, the widgets and exports, until the PIN is entered for them; leaving the app hides them again at once. Their notifications are kept all the while, and alerts for them say only that something came. A backup has them in it, and the phone's own shade still shows them.
+- **Wrong PINs Are Told About**: After unlocking, the app says once how often a wrong PIN was tried since you were last here, and when. The last twenty are listed in Settings.
 - **Quiet Alerts**: While the vault is on, alerts only say that something arrived — no code, no title, not who deleted a message, and no *Copy code* button.
 - **Widget Included**: While the vault is on, the home screen widget shows that the archive is locked instead of the latest notifications.
 
@@ -91,6 +93,7 @@ Four tabs, each answering one question:
 - **Weekly Trends & Charts**: Interactive bar charts powered by `fl_chart`.
 - **Key Metrics**: Real-time counters for Total, Today, Weekly, Unread, OTP Codes, Priority Alerts, and Quiet Hours filters.
 - **App Breakdown**: View and rank which apps generate the most notifications.
+- **Spending** (off by default): This month's total from what your banks write, by currency, next to last month's. Read on the phone and nowhere else; the app and the text message of one bank count as one payment, and refunds, refusals and what is left of a limit do not count.
 - **The Week at a Glance**: Which hours of which days are busiest, over the last 30 days, with the busiest one named in words.
 
 ### 🔍 6. Advanced Search, Filters & Organization
@@ -102,6 +105,8 @@ Four tabs, each answering one question:
 - **Unread Means Unseen**: A message counts as read once it has been on the screen. Whoever reads further up keeps their place while new ones arrive, and a button with their number leads down to them.
 - **Mark All as Read**: One tap marks what is on show, and only that: with a search or a filter on, the rest stays unread. It can be undone.
 - **What a Chat Holds**: Its menu leads to every picture kept from it, to what was deleted in it and to its links, each on its own. *Share as text* writes the chat out day by day, with times, senders and what became of deleted and edited messages.
+- **Links, Numbers and Addresses**: The details of a notification offer what can be tapped in it: a link, a phone number, an e-mail address, an IBAN to copy. The other app opens it; this one never goes online.
+- **Parcels** (off by default): What carriers write about a parcel, put together in one row at the top of Notifications: where it is, the tracking number and the courier's code.
 - **Date Range Picker**: Filter logs between specific start and end calendar dates.
 - **Multi-Tag System**: Add custom color-coded tags (`Important`, `Work`, `Personal`, `Finance`, `Social`, etc.).
 - **Starred Items**: Star critical notifications for quick bookmark access.
@@ -124,6 +129,8 @@ Four tabs, each answering one question:
 
 ### 💾 9. Backup, Restore & Export
 - **Encrypted Round-Trip Backups**: Export your entire archive to a portable `.nkbackup` file, together with the kept apps and the settings: Keyword Radar, cleanup, quiet hours, code shredder, photo vault and alerts, how the chats are named, merged, pinned and hidden, and the rules. Restoring puts them all back, in Settings too; backups from earlier versions still restore what they carry.
+- **Automatic Backup**: Daily, weekly or monthly, into a folder you pick in Android's own folder picker, without the app being open. Always encrypted; the last five are kept. If that folder is one your cloud or computer app keeps in step, the copy leaves the phone, and still without this app having internet access. A notification says so when it can no longer be written.
+- **Read It on a Computer**: [`tools/backup_viewer/index.html`](tools/backup_viewer/index.html) opens a backup in the browser: chats, search, deleted messages, CSV and print. One file, nothing to install, and the page itself forbids the browser any network access.
 - **AES-256-CBC Encryption, Authenticated**: Optional passphrase protection, with the keys stretched through PBKDF2-HMAC-SHA256 over a per-file random salt, and an HMAC-SHA256 over the whole file: a backup changed in any way is refused before anything is restored.
 - **No Duplicates**: Restoring the same backup twice — or onto the phone it came from — adds nothing; the message says how many were already there.
 - **Data Export**: Export notification records to **CSV** or **JSON** for external audits or spreadsheets. A cell that a spreadsheet would read as a formula (starting with `=`, `+`, `-` or `@`) is written as plain text, since notification text comes from other apps. Excel opens the CSV with Turkish letters and emoji intact.
@@ -247,6 +254,9 @@ flowchart TD
 - **Only what a chat app downloads can be kept.** With automatic download off, a video that is deleted before it was opened was never on the phone. Files are matched to messages by kind, name and time, so two that reach two chats at the same moment can be mixed up. View-once media is not written to that folder, and Signal keeps everything to itself.
 - **An edit is only seen while the chat's notification is showing.** A message edited after its notification was read or swiped away keeps the text it was first saved with. Two messages of the same moment that change at once cannot be told apart; then the new text is kept as a message of its own.
 - The vault is an **access lock**: the archive sits in the app's private storage and is not separately encrypted, and *Forgot PIN* trusts the phone's screen lock.
+- **Photos and files are in no backup.** The automatic one, like the one made by hand, holds the notifications, the settings and how the chats are arranged.
+- **Parcels and spending are read from texts.** A carrier or a bank that words it differently is missed, and a payment nobody wrote about is not in the total.
+- **The automatic backup's password is not stored, but what is derived from it is**, wrapped by an Android Keystore key, since a backup made while nobody is there has to be encrypted with something.
 - Backups made **without a passphrase** carry no integrity check — anyone can read and change them. Set a passphrase for a file that will leave the phone.
 - The **workers and the widget have no automated tests**; they are covered by manual device testing only. The listener, the database upgrades and the logic around them do (see [Testing](#-testing)).
 
@@ -314,6 +324,8 @@ NotificationKeeper/
 │       │   ├── kotlin/com/example/notification_keeper/
 │       │   │   ├── app/MainActivity.kt                # Platform MethodChannel handler
 │       │   │   ├── apps/AppCatalog.kt                  # Real app names & icons from Android
+│       │   │   ├── backup/AutoBackup.kt                # A backup now and then, into a folder of the user's
+│       │   │   ├── backup/BackupWriter.kt              # The same .nkbackup file, written without the app open
 │       │   │   ├── data/
 │       │   │   │   ├── database/AppDatabase.kt         # Room DB instance & migration v1-v10
 │       │   │   │   ├── dao/NotificationDao.kt          # SQLite Data Access Object
@@ -324,6 +336,7 @@ NotificationKeeper/
 │       │   │   ├── rules/Rule.kt                       # What the user wants done with which notifications
 │       │   │   ├── rules/Planner.kt                    # Digests and reminders, one alarm for whatever is next
 │       │   │   ├── service/CaptureLog.kt               # What became of the last notifications, in memory
+│       │   │   ├── service/HiddenApps.kt               # Apps that are shown nowhere without the PIN
 │       │   │   ├── service/NotificationListener.kt     # Interceptor + Recall Radar
 │       │   │   ├── service/CodeExtractor.kt            # Finds the one-time code in a message
 │       │   │   ├── service/CaptureMemory.kt            # What was already taken from each notification
@@ -358,6 +371,7 @@ NotificationKeeper/
 │   │       └── vault_service.dart                  # Vault PIN: PBKDF2 hash & attempt limit
 │   ├── domain/
 │   │   ├── apps/known_apps.dart                    # Verified names for apps not installed
+│   │   ├── cards/                                  # Parcels and spending, read out of notifications
 │   │   ├── models/                                 # Notification, Conversation, ChatBook, AppInfo & Stats
 │   │   └── text/                                   # Turkish-aware search, emoji & photo placeholders
 │   ├── l10n/
@@ -375,6 +389,7 @@ NotificationKeeper/
 │   └── main.dart                                   # App entrypoint & theme initialization
 ├── test/                                           # Automated unit and widget tests
 ├── tools/notification_simulator/                   # Test app that posts & unsends photo messages
+├── tools/backup_viewer/index.html                  # Reads a backup in a browser, offline
 ├── .github/workflows/ci.yml                        # CI: analyze, tests, Kotlin unit tests
 ├── pubspec.yaml                                    # Dependencies & asset declarations
 ├── LICENSE                                         # MIT License
@@ -394,7 +409,7 @@ flutter test
 Test suite includes:
 - **`notification_model_test.dart`**: Model deserialization, copyWith, tags, OTP flags, plus the Recall Radar / Code Shredder columns (including rows written before the v7 migration), and what counts as a link.
 - **`notification_provider_test.dart`**: Archive filtering, the `recalled` filter mode, the guarantee that the shred pass runs *before* the archive is read — and never blocks it if it fails — that an older reload finishing last never hides what just arrived, that the app chips put the busiest apps first, and that chats stay as they were arranged after a restart.
-- **`backup_service_test.dart`**: AES-256 round-trip, per-backup random salt and IV, the MAC refusing a file with one changed character in its salt, IV, ciphertext or MAC (and a lowered iteration count), the iteration-count cap, restoring 2.0.0 (`NKENC2`) and legacy (pre-PBKDF2) backups, invalid passphrase rejection, skipped duplicates, corruption handling, and the Settings choices and chat names a backup carries (backups made before 2.0.4 carry only the keywords and cleanup).
+- **`backup_service_test.dart`**: AES-256 round-trip, per-backup random salt and IV, the MAC refusing a file with one changed character in its salt, IV, ciphertext or MAC (and a lowered iteration count), the iteration-count cap, restoring 2.0.0 (`NKENC2`) and legacy (pre-PBKDF2) backups, invalid passphrase rejection, a backup written by Android on its own (`test/fixtures`), skipped duplicates, corruption handling, and the Settings choices and chat names a backup carries (backups made before 2.0.4 carry only the keywords and cleanup).
 - **`settings_provider_test.dart`**: SharedPreferences persistence for retention days, keyword radar, biometric flags, and the code-shred window; when the app asks Android for notification permission (once at first start, again when alerts are switched on, never while they are off) and when it says alerts are blocked; taking on a restored backup, in Settings and on the native side, with a keyword added afterwards joining the restored ones.
 - **`app_info_model_test.dart`** / **`stats_model_test.dart`**: App preferences, pauses, and the statistics aggregates (including a given day's count, for today versus yesterday).
 - **`conversation_test.dart`**: What counts as a message (group summaries never do), grouping by app and chat name — with "(2 messages)" counters stripped in any common language, but no other number in a name — a group read as one chat whoever wrote last, a name with a colon left alone, and chats sorted by their latest message.
@@ -419,6 +434,12 @@ Test suite includes:
 - **`animated_counter_test.dart`** / **`app_navigation_bar_test.dart`**: Counting up, reduced motion, same-width digits; the four tabs, the unread badge (capped at 99+), the selected tab announced to screen readers, and an indicator that stops sliding when animations are removed.
 - **`listener_status_provider_test.dart`**: Nothing happens while Android delivers; a dropped listener is bound again; the warning shows only when that did not help, clears as soon as Android binds, and stays away while notification access is off.
 - **`accessibility_test.dart`**: The design audit — Chats, a chat with a deleted message, Notifications, Apps, Statistics, Settings, the notifications-not-arriving banner, and a group with an emoji, a deletion and a photo, each rendered in the dark and the light theme in Turkish with realistic data, against Flutter's text-contrast (WCAG AA), 48 dp touch-target and tap-label guidelines.
+- **`privacy_test.dart`**: Hidden apps are nowhere until they are asked for and gone again at once, also one that was deleted and brought back; the automatic backup wants a long enough password twice, and tells no folder picked from one that cannot be written to; a link nothing opens is copied; this month's spending next to last month's.
+- **`cards_test.dart`** / **`text_links_test.dart`**: What carriers and banks write, in Turkish and English, and what only looks like it: refunds, refusals, limits, friends who owe money; links without the sentence's punctuation, phone numbers, IBANs whose check digits are right.
+- **`archive_test.dart`** / **`search_query_test.dart`** / **`tools_test.dart`**: Search filters in English and Turkish, tapped or typed; picking several, one undo for all; answering through the notification, and keeping what was typed when it is gone; the week in Statistics.
+- **`rule_test.dart`** / **`rules_test.dart`** / **`reminder_test.dart`**: What a rule fits, over midnight too; making, switching off, deleting and bringing back one; the digest and its times; when a reminder can be set for.
+- **`gallery_test.dart`** / **`photo_vault_repository_test.dart`**: What was kept, by kind; playing a voice message; deleting files while their messages stay; picking the chat app's folder and giving it back.
+- **`app_registry_test.dart`** / **`known_apps_test.dart`**: App names and icons from Android, asked for once and in one go, and the names used when Android has none.
 - **`app_picker_screen_test.dart`**: The first-run picker — which apps start ticked, keeping and skipping, search, and that anyone already keeping an app is never asked.
 
 The Kotlin code extractor, keyword matcher, code shredder masking, alert plan, chat titles, deletion notices, text clipping, restore de-duplication, the clean-up of shared files, capture memory, edit history, row matching, the listener and the database upgrades have JVM unit tests of their own (run from `android/`; the last two on Android's own code, through [Robolectric](https://robolectric.org)):
@@ -440,6 +461,11 @@ The Kotlin code extractor, keyword matcher, code shredder masking, alert plan, c
 - **`ExportCleanupTest.kt`**: Exports, backups and shared photos are deleted once they are an hour old, or at once when everything is; a file still being read and other files in the cache are left alone.
 - **`InstantAlertPlanTest.kt`**: A captured code is shown and can be copied; with the vault on an alert shows no code, title or sender and has no copy button; a code alert without a code falls back to the title, then to the generic text.
 - **`NotificationListenerTest.kt`**: Real notifications through the real listener: bursts, edits by Telegram's and by Signal's way, deletions next to edits, the owner's answers, codes changed by an edit, a restart of the app, pauses, and reading a chat in its own app.
+- **`RuleTest.kt`** / **`RulesInListenerTest.kt`**: The same rules on Android's side, on real notifications: starred, tagged, cleared from the shade, held for the digest, left out, and never a code or a keyword.
+- **`MediaMatcherTest.kt`** / **`DownloadedMediaTest.kt`**: Which downloaded file belongs to which message, and a private copy that stays when the original goes.
+- **`LastCodeTest.kt`** / **`ReplyTest.kt`**: The last code for the tile and the widget, not with the vault on or once it is old; an answer that goes out through the notification's own reply button.
+- **`HiddenAppsTest.kt`**: Hidden apps are kept, but in no count, widget, tile or digest, and an alert or a reminder says nothing of what they sent.
+- **`AutoBackupTest.kt`**: The keys are PBKDF2's, the file is one the app restores, half a file is not left behind, and only the oldest of its own backups are removed.
 - **`AppDatabaseUpgradeTest.kt`**: Archives made by the first version and by version 7 come through every upgrade in a real SQLite with nothing lost, and end up like a new one.
 
 `flutter analyze` is clean — zero infos, warnings or errors.
