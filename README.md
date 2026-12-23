@@ -8,7 +8,7 @@
 *Built with Flutter, Kotlin, Room DB and Material 3.*
 
 [![CI](https://github.com/berkelmali/NotificationKeeper/actions/workflows/ci.yml/badge.svg)](https://github.com/berkelmali/NotificationKeeper/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-2.6.2-6366F1)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.6.3-6366F1)](CHANGELOG.md)
 [![GitHub License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Dart SDK](https://img.shields.io/badge/Dart%20SDK-%5E3.10.7-02569B?logo=dart)](https://dart.dev)
 [![Kotlin](https://img.shields.io/badge/Kotlin-Android-7F52FF?logo=kotlin)](https://kotlinlang.org)
@@ -58,6 +58,7 @@ Four tabs, each answering one question:
 - **A Group Is One Chat**: Android titles a group's notification after whoever wrote last ("Family: Ayşe", then "Family: Mehmet"), and WhatsApp adds the unread count ("Family (3 messages): Ayşe"). They are read as one chat called "Family", with each writer's name above their message. Only a number that counts messages is left out of a name, so "Parents (2nd grade)" and "Parents (3rd grade)" stay two groups.
 - **Photos and Stickers, Even Late Ones**: Photos in messages and `BigPictureStyle` pictures are saved to protected app-internal storage, with an in-app zoomable viewer. Chat apps often post a photo message first and add the photo once it has loaded; it is then added to the message that is already there. Every photo of an album is kept, although chat apps give them all the same text and time. Stickers keep their see-through background and are shown whole.
 - **What Chat Apps Download, Too**: Videos, voice messages and documents are in no notification; the chat app downloads them to a folder of its own. *Settings > Photos and files > Videos, voice messages, documents* lets you pick that folder in Android's own folder picker. From then on a private copy is taken as soon as something arrives, and it stays when the sender deletes the message for everyone. Off by default, no permission, and nothing else on the phone can be read. A file is matched to its message by kind, name and time, and the details say so.
+- **Also What Comes Late**: Without automatic download, a chat app gets a photo when its chat is opened. That moment is noticed, and what is downloaded then goes to that chat's messages, even days later. Where the numbers do not match, nothing is guessed.
 - **Find the Picture**: Where a message still only says *sent a photo*, its details and the chat offer to look for it: again in that folder, among what was downloaded after the message, or anywhere on the phone. If there is nothing, it says so and names the folder it looked in.
 - **One Gallery**: Every photo, video, voice message and document kept, from every app, by month. Voice messages play in place, the rest opens in the app that can show it. Pick several to save them to the phone, share them, or delete the files and keep the messages.
 - **As Much Room as You Give It**: An optional storage limit removes the oldest files first. What is starred or was deleted by its sender stays.

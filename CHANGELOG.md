@@ -1936,3 +1936,26 @@ nedenini söylemiyordu.
 | `flutter test` | **577 geçti** (önce 574) |
 | Kotlin birim testleri | **204/204 geçti** (önce 203) |
 | Emülatör (Android 16) | Geç inen fotoğraf listeden, bir başkası telefondan seçildi; ikisi de sohbete geldi |
+
+---
+
+# Faz 28 — Sürüm 2.6.3: Geç inen fotoğraf kendiliğinden geliyor
+
+2.6.2'de eksik resmi elle buluyordum. Çoğu zaman gerek yok: WhatsApp fotoğrafı
+sohbeti açınca indiriyor ve o anda bildirimini kaldırıyor.
+
+- Uygulama bu anı yakalıyor, klasöre bakıyor ve inen fotoğrafı o sohbetin
+  mesajına ekliyor. Mesaj bir haftaya kadar eski olabilir
+- İnen dosya sayısı bekleyen mesaj sayısını tutmuyorsa tahmin etmiyor; elle bulma
+  bunun için duruyor
+- Fotoğraf gelir gelmez sohbet açılınca mesaj "silinmiş olabilir" sayılıyor ve
+  dosyası aranmıyordu
+- Sınır: klasörü bir kez seçmek gerekiyor. Bildirimi kaydırarak atarsam uygulama
+  sohbetin açıldığını göremiyor
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
+| `flutter test` | **577 geçti** |
+| Kotlin birim testleri | **206/206 geçti** (önce 204) |
+| Emülatör (Android 16) | İki sohbette fotoğraf beklerken biri açıldı; inen fotoğraf kendiliğinden ona gitti |
