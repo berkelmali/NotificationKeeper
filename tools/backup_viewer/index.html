@@ -2,10 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- Nothing may be loaded from or sent to anywhere: the browser itself sees to it. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- The page may not connect to anything: the browser itself sees to it. Its icon and sw.js come from beside it. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'">
 <title>Notification Keeper backup viewer</title>
+<meta name="theme-color" content="#f1edf8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1f1f28" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-title" content="NK Archive">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="app.webmanifest">
 <style>
   :root { color-scheme: light dark; --bg:#fbf8ff; --panel:#f1edf8; --text:#1b1b21; --soft:#55535f; --line:#75737f; --accent:#4b43c4; --on-accent:#fff; --own:#e3dfff; --warn:#8a4b00; --focus:#4b43c4 }
   @media (prefers-color-scheme: dark) { :root { --bg:#13131a; --panel:#1f1f28; --text:#e6e1ec; --soft:#c0bcca; --line:#8e8b99; --accent:#c3c0ff; --on-accent:#1d1470; --own:#332e7a; --warn:#ffb871; --focus:#c3c0ff } }
@@ -17,12 +22,15 @@
   button { cursor:pointer }
   button.main { background:var(--accent); color:var(--on-accent); border-color:var(--accent); font-weight:600 }
   :focus-visible { outline:3px solid var(--focus); outline-offset:2px }
-  #open { max-width:34rem; margin:12vh auto 0; padding:0 1.25rem }
+  #open { max-width:34rem; margin:0 auto; padding:max(8vh, env(safe-area-inset-top) + 1rem) 1.25rem calc(env(safe-area-inset-bottom) + 1.5rem) }
+  #open form, #open label { grid-template-columns:minmax(0, 1fr) }
   #open form { display:grid; gap:1rem; background:var(--panel); border-radius:1.25rem; padding:1.5rem }
   #open label { display:grid; gap:.35rem; font-weight:600 }
   #open.over form { outline:3px dashed var(--accent) }
   .soft { color:var(--soft) } .warn { color:var(--warn); font-weight:600 }
-  #archive { display:grid; grid-template:auto 1fr / minmax(15rem, 22rem) 1fr; height:100vh }
+  #archive { display:grid; grid-template:auto 1fr / minmax(15rem, 22rem) 1fr; height:100vh; height:100dvh }
+  #archive.away > * { visibility:hidden }
+  #back { display:none }
   header { grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; padding:.75rem 1rem; background:var(--panel) }
   header input { flex:1 1 14rem }
   nav, main { overflow:auto; padding:.5rem }
@@ -30,13 +38,25 @@
   nav button { display:block; width:100%; text-align:left; border:0; background:none; padding:.6rem .8rem; overflow-wrap:anywhere }
   nav button[aria-current=true] { background:var(--own) }
   nav small { display:block; color:var(--soft) }
+  nav small.last { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
   main { padding:1rem }
   h2 { font-size:.9rem; color:var(--soft); text-align:center; margin:1.25rem 0 .5rem }
   article { max-width:44rem; width:fit-content; background:var(--panel); border-radius:1rem; padding:.6rem .9rem; margin:.35rem 0; overflow-wrap:anywhere; white-space:pre-wrap }
   article.own { background:var(--own); margin-left:auto }
   article header { all:unset; display:block; font-weight:600; font-size:.9rem }
   article footer { font-size:.8rem; color:var(--soft) }
-  @media (max-width: 44rem) { #archive { grid-template:auto auto 1fr / 1fr } nav { max-height:35vh; border-right:0; border-bottom:1px solid var(--line) } }
+  @media (max-width: 44rem) {
+    /* One thing at a time: the chats, or the one that was opened. */
+    #archive { grid-template:auto 1fr / 1fr }
+    #archive > header { padding:calc(env(safe-area-inset-top) + .6rem) .75rem .6rem }
+    #archive > header input { flex-basis:100% }
+    #archive > header select { flex:1 1 7rem; min-width:0 }
+    nav button[aria-current=true] { background:none }
+    nav { border-right:0 } nav, main { padding-bottom:calc(env(safe-area-inset-bottom) + 1rem) }
+    #archive:not(.reading) main, #archive.reading nav { display:none }
+    #archive.reading #back { display:block; position:sticky; top:-1rem; z-index:1; margin:-1rem -1rem .5rem; width:calc(100% + 2rem); border:0; border-bottom:1px solid var(--line); border-radius:0; text-align:left; font-weight:600; overflow-wrap:anywhere }
+  }
+  @media (pointer: coarse) { #print { display:none } }
   @media print { header, nav { display:none } #archive { display:block; height:auto } main { overflow:visible } article { break-inside:avoid } }
 </style>
 </head>
@@ -51,6 +71,8 @@
     <p id="status" role="status" class="warn" hidden></p>
   </form>
   <p class="soft" data-t="privacy"></p>
+  <p class="soft" data-t="reads"></p>
+  <p class="soft" id="install" data-t="install" hidden></p>
 </section>
 <section id="archive" hidden>
   <header>
@@ -67,17 +89,21 @@
 'use strict';
 const words = {
   en: {
-    title: 'Notification Keeper backup viewer', intro: 'Read a backup of the app on a computer.', file: 'Backup file (.nkbackup)',
-    password: 'Password, if it has one', openButton: 'Open', privacy: 'Everything happens in this page. It has no access to the network: it works with the internet off, and closing it leaves nothing behind.',
-    search: 'Search in everything', all: 'Everything', deleted: 'Deleted by the sender', starred: 'Starred', csv: 'Save as CSV', print: 'Print', close: 'Close',
+    title: 'Notification Keeper backup viewer', intro: 'Read a backup of the app on a computer or an iPhone.', file: 'Backup file (.nkbackup)',
+    password: 'Password, if it has one', openButton: 'Open', privacy: 'The backup is opened on this device and goes nowhere: the page may not connect to anything. It works with the internet off, and closing it leaves nothing of the backup behind.',
+    reads: 'It only reads. The notifications are kept by the app on an Android phone: an iPhone does not let any app see those of the others.',
+    install: 'To keep it on this iPhone: Share, then “Add to Home Screen”.', back: 'All chats',
+    search: 'Search in everything', all: 'Everything', deleted: 'Deleted by the sender', starred: 'Starred', csv: 'CSV', csvLong: 'Save as CSV', print: 'Print', close: 'Close',
     noFile: 'Choose a file first.', working: 'Opening…', needsPassword: 'This backup has a password.', wrong: 'Wrong password, or the file was changed.',
     oldBrowser: 'This browser cannot decrypt here. Open the page in an up-to-date Chrome, Edge, Firefox or Safari.', notBackup: 'This is not a backup of Notification Keeper.', broken: 'This file cannot be read.', others: 'Other notifications', you: 'You',
     deletedAt: 'Deleted by the sender', before: 'Before it was edited', nothing: 'Nothing found', more: n => `Show ${n} older`, messages: n => `${n} kept`,
   },
   tr: {
-    title: 'Notification Keeper yedek görüntüleyici', intro: 'Uygulamanın yedeğini bilgisayarda oku.', file: 'Yedek dosyası (.nkbackup)',
-    password: 'Parolası varsa parolası', openButton: 'Aç', privacy: 'Her şey bu sayfanın içinde olup bitiyor. Ağa erişimi yok: internet kapalıyken de çalışır, kapatınca geride bir şey kalmaz.',
-    search: 'Her yerde ara', all: 'Hepsi', deleted: 'Gönderenin sildikleri', starred: 'Yıldızlılar', csv: 'CSV olarak kaydet', print: 'Yazdır', close: 'Kapat',
+    title: 'Notification Keeper yedek görüntüleyici', intro: 'Uygulamanın yedeğini bilgisayarda ya da iPhone\'da oku.', file: 'Yedek dosyası (.nkbackup)',
+    password: 'Parolası varsa parolası', openButton: 'Aç', privacy: 'Yedek bu cihazda açılıyor ve hiçbir yere gitmiyor: sayfanın bir yere bağlanma izni yok. İnternet kapalıyken de çalışır, kapatınca yedekten geriye bir şey kalmaz.',
+    reads: 'Yalnızca okur. Bildirimleri Android telefondaki uygulama saklıyor: iPhone, hiçbir uygulamaya ötekilerin bildirimlerini göstermiyor.',
+    install: 'Bu iPhone\'da kalsın istersen: Paylaş, sonra “Ana Ekrana Ekle”.', back: 'Bütün sohbetler',
+    search: 'Her yerde ara', all: 'Hepsi', deleted: 'Gönderenin sildikleri', starred: 'Yıldızlılar', csv: 'CSV', csvLong: 'CSV olarak kaydet', print: 'Yazdır', close: 'Kapat',
     noFile: 'Önce bir dosya seç.', working: 'Açılıyor…', needsPassword: 'Bu yedeğin parolası var.', wrong: 'Parola yanlış ya da dosya değiştirilmiş.',
     oldBrowser: 'Bu tarayıcı burada şifre çözemiyor. Sayfayı güncel bir Chrome, Edge, Firefox ya da Safari ile aç.', notBackup: 'Bu bir Notification Keeper yedeği değil.', broken: 'Bu dosya okunamıyor.', others: 'Diğer bildirimler', you: 'Sen',
     deletedAt: 'Gönderen sildi', before: 'Düzenlenmeden önce', nothing: 'Bir şey bulunamadı', more: n => `${n} eskisini göster`, messages: n => `${n} kayıt`,
@@ -93,6 +119,17 @@ $('search').placeholder = t.search;
 $('search').setAttribute('aria-label', t.search);
 for (const only of ['all', 'deleted', 'starred']) $('only').add(new Option(t[only], only));
 $('only').setAttribute('aria-label', t.all);
+$('csv').title = t.csvLong;
+$('csv').setAttribute('aria-label', t.csvLong);
+
+const phone = matchMedia('(pointer: coarse)').matches;
+// An iPhone does not know the ending and would grey the file out.
+if (phone) $('file').removeAttribute('accept');
+// Served from a site, it can stay on the phone. Opened as a file, it is there already.
+if (location.protocol.startsWith('http') && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  $('install').hidden = !/iPhone|iPad|iPod/.test(navigator.userAgent) || matchMedia('(display-mode: standalone)').matches;
+}
 
 // --- The file (lib/data/services/backup_service.dart describes the format) ---
 
@@ -140,9 +177,10 @@ const PAGE = 300;
 let rows = [], chats = [], current = null, shown = PAGE;
 
 const fold = text => (text ?? '').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i');
-const appNames = { 'com.whatsapp': 'WhatsApp', 'com.whatsapp.w4b': 'WhatsApp Business', 'org.telegram.messenger': 'Telegram', 'org.thoughtcrime.securesms': 'Signal', 'com.instagram.android': 'Instagram', 'com.google.android.gm': 'Gmail' };
+const appNames = { 'com.whatsapp': 'WhatsApp', 'com.whatsapp.w4b': 'WhatsApp Business', 'org.telegram.messenger': 'Telegram', 'org.thoughtcrime.securesms': 'Signal', 'com.instagram.android': 'Instagram', 'com.google.android.gm': 'Gmail', 'com.google.android.apps.messaging': 'Google Messages', 'com.samsung.android.messaging': 'Samsung Messages', 'com.facebook.orca': 'Messenger', 'com.discord': 'Discord' };
 const appName = row => appNames[row.packageName] ?? row.packageName;
 const time = new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit' });
+const short = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', year: '2-digit' });
 const day = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' });
 
 // Which chat a message is from: the same rules as in the app
@@ -217,14 +255,22 @@ function show() {
     if (!count) continue;
     first ??= chat;
     const button = make('button', chat.name);
-    button.append(make('small', `${appName(chat.rows[0])} · ${t.messages(count)}`));
+    const newest = chat.rows.findLast(wanted);
+    button.append(
+      make('small', newest.content?.replace(/\s+/g, ' ') || newest.title || '', 'last'),
+      make('small', `${appName(newest)} · ${short.format(new Date(newest.timestamp))} · ${t.messages(count)}`),
+    );
     button.setAttribute('aria-current', chat === current);
-    button.onclick = () => { current = chat; shown = PAGE; show(); $('messages').scrollTop = $('messages').scrollHeight; };
+    button.onclick = () => { current = chat; shown = PAGE; $('archive').classList.add('reading'); show(); $('messages').scrollTop = $('messages').scrollHeight; };
     list.append(button);
   }
   if (!current && first) { current = first; return show(); }
   const main = $('messages');
   main.replaceChildren();
+  const back = make('button', `‹ ${t.back} · ${current?.name ?? ''}`);
+  back.id = 'back';
+  back.onclick = () => $('archive').classList.remove('reading');
+  main.append(back);
   const found = current?.rows.filter(wanted) ?? [];
   if (!found.length) return main.append(make('p', t.nothing, 'soft'));
   if (found.length > shown) {
@@ -267,7 +313,16 @@ $('csv').onclick = () => {
 };
 $('print').onclick = () => { shown = Infinity; show(); print(); };
 $('close').onclick = () => location.reload();
-$('search').oninput = $('only').onchange = () => { current = null; shown = PAGE; show(); };
+$('search').oninput = $('only').onchange = () => { current = null; shown = PAGE; $('archive').classList.remove('reading'); show(); };
+
+// On a phone it is covered while another app is in front, and closed after five minutes.
+let left = 0;
+document.addEventListener('visibilitychange', () => {
+  if (!phone || $('archive').hidden) return;
+  if (document.hidden) left = Date.now();
+  else if (Date.now() - left > 5 * 60000) location.reload();
+  $('archive').classList.toggle('away', document.hidden);
+});
 
 $('open').ondragover = e => { e.preventDefault(); $('open').classList.add('over'); };
 $('open').ondragleave = () => $('open').classList.remove('over');
