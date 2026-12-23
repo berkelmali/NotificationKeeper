@@ -195,6 +195,97 @@ object DownloadedMedia {
         return maxOf(0, waiting.count { it.arrived + MediaMatcher.AFTER_MS > now && it.deleted > now } - kept)
     }
 
+    // --- Looking together with the user ---
+
+    /** What could be the file of one message, or why there is none. */
+    class Search(val state: String, val folder: String? = null, val files: List<MediaTree.Node> = emptyList())
+
+    /**
+     * Looks for the file of [row] once more. What cannot be told by time, such as
+     * a photo that was only downloaded hours later, is for the user to tell.
+     */
+    suspend fun search(context: Context, row: NotificationEntity): Search {
+        val folder = folders(context)[row.packageName] ?: return Search(OFF)
+        val tree = PickedFolder(context, Uri.parse(folder))
+        val name = tree.root.substringAfter(':')
+        if (!isReadable(context, row.packageName)) return Search(LOST, name)
+        take(context, row.packageName)
+        val dao = AppDatabase.getDatabase(context.applicationContext).notificationDao()
+        val now = dao.getById(row.id) ?: return Search(FOUND, name)
+        if (now.imagePath != null || now.attachmentPath != null) return Search(FOUND, name)
+        return Search(ON, name, candidates(context, tree, row))
+    }
+
+    /** The files [row] may have brought, the likeliest first. */
+    internal suspend fun candidates(context: Context, tree: MediaTree, row: NotificationEntity): List<MediaTree.Node> {
+        val kind = MediaKind.of(row.content) ?: return emptyList()
+        val known = AppDatabase.getDatabase(context.applicationContext).notificationDao().getFileNames(row.packageName, 0).toSet()
+        return NewFiles(tree).since(row.timestamp - MediaMatcher.BEFORE_MS).orEmpty()
+            .filter { it.size > 0 && it.name !in known && kind.fits(it.name) }
+            .sortedBy { it.modified }
+            .take(MAX_CANDIDATES)
+    }
+
+    /** Keeps the file the user pointed at in the chat app's folder. */
+    suspend fun choose(context: Context, row: NotificationEntity, file: String, name: String): Boolean {
+        val folder = folders(context)[row.packageName] ?: return false
+        return choose(context, PickedFolder(context, Uri.parse(folder)), row, file, name)
+    }
+
+    internal suspend fun choose(context: Context, tree: MediaTree, row: NotificationEntity, file: String, name: String): Boolean =
+        lock.withLock { keep(context, tree, row, MediaMatcher.Found(file, name, 0)) }.also { if (it) changed(context) }
+
+    /** Keeps a file the user picked anywhere on the phone. */
+    suspend fun choose(context: Context, row: NotificationEntity, file: Uri): Boolean {
+        val type = context.contentResolver.getType(file) ?: FileType.UNKNOWN
+        val stream = context.contentResolver.openInputStream(file) ?: return false
+        val done = stream.use {
+            if (type.startsWith("image/") && MediaKind.of(row.content) != MediaKind.DOCUMENT) {
+                val images = NotificationImageStore(context)
+                val path = images.keep(it.readBytes()) ?: return false
+                val dao = AppDatabase.getDatabase(context.applicationContext).notificationDao()
+                (dao.attachImage(row.id, path) > 0).also { kept -> if (!kept) images.delete(path) }
+            } else {
+                val path = FileStore(context).save(it, "file.${FileType.extension(type)}") ?: return false
+                attach(context, row.id, path, type, null)
+            }
+        }
+        if (done) changed(context)
+        return done
+    }
+
+    private suspend fun changed(context: Context) {
+        KeptFiles.makeRoom(context)
+        NotificationEvents.emit(NotificationEvents.UPDATED)
+    }
+
+    /** Android's own picker for one file of the kind [row] speaks of. */
+    fun pickFileIntent(row: NotificationEntity): Intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+        addCategory(Intent.CATEGORY_OPENABLE)
+        type = when (MediaKind.of(row.content)) {
+            MediaKind.PHOTO, MediaKind.STICKER -> "image/*"
+            MediaKind.VIDEO -> "video/*"
+            MediaKind.VOICE, MediaKind.AUDIO -> "audio/*"
+            else -> "*/*"
+        }
+    }
+
+    /** A small picture of a photo in the chat app's folder; null for anything else. */
+    fun preview(context: Context, packageName: String, file: String): ByteArray? {
+        val folder = folders(context)[packageName] ?: return null
+        return try {
+            PickedFolder(context, Uri.parse(folder)).open(file)?.use { NotificationImageStore(context).preview(it.readBytes()) }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    const val OFF = "off"
+    const val LOST = "lost"
+    const val ON = "on"
+    const val FOUND = "found"
+    private const val MAX_CANDIDATES = 30
+
     private suspend fun keep(context: Context, tree: MediaTree, row: NotificationEntity, file: MediaMatcher.Found): Boolean {
         val dao = AppDatabase.getDatabase(context.applicationContext).notificationDao()
         val images = NotificationImageStore(context)

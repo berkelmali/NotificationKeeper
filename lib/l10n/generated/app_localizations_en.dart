@@ -1456,7 +1456,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String fileMatchedByTime(String name) {
-    return '$name. Taken from the chat app\'s folder and matched to this message by its time.';
+    return '$name. Taken from the chat app\'s folder; matched to this message by its time, or chosen by you.';
   }
 
   @override
@@ -1513,6 +1513,43 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get missingMediaPick => 'Pick the folder';
+
+  @override
+  String get findMediaAction => 'Find the picture or file';
+
+  @override
+  String get findMediaHint => 'A picture or file here could not be found.';
+
+  @override
+  String get findMediaChoose =>
+      'Which of these came with the message? They were downloaded after it.';
+
+  @override
+  String findMediaNothing(String app) {
+    return '$app has saved nothing for this message in its folder. It may not have downloaded it yet: open it there once, then search again.';
+  }
+
+  @override
+  String findMediaNoFolder(String app) {
+    return '$app did not put it into the notification. If you have it on the phone, you can add it here.';
+  }
+
+  @override
+  String findMediaFolder(String folder) {
+    return 'Folder: $folder';
+  }
+
+  @override
+  String get findMediaFailed => 'This file could not be read. Try another one.';
+
+  @override
+  String get findMediaAgain => 'Search again';
+
+  @override
+  String get findMediaOtherFolder => 'Pick another folder';
+
+  @override
+  String get findMediaFromPhone => 'Choose from the phone';
 
   @override
   String get downloadedMediaTitle => 'Videos, voice messages, documents';

@@ -119,6 +119,24 @@ class DownloadedMediaTest {
     }
 
     @Test
+    fun `a photo that was downloaded hours later is for the user to point at`() = runBlocking {
+        val folder = Folder()
+        folder.put("Images/IMG-0.jpg", T0 - 60_000)
+        val photo = message("📷 Bir fotoğraf gönderdi", 0)
+        folder.put("Images/Private/IMG-2.jpg", T0 + 3 * 3_600_000)
+        folder.put("Images/IMG-1.jpg", T0 + 2 * 3_600_000)
+        folder.put("Video/VID-1.mp4", T0 + 2 * 3_600_000)
+        DownloadedMedia.take(context, APP, folder, NewFiles(folder), T0 + 4 * 3_600_000)
+        assertNull(row(photo).imagePath)
+        val found = DownloadedMedia.candidates(context, folder, row(photo))
+        assertEquals(listOf("IMG-1.jpg", "IMG-2.jpg"), found.map { it.name })
+        assertTrue(DownloadedMedia.choose(context, folder, row(photo), found[0].id, found[0].name))
+        assertNotNull(row(photo).imagePath)
+        val next = message("📷 Bir fotoğraf gönderdi", 1_000)
+        assertEquals("one file is one message's", listOf("IMG-2.jpg"), DownloadedMedia.candidates(context, folder, row(next)).map { it.name })
+    }
+
+    @Test
     fun `what the owner sent, status updates and half a file are left alone`() = runBlocking {
         val folder = Folder()
         val video = message("🎥 Video", 0)

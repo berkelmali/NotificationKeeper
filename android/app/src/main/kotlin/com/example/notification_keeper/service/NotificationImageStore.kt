@@ -166,6 +166,17 @@ class NotificationImageStore(private val context: Context) {
 
     fun keep(picture: Bitmap): String? = save(picture)
 
+    /** A small copy to choose by, which is not stored. */
+    fun preview(picture: ByteArray): ByteArray? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(picture, 0, picture.size, bounds)
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = sampleSizeFor(bounds.outWidth, bounds.outHeight, PREVIEW_DIMENSION)
+        }
+        val small = BitmapFactory.decodeByteArray(picture, 0, picture.size, options) ?: return null
+        return ByteArrayOutputStream().also { small.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+    }
+
     @RequiresApi(Build.VERSION_CODES.P)
     private fun decode(source: ImageDecoder.Source): Bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
         val (w, h) = info.size.width to info.size.height
@@ -283,6 +294,7 @@ class NotificationImageStore(private val context: Context) {
         /** Long edge of a stored photo. Sharp on a phone screen, ~200-500 KB as JPEG. */
         const val MAX_DIMENSION = 1600
         private const val JPEG_QUALITY = 85
+        private const val PREVIEW_DIMENSION = 240
 
         /**
          * How the name of a see-through picture ends: the app shows those whole,

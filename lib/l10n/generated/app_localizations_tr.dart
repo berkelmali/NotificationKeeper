@@ -1382,7 +1382,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String fileMatchedByTime(String name) {
-    return '$name. Sohbet uygulamasının klasöründen alındı ve bu mesajla saatine göre eşleştirildi.';
+    return '$name. Sohbet uygulamasının klasöründen alındı; saatine göre eşleştirildi ya da sen seçtin.';
   }
 
   @override
@@ -1433,6 +1433,43 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get missingMediaPick => 'Klasörü seç';
+
+  @override
+  String get findMediaAction => 'Resmi veya dosyayı bul';
+
+  @override
+  String get findMediaHint => 'Buradaki bir resim ya da dosya bulunamadı.';
+
+  @override
+  String get findMediaChoose =>
+      'Bu mesajla gelen hangisi? Bunlar mesajdan sonra indirilmiş.';
+
+  @override
+  String findMediaNothing(String app) {
+    return '$app bu mesaj için klasörüne bir şey kaydetmemiş. Henüz indirmemiş olabilir: orada bir kez aç, sonra yeniden ara.';
+  }
+
+  @override
+  String findMediaNoFolder(String app) {
+    return '$app bunu bildirimine koymamış. Telefonunda varsa buraya ekleyebilirsin.';
+  }
+
+  @override
+  String findMediaFolder(String folder) {
+    return 'Klasör: $folder';
+  }
+
+  @override
+  String get findMediaFailed => 'Bu dosya okunamadı. Başka birini dene.';
+
+  @override
+  String get findMediaAgain => 'Yeniden ara';
+
+  @override
+  String get findMediaOtherFolder => 'Başka klasör seç';
+
+  @override
+  String get findMediaFromPhone => 'Telefondan seç';
 
   @override
   String get downloadedMediaTitle => 'Videolar, sesli mesajlar, belgeler';

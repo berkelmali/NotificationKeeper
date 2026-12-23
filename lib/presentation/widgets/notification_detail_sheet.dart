@@ -12,7 +12,9 @@ import '../util/open_app.dart';
 import '../util/allow_notifications.dart';
 import '../util/reminder.dart';
 import '../util/undo_message.dart';
+import '../../domain/text/message_text.dart';
 import 'app_icon_widget.dart';
+import 'find_media_sheet.dart';
 import 'kept_file_tile.dart';
 import 'kept_picture.dart';
 import 'link_chips.dart';
@@ -234,6 +236,17 @@ class NotificationDetailSheet extends StatelessWidget {
                     ],
                     if (n.hasImage) ...[
                       KeptPictureButton(picture: KeptPicture(notification: n, height: 220, cacheWidth: 1080)),
+                      const SizedBox(height: Space.md),
+                    ],
+                    if (!n.hasImage && !n.hasFile && !n.isOwn && announcesMedia(n.content ?? '')) ...[
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          onPressed: () => FindMediaSheet.show(context, n),
+                          icon: const Icon(Icons.image_search_rounded),
+                          label: Text(l10n.findMediaAction),
+                        ),
+                      ),
                       const SizedBox(height: Space.md),
                     ],
                     if (n.hasFile && !(n.isVideo && n.hasImage)) ...[

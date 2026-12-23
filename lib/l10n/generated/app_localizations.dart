@@ -2423,7 +2423,7 @@ abstract class AppLocalizations {
   /// No description provided for @fileMatchedByTime.
   ///
   /// In en, this message translates to:
-  /// **'{name}. Taken from the chat app\'s folder and matched to this message by its time.'**
+  /// **'{name}. Taken from the chat app\'s folder; matched to this message by its time, or chosen by you.'**
   String fileMatchedByTime(String name);
 
   /// No description provided for @galleryTitle.
@@ -2491,6 +2491,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pick the folder'**
   String get missingMediaPick;
+
+  /// No description provided for @findMediaAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Find the picture or file'**
+  String get findMediaAction;
+
+  /// No description provided for @findMediaHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A picture or file here could not be found.'**
+  String get findMediaHint;
+
+  /// No description provided for @findMediaChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Which of these came with the message? They were downloaded after it.'**
+  String get findMediaChoose;
+
+  /// No description provided for @findMediaNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'{app} has saved nothing for this message in its folder. It may not have downloaded it yet: open it there once, then search again.'**
+  String findMediaNothing(String app);
+
+  /// No description provided for @findMediaNoFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'{app} did not put it into the notification. If you have it on the phone, you can add it here.'**
+  String findMediaNoFolder(String app);
+
+  /// No description provided for @findMediaFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder: {folder}'**
+  String findMediaFolder(String folder);
+
+  /// No description provided for @findMediaFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'This file could not be read. Try another one.'**
+  String get findMediaFailed;
+
+  /// No description provided for @findMediaAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Search again'**
+  String get findMediaAgain;
+
+  /// No description provided for @findMediaOtherFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick another folder'**
+  String get findMediaOtherFolder;
+
+  /// No description provided for @findMediaFromPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose from the phone'**
+  String get findMediaFromPhone;
 
   /// No description provided for @downloadedMediaTitle.
   ///
