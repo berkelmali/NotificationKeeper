@@ -36,6 +36,21 @@ enum BiometricUnlockResult {
   error,
 }
 
+/// How asking for the phone's own PIN, pattern or password ended.
+enum ScreenLockResult {
+  ok,
+  cancelled,
+
+  /// The phone has no screen lock.
+  none,
+
+  /// Before Android 11 the question cannot leave out fingerprints and faces, so
+  /// it is not asked while there are any on the phone.
+  biometricsOnPhone,
+
+  error,
+}
+
 /// The vault: an app PIN as the "registration", fingerprints as a convenience
 /// on top. Fingerprint unlock goes through a Keystore key that Android destroys
 /// when another fingerprint is enrolled, so a newly added finger never opens
@@ -203,6 +218,17 @@ class VaultProvider extends ChangeNotifier {
         return BiometricUnlockResult.error;
     }
   }
+
+  /// Asks for the phone's own PIN, pattern or password. No fingerprint or face
+  /// will do: it may be one that the vault itself refuses.
+  Future<ScreenLockResult> confirmScreenLock({required String title}) async =>
+      switch (await _invoke<String>('confirmScreenLock', {'title': title})) {
+        'ok' => ScreenLockResult.ok,
+        'cancelled' => ScreenLockResult.cancelled,
+        'none' => ScreenLockResult.none,
+        'biometrics' => ScreenLockResult.biometricsOnPhone,
+        _ => ScreenLockResult.error,
+      };
 
   /// Tells Android the vault is on or off: while on, the app switcher's
   /// thumbnail (Android 13+) and the home screen widget show nothing of the

@@ -853,7 +853,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get vaultExplainer =>
-      'Fingerprints never leave Android\'s secure hardware: this app cannot see or store them. A forgotten PIN can be reset with the phone\'s screen lock, so the vault is as strong as that screen lock. The archive is kept in the app\'s private storage and is not separately encrypted.';
+      'Fingerprints never leave Android\'s secure hardware: this app cannot see or store them. A forgotten PIN can be reset with the phone\'s own PIN, pattern or password, never with a fingerprint or face, so the vault is as strong as that screen lock. The archive is kept in the app\'s private storage and is not separately encrypted.';
 
   @override
   String get vaultConfirmPinTitle => 'Enter your current PIN';
@@ -883,6 +883,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get vaultFingerprintLockedOut =>
       'Too many fingerprint tries. Use your PIN.';
+
+  @override
+  String get vaultForgotBiometricsOnPhone =>
+      'On this version of Android a fingerprint or face would do too, and the vault does not take those here. Remove them in the phone\'s settings, then try again.';
 
   @override
   String get vaultForgotNeedsScreenLock =>

@@ -273,11 +273,6 @@ void main() {
   });
 
   testWidgets('after "forgot PIN", the new PIN comes first', (tester) async {
-    const unlockPrompt = MethodChannel('plugins.flutter.io/local_auth');
-    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(unlockPrompt, (_) async => true);
-    addTearDown(() => messenger.setMockMethodCallHandler(unlockPrompt, null));
-
     requested = 20;
     final vault = _FakeVault(on: true);
     await pumpApp(tester, vault: vault);
@@ -340,6 +335,9 @@ class _FakeVault extends VaultProvider {
 
   @override
   Future<PinCheck> verifyPin(String candidate) async => const PinCheck(PinCheckResult.ok);
+
+  @override
+  Future<ScreenLockResult> confirmScreenLock({required String title}) async => ScreenLockResult.ok;
 
   @override
   Future<void> syncVaultState(bool on) async {}

@@ -1583,7 +1583,7 @@ abstract class AppLocalizations {
   /// No description provided for @vaultExplainer.
   ///
   /// In en, this message translates to:
-  /// **'Fingerprints never leave Android\'s secure hardware: this app cannot see or store them. A forgotten PIN can be reset with the phone\'s screen lock, so the vault is as strong as that screen lock. The archive is kept in the app\'s private storage and is not separately encrypted.'**
+  /// **'Fingerprints never leave Android\'s secure hardware: this app cannot see or store them. A forgotten PIN can be reset with the phone\'s own PIN, pattern or password, never with a fingerprint or face, so the vault is as strong as that screen lock. The archive is kept in the app\'s private storage and is not separately encrypted.'**
   String get vaultExplainer;
 
   /// No description provided for @vaultConfirmPinTitle.
@@ -1639,6 +1639,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Too many fingerprint tries. Use your PIN.'**
   String get vaultFingerprintLockedOut;
+
+  /// No description provided for @vaultForgotBiometricsOnPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'On this version of Android a fingerprint or face would do too, and the vault does not take those here. Remove them in the phone\'s settings, then try again.'**
+  String get vaultForgotBiometricsOnPhone;
 
   /// No description provided for @vaultForgotNeedsScreenLock.
   ///

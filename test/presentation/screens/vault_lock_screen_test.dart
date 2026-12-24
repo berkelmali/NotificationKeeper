@@ -7,6 +7,7 @@ import 'package:app/l10n/generated/app_localizations.dart';
 import 'package:app/presentation/providers/settings_provider.dart';
 import 'package:app/presentation/providers/vault_provider.dart';
 import 'package:app/presentation/screens/vault_lock_screen.dart';
+import 'package:app/presentation/theme/app_theme.dart';
 
 /// A vault with a known PIN and no fingerprint unlock, so the lock can be
 /// driven without the platform channel or the PBKDF2 isolate (both covered
@@ -48,6 +49,12 @@ class _FakeVault extends VaultProvider {
 
   @override
   Future<void> syncVaultState(bool on) async {}
+
+  /// How asking for the phone's own screen lock ends.
+  ScreenLockResult screenLock = ScreenLockResult.ok;
+
+  @override
+  Future<ScreenLockResult> confirmScreenLock({required String title}) async => screenLock;
 
   void turnOn(String newPin) {
     pin = newPin;
@@ -114,6 +121,7 @@ void main() {
         ],
         child: MaterialApp(
           navigatorKey: navigatorKey,
+          theme: AppTheme.lightTheme,
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -183,6 +191,38 @@ void main() {
       // The padlock opens over it, for half a second.
       await tester.pumpAndSettle();
       expect(find.text('Vault locked'), findsNothing);
+    });
+
+    testWidgets('"forgot PIN" takes the phone\'s screen lock, and no fingerprint instead', (tester) async {
+      // The prompt that takes a fingerprint or a face as well would say yes.
+      const anyFinger = MethodChannel('plugins.flutter.io/local_auth');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(anyFinger, (_) async => true);
+      addTearDown(() => messenger.setMockMethodCallHandler(anyFinger, null));
+
+      final vault = _FakeVault(pin: '1234');
+      await pumpApp(tester, vault);
+      for (final (result, says) in [
+        (ScreenLockResult.cancelled, null),
+        (ScreenLockResult.none, 'Resetting the PIN needs'),
+        (ScreenLockResult.biometricsOnPhone, 'On this version of Android'),
+        (ScreenLockResult.error, 'Authentication was cancelled or failed.'),
+      ]) {
+        vault.screenLock = result;
+        await tester.ensureVisible(find.text('Forgot PIN?'));
+        await tester.tap(find.text('Forgot PIN?'));
+        await tester.pumpAndSettle();
+        expect(find.text('Vault locked'), findsOneWidget, reason: '$result');
+        expect(find.text('Archive home'), findsNothing, reason: '$result');
+        if (says != null) expect(find.textContaining(says), findsOneWidget);
+      }
+
+      vault.screenLock = ScreenLockResult.ok;
+      await tester.ensureVisible(find.text('Forgot PIN?'));
+        await tester.tap(find.text('Forgot PIN?'));
+      await tester.pumpAndSettle();
+      expect(find.text('Vault locked'), findsNothing);
+      expect(find.text('Choose a new PIN'), findsOneWidget);
     });
 
     testWidgets('counts a lockout down by what the vault says, then takes the PIN again', (tester) async {

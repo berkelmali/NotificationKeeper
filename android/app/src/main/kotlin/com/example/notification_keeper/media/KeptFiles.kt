@@ -22,18 +22,7 @@ class FileStore(private val context: Context) {
         val extension = name.substringAfterLast('.', "").filter { it.isLetterOrDigit() }.take(8).ifEmpty { "bin" }
         val file = File(dir, "${UUID.randomUUID()}.$extension")
         return try {
-            var size = 0L
-            file.outputStream().use { out ->
-                val buffer = ByteArray(64 * 1024)
-                while (true) {
-                    val read = input.read(buffer)
-                    if (read < 0) break
-                    size += read
-                    if (size > limit) throw NotKept()
-                    out.write(buffer, 0, read)
-                }
-            }
-            if (size == 0L) throw NotKept()
+            copy(input, file, limit)
             file.absolutePath
         } catch (e: Exception) {
             Log.w(TAG, "Could not keep a file: ${e.message}")
@@ -54,6 +43,22 @@ class FileStore(private val context: Context) {
 
         /** Larger ones stay where the chat app has them. */
         const val MAX_BYTES = 200L * 1024 * 1024
+
+        /** Throws when [input] is empty, larger than [limit] or breaks off. */
+        fun copy(input: InputStream, to: File, limit: Long) {
+            var size = 0L
+            to.outputStream().use { out ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    size += read
+                    if (size > limit) throw NotKept()
+                    out.write(buffer, 0, read)
+                }
+            }
+            if (size == 0L) throw NotKept()
+        }
     }
 }
 

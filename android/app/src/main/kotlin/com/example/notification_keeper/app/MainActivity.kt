@@ -34,6 +34,7 @@ import com.example.notification_keeper.service.NotificationListener
 import com.example.notification_keeper.service.OpenRequest
 import com.example.notification_keeper.service.SensitiveClipboard
 import com.example.notification_keeper.vault.BiometricGuard
+import com.example.notification_keeper.vault.ScreenLock
 import com.example.notification_keeper.widget.NotificationWidgetProvider
 import com.example.notification_keeper.worker.CodeShredWorker
 import com.example.notification_keeper.worker.CodeShredder
@@ -745,6 +746,9 @@ class MainActivity: FlutterFragmentActivity() {
                         subtitle = call.argument<String>("subtitle"),
                         cancel = call.argument<String>("cancel") ?: "",
                     ) { outcome -> result.success(outcome) }
+                }
+                "confirmScreenLock" -> {
+                    ScreenLock.confirm(this, call.argument<String>("title") ?: "") { outcome -> result.success(outcome) }
                 }
                 // The vault was switched on or off (or the app started). While
                 // it is on, the app switcher's thumbnail and the home screen

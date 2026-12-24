@@ -16,6 +16,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.FileNotFoundException
+import java.io.IOException
 import java.io.InputStream
 
 /** Files in a chat app's folder in, copies next to their messages out. */
@@ -33,6 +35,9 @@ class DownloadedMediaTest {
         val folders = LinkedHashMap<String, Long>().apply { put("", T0 - DAY) }
         val read = mutableListOf<String>()
 
+        /** What a file is when it is opened, if not its own name. */
+        val content = HashMap<String, () -> InputStream>()
+
         fun put(path: String, at: Long) {
             files[path] = at
             var folder = path
@@ -48,7 +53,8 @@ class DownloadedMediaTest {
 
         override val root = ""
         override fun modified(folder: String) = folders[folder]
-        override fun open(file: String): InputStream = ByteArrayInputStream("content of $file".toByteArray())
+        override fun open(file: String): InputStream =
+            content[file]?.invoke() ?: ByteArrayInputStream("content of $file".toByteArray())
         override fun children(folder: String): List<MediaTree.Node> {
             read += folder
             fun isIn(path: String) = path.isNotEmpty() && path.substringBeforeLast('/', "") == folder
@@ -212,6 +218,49 @@ class DownloadedMediaTest {
         assertNull(row(old).attachmentPath)
         for (id in listOf(starred, deleted, new)) assertTrue(File(row(id).attachmentPath!!).exists())
         assertEquals("the message itself stays", 4, dao.getCount())
+    }
+
+    @Test
+    fun `a file that is gone when it is opened is one message's loss`() = runBlocking {
+        val folder = Folder()
+        val photo = message("📷 Bir fotoğraf gönderdi", 0)
+        val voice = message("🎤 Sesli mesaj (0:05)", 100)
+        val video = message("🎥 Video", 200)
+        folder.put("Images/IMG-1.jpg", T0 + 1_000)
+        folder.put("Voice Notes/202652/PTT-1.opus", T0 + 1_100)
+        folder.put("Video/VID-1.mp4", T0 + 1_200)
+        folder.content["Images/IMG-1.jpg"] = { throw FileNotFoundException("deleted by its sender") }
+        folder.content["Voice Notes/202652/PTT-1.opus"] = {
+            object : InputStream() {
+                override fun read(): Int = throw IOException("deleted half way")
+            }
+        }
+        DownloadedMedia.take(context, APP, folder, NewFiles(folder), T0 + 5_000)
+        assertNull(row(photo).imagePath)
+        assertNull(row(voice).attachmentPath)
+        assertNotNull(row(video).attachmentPath)
+        assertFalse(DownloadedMedia.choose(context, folder, row(photo), "Images/IMG-1.jpg", "IMG-1.jpg"))
+    }
+
+    @Test
+    fun `a picture larger than any photo is not read to its end`() = runBlocking {
+        val folder = Folder()
+        val photo = message("📷 Bir fotoğraf gönderdi", 0)
+        folder.put("Images/IMG-1.jpg", T0 + 1_000)
+        folder.content["Images/IMG-1.jpg"] = {
+            object : InputStream() {
+                private var left = 100 * 1024 * 1024
+                override fun read() = throw UnsupportedOperationException()
+                override fun read(b: ByteArray, off: Int, len: Int): Int {
+                    left -= len
+                    if (left < 0) throw AssertionError("still reading")
+                    return len
+                }
+            }
+        }
+        DownloadedMedia.take(context, APP, folder, NewFiles(folder), T0 + 5_000)
+        assertNull(row(photo).imagePath)
+        assertEquals("nothing is left of it", emptyList<String>(), context.cacheDir.list().orEmpty().filter { it.startsWith("picture") })
     }
 
     @Test

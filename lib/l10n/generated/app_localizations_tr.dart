@@ -847,7 +847,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get vaultExplainer =>
-      'Parmak izleri Android\'in güvenli donanımından hiç çıkmaz: bu uygulama onları göremez ve saklayamaz. Unutulan PIN telefonun ekran kilidiyle sıfırlanabilir, yani kasa en fazla o ekran kilidi kadar güçlüdür. Arşiv uygulamanın özel deposunda tutulur ve ayrıca şifrelenmez.';
+      'Parmak izleri Android\'in güvenli donanımından hiç çıkmaz: bu uygulama onları göremez ve saklayamaz. Unutulan PIN telefonun kendi PIN\'i, deseni ya da parolasıyla sıfırlanabilir, parmak iziyle ya da yüzle sıfırlanamaz; yani kasa en fazla o ekran kilidi kadar güçlüdür. Arşiv uygulamanın özel deposunda tutulur ve ayrıca şifrelenmez.';
 
   @override
   String get vaultConfirmPinTitle => 'Mevcut PIN\'ini gir';
@@ -877,6 +877,10 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get vaultFingerprintLockedOut =>
       'Çok fazla parmak izi denemesi. PIN\'ini kullan.';
+
+  @override
+  String get vaultForgotBiometricsOnPhone =>
+      'Bu Android sürümünde parmak izi ya da yüz de yeterli olurdu, kasa ise burada onları kabul etmiyor. Telefonun ayarlarından kaldırıp yeniden dene.';
 
   @override
   String get vaultForgotNeedsScreenLock =>
