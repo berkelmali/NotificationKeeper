@@ -2019,7 +2019,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get autoBackupIntro =>
-      'Bütün arşivi, uygulama açık olmasa da, seçtiğin klasöre yazar. Uygulamanın internet izni yok: kopyası başka yerde de dursun istersen, bulut ya da bilgisayar uygulamanın eşitlediği bir klasör seç.';
+      'Bütün arşivi, uygulama açık olmasa da, seçtiğin klasöre yazar. Yedeğin kendisi hiçbir yere gönderilmez: kopyası başka yerde de dursun istersen, bulut ya da bilgisayar uygulamanın eşitlediği bir klasör seç.';
 
   @override
   String get autoBackupNote =>

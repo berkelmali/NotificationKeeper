@@ -18,6 +18,14 @@ val keystoreProperties = Properties().apply {
 }
 val hasReleaseKey = keystoreProperties.getProperty("storeFile") != null
 
+// The Device Bridge's server comes from android/bridge.properties when it exists
+// (see supabase/README.md). It is gitignored; a build without it has no bridge.
+val bridgeProperties = Properties().apply {
+    val file = rootProject.file("bridge.properties")
+    if (file.exists()) FileInputStream(file).use { load(it) }
+}
+fun bridge(name: String): String = "\"" + bridgeProperties.getProperty(name).orEmpty().filter { it !in "\"\\\n " } + "\""
+
 android {
     namespace = "com.example.notification_keeper.app"
     compileSdk = flutter.compileSdkVersion
@@ -42,6 +50,13 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+
+        buildConfigField("String", "BRIDGE_URL", bridge("supabase.url"))
+        buildConfigField("String", "BRIDGE_KEY", bridge("supabase.key"))
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     signingConfigs {
@@ -66,7 +81,10 @@ android {
         isIncludeAndroidResources = true
         // On a computer set to Turkish, "WINDOWS" in lower case is "wındows",
         // and a library these tests load does not find its own files.
-        all { it.systemProperty("user.language", "en") }
+        all {
+            it.systemProperty("user.language", "en")
+            it.maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
+        }
     }
 }
 

@@ -49,6 +49,9 @@ class NotificationModel {
   /// When the digest it was held back for was given; 0 while it still waits.
   final int? digestAt;
 
+  /// What the owner calls the paired phone it arrived on; null for this phone's own.
+  final String? sourceDevice;
+
   NotificationModel({
     required this.id,
     required this.packageName,
@@ -76,6 +79,7 @@ class NotificationModel {
     this.attachmentName,
     this.remindAt,
     this.digestAt,
+    this.sourceDevice,
   });
 
   /// New feature A: whether this notification was withdrawn by the app that
@@ -181,6 +185,7 @@ class NotificationModel {
       attachmentName: map['attachmentName'] as String?,
       remindAt: (map['remindAt'] as num?)?.toInt(),
       digestAt: (map['digestAt'] as num?)?.toInt(),
+      sourceDevice: map['sourceDevice'] as String?,
     );
   }
 
@@ -211,6 +216,7 @@ class NotificationModel {
     String? attachmentName,
     int? Function()? remindAt,
     int? digestAt,
+    String? sourceDevice,
   }) {
     return NotificationModel(
       id: id ?? this.id,
@@ -239,6 +245,7 @@ class NotificationModel {
       attachmentName: attachmentName ?? this.attachmentName,
       remindAt: remindAt == null ? this.remindAt : remindAt(),
       digestAt: digestAt ?? this.digestAt,
+      sourceDevice: sourceDevice ?? this.sourceDevice,
     );
   }
 }

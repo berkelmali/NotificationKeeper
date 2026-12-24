@@ -58,6 +58,7 @@ void main() {
               'imagePath': null,
               'isOwn': true,
               'earlierText': 'Your code is 111111',
+              'sourceDevice': 'Evdeki Cihaz',
             },
           ];
         case 'getMonitoredApps':
@@ -223,6 +224,7 @@ void main() {
       final row = (restored.arguments['notifications'] as List).single as Map;
       expect(row['isOwn'], isTrue);
       expect(row['earlierText'], 'Your code is 111111');
+      expect(row['sourceDevice'], 'Evdeki Cihaz');
     });
 
     test('an encrypted backup restores successfully with the correct passphrase', () async {

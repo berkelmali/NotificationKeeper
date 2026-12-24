@@ -7,14 +7,22 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.notification_keeper.data.dao.AppPreferenceDao
+import com.example.notification_keeper.data.dao.BridgeDao
 import com.example.notification_keeper.data.dao.NotificationDao
 import com.example.notification_keeper.data.entity.AppPreferenceEntity
 import com.example.notification_keeper.data.entity.NotificationEntity
+import com.example.notification_keeper.data.entity.OutgoingEvent
+import com.example.notification_keeper.data.entity.SeenEvent
 
-@Database(entities = [NotificationEntity::class, AppPreferenceEntity::class], version = 10, exportSchema = false)
+@Database(
+    entities = [NotificationEntity::class, AppPreferenceEntity::class, OutgoingEvent::class, SeenEvent::class],
+    version = 11,
+    exportSchema = false,
+)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun notificationDao(): NotificationDao
     abstract fun appPreferenceDao(): AppPreferenceDao
+    abstract fun bridgeDao(): BridgeDao
 
     companion object {
         @Volatile
@@ -116,6 +124,15 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // The Device Bridge: what a paired phone sent, and what is to go to it.
+        private val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE notifications ADD COLUMN sourceDevice TEXT DEFAULT NULL")
+                db.execSQL("CREATE TABLE IF NOT EXISTS bridge_outbox (id TEXT NOT NULL, body TEXT NOT NULL, createdAt INTEGER NOT NULL, PRIMARY KEY(id))")
+                db.execSQL("CREATE TABLE IF NOT EXISTS bridge_seen (id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(id))")
+            }
+        }
+
         /**
          * Up to 2.0.5 the Code Shredder took the digits out of the chat's name
          * too, so the codes of every short number ended up in one chat called
@@ -156,7 +173,7 @@ abstract class AppDatabase : RoomDatabase() {
             Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "notification_keeper_database")
                 .addMigrations(
                     MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7,
-                    MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10,
+                    MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11,
                 )
                 // Every upgrade path has a migration above. A missing one must
                 // fail loudly in testing, not wipe someone's archive: only a

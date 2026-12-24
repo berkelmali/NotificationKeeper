@@ -144,6 +144,9 @@ class MainActivity: FlutterFragmentActivity() {
             .also { tools.channel = it }
             .setMethodCallHandler(tools)
 
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, BridgeChannel.NAME)
+            .setMethodCallHandler(BridgeChannel(applicationContext, scope))
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
                 "getAllNotifications" -> {
@@ -895,7 +898,8 @@ class MainActivity: FlutterFragmentActivity() {
                                         recalledAt = (m["recalledAt"] as? Number)?.toLong(),
                                         codeShredded = m["codeShredded"] as? Boolean ?: false,
                                         isOwn = m["isOwn"] as? Boolean ?: false,
-                                        earlierText = m["earlierText"] as? String
+                                        earlierText = m["earlierText"] as? String,
+                                        sourceDevice = m["sourceDevice"] as? String
                                     )
                                 }
                                 // Rows already in the archive (the same backup restored
@@ -969,7 +973,8 @@ class MainActivity: FlutterFragmentActivity() {
             "attachmentType" to attachmentType,
             "attachmentName" to attachmentName,
             "remindAt" to remindAt,
-            "digestAt" to digestAt
+            "digestAt" to digestAt,
+            "sourceDevice" to sourceDevice
         )
     }
 }

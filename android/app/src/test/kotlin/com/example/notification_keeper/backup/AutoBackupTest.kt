@@ -97,6 +97,18 @@ class AutoBackupTest {
     }
 
     @Test
+    fun `it says which phone a notification came from`() {
+        fill(1)
+        runBlocking {
+            val dao = AppDatabase.getDatabase(context).notificationDao()
+            dao.insert(dao.getAll().single().copy(id = 0, sourceDevice = "Evdeki Cihaz"))
+        }
+        val keys = BackupWriter.deriveKeys("parola", iterations = 10)
+        val rows = read(written(keys), keys).getJSONArray("notifications")
+        assertEquals(listOf("", "Evdeki Cihaz"), List(2) { rows.getJSONObject(it).optString("sourceDevice") })
+    }
+
+    @Test
     fun `the file is the one the app is tested to restore`() {
         fill(3)
         val keys = BackupWriter.deriveKeys("parola", ByteArray(16) { it.toByte() }, 1_000)

@@ -6,6 +6,8 @@
          prompt never appeared - local_auth cannot invoke it without them. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.USE_FINGERPRINT" />
+    <!-- Only for the Device Bridge: nothing connects anywhere until two phones are paired. -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:label="Notification Keeper"

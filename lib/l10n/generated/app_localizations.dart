@@ -3473,7 +3473,7 @@ abstract class AppLocalizations {
   /// No description provided for @autoBackupIntro.
   ///
   /// In en, this message translates to:
-  /// **'Writes the whole archive into a folder you choose, without the app being open. The app has no internet access: to have a copy elsewhere, choose a folder that your cloud or computer app keeps in step.'**
+  /// **'Writes the whole archive into a folder you choose, without the app being open. The backup itself is never sent anywhere: to have a copy elsewhere, choose a folder that your cloud or computer app keeps in step.'**
   String get autoBackupIntro;
 
   /// No description provided for @autoBackupNote.
