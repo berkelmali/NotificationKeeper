@@ -51,6 +51,8 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
 
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
         buildConfigField("String", "BRIDGE_URL", bridge("supabase.url"))
         buildConfigField("String", "BRIDGE_KEY", bridge("supabase.key"))
     }
@@ -111,4 +113,8 @@ dependencies {
     // upgrades, real notifications for the listener.
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.16.1")
+
+    // The few things only a phone has, such as its Keystore (android/app/src/androidTest)
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }
