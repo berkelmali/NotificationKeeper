@@ -116,3 +116,11 @@ notification_images/
 ehthumbs.db
 Thumbs.db
 desktop.ini
+
+# -----------------------------------------------------------------------------
+# Device Bridge: the owner's own server, and the tools its tests need
+# -----------------------------------------------------------------------------
+node_modules/
+**/android/bridge.properties
+supabase/.temp/
+supabase/.branches/

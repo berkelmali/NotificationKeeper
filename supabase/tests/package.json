@@ -1,0 +1,12 @@
+{
+  "name": "device-bridge-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "serve": "node local-server.mjs"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.4"
+  }
+}
