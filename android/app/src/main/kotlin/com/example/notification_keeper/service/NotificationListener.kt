@@ -21,6 +21,7 @@ import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationCompat
 import com.example.notification_keeper.app.R
 import com.example.notification_keeper.apps.AppCatalog
+import com.example.notification_keeper.bridge.Bridge
 import com.example.notification_keeper.data.database.AppDatabase
 import com.example.notification_keeper.data.entity.NotificationEntity
 import com.example.notification_keeper.media.DownloadedMedia
@@ -74,6 +75,8 @@ class NotificationListener : NotificationListenerService() {
         // What arrived while Android was not delivering is still in the shade,
         // unless it was read or withdrawn meanwhile: take it now.
         catchUpOnShade()
+        // The phone was restarted, or the app stopped: the bridge is looked after again.
+        Bridge.of(applicationContext)?.let { bridge -> bridge.launch { bridge.sync() } }
         // A restart of the phone drops the alarm for digests and reminders.
         serviceScope.launch { Planner.run(applicationContext) }
     }
@@ -179,7 +182,7 @@ class NotificationListener : NotificationListenerService() {
         // The capture now always happens; only the instant alert is
         // suppressed. See the counter below for the "captured quietly"
         // stat surfaced on the dashboard.
-        val quietNow = isQuietHoursActive()
+        val quietNow = QuietHours.isNow(applicationContext)
 
         // 1. Check if app is monitored
         val app = database.appPreferenceDao().get(packageName)
@@ -345,7 +348,11 @@ class NotificationListener : NotificationListenerService() {
             return 0
         }
 
-        if (saved.isNotEmpty()) NotificationEvents.emit(NotificationEvents.POSTED)
+        if (saved.isNotEmpty()) {
+            NotificationEvents.emit(NotificationEvents.POSTED)
+            // To the paired phone, if there is one. Before the photos: a code is waited for.
+            Bridge.of(applicationContext)?.captured(saved.filter { !it.item.isHidden }.map { it.entity.copy(id = it.id) })
+        }
         Log.d(
             TAG,
             "Saved ${saved.size} from $packageName (${if (live) "live" else "catch-up"})" +
@@ -648,6 +655,8 @@ class NotificationListener : NotificationListenerService() {
 
     /** The action that answers the chat [row] is from, in the notification that shows it. */
     private fun answerTo(row: NotificationEntity): Notification.Action? {
+        // The same chat may show here as well: that is not where this one came from.
+        if (row.sourceDevice != null) return null
         val chat = try {
             showing().orEmpty().firstOrNull { sbn ->
                 sbn.packageName == row.packageName &&
@@ -733,7 +742,7 @@ class NotificationListener : NotificationListenerService() {
 
                 database.notificationDao().markRecalled(row.id, withdrawnAt)
                 val paused = database.appPreferenceDao().get(sbn.packageName)?.isPausedAt(withdrawnAt, withdrawnAt) == true
-                announceRecall(listOf(row), sbn.packageName, certain = false, alert = !isQuietHoursActive() && !paused)
+                announceRecall(listOf(row), sbn.packageName, certain = false, alert = !QuietHours.isNow(applicationContext) && !paused)
             } catch (e: Exception) {
                 Log.e(TAG, "Error processing removal", e)
             }
@@ -993,31 +1002,6 @@ class NotificationListener : NotificationListenerService() {
     )
 
     private class Saved(val id: Long, val entity: NotificationEntity, val item: Item)
-
-    /**
-     * Feature 5: Check if quiet hours are currently active
-     */
-    private fun isQuietHoursActive(): Boolean {
-        val prefs = applicationContext.getSharedPreferences("notification_keeper_prefs", MODE_PRIVATE)
-        val enabled = prefs.getBoolean("quiet_hours_enabled", false)
-        if (!enabled) return false
-
-        val startHour = prefs.getInt("quiet_hours_start_hour", 22)
-        val startMinute = prefs.getInt("quiet_hours_start_minute", 0)
-        val endHour = prefs.getInt("quiet_hours_end_hour", 7)
-        val endMinute = prefs.getInt("quiet_hours_end_minute", 0)
-
-        val now = Calendar.getInstance()
-        val currentMinutes = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
-        val startMinutes = startHour * 60 + startMinute
-        val endMinutes = endHour * 60 + endMinute
-
-        return if (startMinutes <= endMinutes) {
-            currentMinutes in startMinutes..endMinutes
-        } else {
-            currentMinutes >= startMinutes || currentMinutes <= endMinutes
-        }
-    }
 
     /**
      * Merged from base.apk: "Keyword Radar". Reads the user's keyword list fresh from

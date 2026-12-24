@@ -15,6 +15,9 @@ interface BridgeServer {
     /** Throws [Unreachable] when trying again later may help, and [Rejected] when it will not. */
     suspend fun call(function: String, arguments: JSONObject = JSONObject()): JSONObject
 
+    /** Has the other phone of the pair told that something waits for it. */
+    suspend fun wake() {}
+
     class Unreachable(message: String, cause: Throwable? = null) : IOException(message, cause)
     class Rejected(val code: Int, message: String) : IOException(message)
 }
@@ -32,8 +35,13 @@ class SupabaseServer(
     // One at a time: a session can be renewed only once.
     private val signingIn = Mutex()
 
-    override suspend fun call(function: String, arguments: JSONObject): JSONObject = withContext(Dispatchers.IO) {
-        val path = "/rest/v1/rpc/$function"
+    override suspend fun call(function: String, arguments: JSONObject): JSONObject = ask("/rest/v1/rpc/$function", arguments)
+
+    override suspend fun wake() {
+        ask("/functions/v1/wake", JSONObject())
+    }
+
+    private suspend fun ask(path: String, arguments: JSONObject): JSONObject = withContext(Dispatchers.IO) {
         val token = token()
         val answer = post(path, arguments, token)
         // The server's clock decides when a session is over, not this phone's.

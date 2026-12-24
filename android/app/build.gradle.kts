@@ -55,6 +55,14 @@ android {
 
         buildConfigField("String", "BRIDGE_URL", bridge("supabase.url"))
         buildConfigField("String", "BRIDGE_KEY", bridge("supabase.key"))
+        // What google-services.json would say, for the push that wakes a paired
+        // phone. Without these Firebase stays switched off.
+        for ((name, property) in listOf(
+            "google_app_id" to "firebase.app", "google_api_key" to "firebase.key",
+            "gcm_defaultSenderId" to "firebase.sender", "project_id" to "firebase.project",
+        )) {
+            bridgeProperties.getProperty(property)?.trim()?.ifEmpty { null }?.let { resValue("string", name, it) }
+        }
     }
 
     buildFeatures {
@@ -107,6 +115,9 @@ dependencies {
 
     // Vault: fingerprint unlock through a Keystore key (BiometricGuard)
     implementation("androidx.biometric:biometric:1.1.0")
+
+    // Device Bridge: only to wake the phone that receives (Push.kt)
+    implementation("com.google.firebase:firebase-messaging:25.0.1")
 
     // Unit tests for the Kotlin layer (android/app/src/test). Robolectric runs
     // Android's own code on the computer: the real SQLite for the database

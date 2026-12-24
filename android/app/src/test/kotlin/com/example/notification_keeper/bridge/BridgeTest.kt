@@ -1,0 +1,380 @@
+package com.example.notification_keeper.bridge
+
+import android.Manifest
+import android.app.Application
+import android.app.Notification
+import android.app.NotificationManager
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.os.BatteryManager
+import android.os.Looper
+import android.os.UserHandle
+import android.service.notification.StatusBarNotification
+import android.telephony.TelephonyManager
+import androidx.work.Configuration
+import androidx.work.WorkManager
+import com.example.notification_keeper.bridge.RemoteEvent.Call.State
+import com.example.notification_keeper.data.database.AppDatabase
+import com.example.notification_keeper.data.entity.AppPreferenceEntity
+import com.example.notification_keeper.data.entity.NotificationEntity
+import com.example.notification_keeper.service.NotificationListener
+import com.example.notification_keeper.widget.NotificationWidgetProvider
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+
+/** This phone with everything it has, and another one that only keeps what reaches it. */
+@RunWith(RobolectricTestRunner::class)
+class BridgeTest {
+    private val context: Application = RuntimeEnvironment.getApplication()
+    private val server = MemoryServer()
+    private val other = Phone("other") { server.phone("join") }
+    private val vault = MemoryVault()
+    private val store = BridgeStore(context, vault)
+    private lateinit var bridge: Bridge
+
+    private val prefs = context.getSharedPreferences("notification_keeper_prefs", Context.MODE_PRIVATE)
+    private val rows get() = runBlocking { AppDatabase.getDatabase(context).notificationDao().getAll() }.sortedBy { it.id }
+    private val alerts: List<Notification>
+        get() = shadowOf(context.getSystemService(NotificationManager::class.java)).allNotifications.filter { it.channelId == Arrival.CHANNEL }
+    private val now = System.currentTimeMillis()
+
+    private fun Notification.title() = extras.getCharSequence(Notification.EXTRA_TITLE).toString()
+    private fun Notification.text() = extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+
+    @Before
+    fun paired() = runBlocking {
+        // It lives as long as the process.
+        CallReceiver.tracker.idle()
+        if (!WorkManager.isInitialized()) WorkManager.initialize(context, Configuration.Builder().build())
+        bridge = Bridge(context, server.phone("offer"), store, vault)
+        Bridge.use(bridge)
+        val waiting = bridge.pairing.offer() as Pairing.State.Waiting
+        other.pairing.join(waiting.code)
+        bridge.pairing.state()
+        other.pairing.state()
+        other.store.self = PhoneStatus("Evdeki Cihaz")
+        bridge.pairing.confirm()
+        other.pairing.confirm()
+        other.pairing.checkIn()
+        bridge.pairing.state()
+        Unit
+    }
+
+    @After
+    fun stop() {
+        Bridge.use(null)
+        AppDatabase.forget()
+    }
+
+    private fun arrives(vararg events: RemoteEvent) = runBlocking {
+        for (event in events) {
+            other.now++
+            other.courier.put(event)
+        }
+        other.courier.deliver()
+        bridge.courier.fetch()
+    }
+
+    private fun sent(): List<RemoteEvent> = runBlocking {
+        bridge.courier.deliver()
+        other.courier.fetch()
+        other.inbox.toList().also { other.inbox.clear() }
+    }
+
+    private fun row(app: String, title: String?, text: String?, at: Long = System.currentTimeMillis()) = NotificationEntity(
+        packageName = app, title = title, content = text, subText = null, timestamp = at, category = null,
+        groupKey = null, isGroupSummary = false, messagingUser = null,
+    )
+
+    // --- What arrives ---
+
+    @Test
+    fun `a code from the other phone is kept, shown, and one tap from the clipboard`() {
+        arrives(RemoteEvent.Sms("com.sms", "Banka", "Doğrulama kodunuz: 482913", now - 5))
+        val row = rows.single()
+        assertEquals("482913", row.extractedCode)
+        assertEquals("Evdeki Cihaz", row.sourceDevice)
+        assertEquals(now - 5, row.timestamp)
+        val alert = alerts.single()
+        assertTrue(alert.title().contains("482913"))
+        assertEquals("Banka", alert.text())
+        assertEquals("Evdeki Cihaz", alert.extras.getCharSequence(Notification.EXTRA_SUB_TEXT).toString())
+        val copy = shadowOf(alert.actions.single().actionIntent).savedIntent
+        assertEquals("482913", copy.getStringExtra("code"))
+    }
+
+    @Test
+    fun `with the vault on an alert says nothing of it`() {
+        prefs.edit().putBoolean(NotificationWidgetProvider.PREF_VAULT_ON, true).commit()
+        arrives(
+            RemoteEvent.Sms("com.sms", "Banka", "Doğrulama kodunuz: 482913", now),
+            RemoteEvent.Note("com.chat", "Sohbet", "Ayşe", "Selam", "Ayşe", "msg", now),
+            RemoteEvent.Call("com.phone", "Annem", State.MISSED, now),
+        )
+        assertEquals(3, rows.size)
+        assertEquals(3, alerts.size)
+        for (alert in alerts) {
+            val said = alert.extras.keySet().joinToString { alert.extras.get(it).toString() }
+            assertFalse(said, listOf("482913", "Banka", "Ayşe", "Selam", "Sohbet", "Annem").any { it in said })
+            assertTrue(alert.actions.isNullOrEmpty())
+        }
+    }
+
+    @Test
+    fun `a call rings, and is missed or answered, in one alert`() {
+        arrives(RemoteEvent.Call("com.phone", "Annem", State.RINGING, now))
+        assertEquals("Annem", alerts.single().text())
+        assertTrue("a call that rings is not kept yet", rows.isEmpty())
+        arrives(RemoteEvent.Call("com.phone", "Annem", State.MISSED, now))
+        assertEquals("Missed call", alerts.single().title())
+        assertEquals(listOf("Annem" to "Missed call"), rows.map { it.title to it.content })
+        arrives(RemoteEvent.Call("com.phone", null, State.RINGING, now + 1), RemoteEvent.Call("com.phone", null, State.ANSWERED, now + 1))
+        assertEquals("the alert goes when somebody picks up", 1, alerts.size)
+        assertTrue(rows.last().isRead)
+        assertEquals("Unknown number", rows.last().title)
+        // One that rang while there was no connection.
+        arrives(RemoteEvent.Call("com.phone", "Can", State.RINGING, now - 600_000))
+        assertEquals(1, alerts.size)
+    }
+
+    @Test
+    fun `an event that comes twice is there once, even when it was deleted`() = runBlocking {
+        other.courier.put(RemoteEvent.Sms("com.sms", "Banka", "Merhaba", now))
+        other.courier.deliver()
+        val event = server.events.single()
+        bridge.courier.fetch()
+        AppDatabase.getDatabase(context).notificationDao().deleteAll()
+        context.getSystemService(NotificationManager::class.java).cancelAll()
+        server.events += event
+        bridge.courier.fetch()
+        assertTrue(rows.isEmpty())
+        assertTrue(alerts.isEmpty())
+    }
+
+    @Test
+    fun `the other phone's battery is an alert and no notification to keep`() {
+        arrives(RemoteEvent.LowBattery(14, now))
+        assertTrue(alerts.single().title().let { "Evdeki Cihaz" in it && "14" in it })
+        assertTrue(rows.isEmpty())
+    }
+
+    // --- No loop ---
+
+    @Test
+    fun `what came from the other phone never goes back`() = runBlocking {
+        store.choice = Choice(onlyListed = false)
+        arrives(RemoteEvent.Note("com.chat", "Sohbet", "Ayşe", "Selam", "Ayşe", "msg", now))
+        // Were it handed to the forwarder all the same.
+        assertFalse(bridge.forwarder.captured(rows))
+        // The alert for it, as Android tells the listener.
+        AppDatabase.getDatabase(context).appPreferenceDao().insert(AppPreferenceEntity(context.packageName, true))
+        val listener = Robolectric.buildService(NotificationListener::class.java).create().get()
+        @Suppress("DEPRECATION")
+        listener.onNotificationPosted(
+            StatusBarNotification(context.packageName, context.packageName, 1, null, 1, 0, 0, alerts.single(), UserHandle.getUserHandleForUid(1), now)
+        )
+        Thread.sleep(300)
+        assertEquals(1, rows.size)
+        assertEquals(emptyList<RemoteEvent>(), sent())
+    }
+
+    // --- What goes ---
+
+    @Test
+    fun `the listener hands on what it keeps of the apps that were picked`() = runBlocking {
+        store.choice = Choice(apps = setOf("com.chat"))
+        val apps = AppDatabase.getDatabase(context).appPreferenceDao()
+        for (app in listOf("com.chat", "com.game")) apps.insert(AppPreferenceEntity(app, true))
+        val listener = Robolectric.buildService(NotificationListener::class.java).create().get()
+        for (app in listOf("com.chat", "com.game")) {
+            val posted = Notification.Builder(context, "c").setSmallIcon(android.R.drawable.star_on)
+                .setContentTitle("Ayşe").setContentText("Selam").build()
+            @Suppress("DEPRECATION")
+            listener.capture(StatusBarNotification(app, app, 1, null, 1, 0, 0, posted, UserHandle.getUserHandleForUid(1), System.currentTimeMillis()), live = true)
+        }
+        // It goes on its own, beside the listener's work.
+        val until = System.currentTimeMillis() + 10_000
+        while (server.events.isEmpty() && System.currentTimeMillis() < until) Thread.sleep(20)
+        val note = sent().single() as RemoteEvent.Note
+        assertEquals(listOf("com.chat", "Ayşe", "Selam"), listOf(note.app, note.title, note.text))
+    }
+
+    @Test
+    fun `which apps go is the owner's choice, and a hidden one has to be picked itself`() = runBlocking {
+        prefs.edit().putStringSet("hidden_apps", setOf("com.secret")).commit()
+        val rows = listOf("com.chat", "com.game", "com.secret").map { row(it, "a", "b") }
+        suspend fun going(choice: Choice): List<String> {
+            store.choice = choice
+            bridge.forwarder.captured(rows)
+            return sent().map { (it as RemoteEvent.Note).app }
+        }
+        assertEquals(emptyList<String>(), going(Choice()))
+        assertEquals(listOf("com.chat"), going(Choice(apps = setOf("com.chat"))))
+        assertEquals(listOf("com.chat"), going(Choice(onlyListed = false, apps = setOf("com.game"))))
+        assertEquals(listOf("com.secret"), going(Choice(apps = setOf("com.secret"))))
+        // Neither what the owner wrote, nor what is long past, nor what came before the phones were paired.
+        store.choice = Choice(onlyListed = false)
+        assertFalse(bridge.forwarder.captured(listOf(row("com.chat", "a", "b").copy(isOwn = true), row("com.chat", "a", "b", store.pair!!.since - 1))))
+        store.pair = store.pair!!.copy(since = 1)
+        assertFalse(bridge.forwarder.captured(listOf(row("com.chat", "a", "b", now - 25 * 3_600_000L))))
+        assertTrue(bridge.forwarder.captured(listOf(row("com.chat", "a", "b", now - 23 * 3_600_000L))))
+    }
+
+    @Test
+    fun `an SMS goes once, whether it is received or shown first`() = runBlocking {
+        shadowOf(context).run { grantPermissions(Manifest.permission.RECEIVE_SMS) }
+        org.robolectric.shadows.ShadowTelephony.ShadowSms.setDefaultSmsPackage("com.sms")
+        assertTrue(bridge.forwarder.sms("+905321234567", "Kodunuz 482913"))
+        assertFalse(bridge.forwarder.captured(listOf(row("com.sms", "Banka", "Kodunuz 482913"))))
+        assertTrue(bridge.forwarder.captured(listOf(row("com.sms", "Ayşe", "Selam"))))
+        assertFalse(bridge.forwarder.sms("+905321234567", "Selam"))
+        assertTrue("said twice, sent twice", bridge.forwarder.sms("+905321234567", "Selam"))
+        assertEquals(
+            listOf("+905321234567" to "Kodunuz 482913", "Ayşe" to "Selam", "+905321234567" to "Selam"),
+            sent().map { (it as RemoteEvent.Sms).from to it.text }
+        )
+        store.choice = Choice(codesOnly = true)
+        assertFalse(bridge.forwarder.sms("Ayşe", "Akşam geliyor musun?"))
+        assertTrue(bridge.forwarder.sms("Banka", "Onay kodu: 1234"))
+        store.choice = Choice(sms = false)
+        assertFalse(bridge.forwarder.sms("Banka", "Onay kodu: 5678"))
+    }
+
+    @Test
+    fun `calls are followed from the first ring to the end`() {
+        val tracker = CallTracker()
+        assertEquals(CallTracker.Call(null, 1, State.RINGING), tracker.rings(null, 1))
+        assertEquals("the number comes a moment later", CallTracker.Call("1", 1, State.RINGING), tracker.rings("1", 2))
+        assertNull(tracker.rings("1", 3))
+        assertNull(tracker.rings(null, 3))
+        assertEquals(CallTracker.Call("1", 1, State.MISSED), tracker.idle())
+        assertNull("told twice", tracker.idle())
+        tracker.rings("2", 10)
+        assertEquals(CallTracker.Call("2", 10, State.ANSWERED), tracker.answered())
+        assertNull(tracker.idle())
+        assertNull("a call this phone makes", tracker.answered())
+    }
+
+    @Test
+    fun `Android's word on the phone's state goes to the other phone`() {
+        fun state(state: String, number: String? = null) {
+            val intent = Intent(TelephonyManager.ACTION_PHONE_STATE_CHANGED).putExtra(TelephonyManager.EXTRA_STATE, state)
+            @Suppress("DEPRECATION")
+            if (number != null) intent.putExtra(TelephonyManager.EXTRA_INCOMING_NUMBER, number)
+            CallReceiver().onReceive(context, intent)
+            Thread.sleep(200)
+        }
+        shadowOf(context).grantPermissions(Manifest.permission.READ_CALL_LOG)
+        state(TelephonyManager.EXTRA_STATE_RINGING)
+        state(TelephonyManager.EXTRA_STATE_RINGING, "+905321234567")
+        state(TelephonyManager.EXTRA_STATE_IDLE)
+        state(TelephonyManager.EXTRA_STATE_IDLE, "")
+        assertEquals(
+            listOf("+905321234567" to State.RINGING, "+905321234567" to State.MISSED),
+            sent().map { (it as RemoteEvent.Call).who to it.state }
+        )
+    }
+
+    @Test
+    fun `a slow connection does not hold up what Android tells next`() {
+        val held = CompletableDeferred<Unit>()
+        server.held = held
+        shadowOf(context).grantPermissions(Manifest.permission.READ_CALL_LOG)
+        @Suppress("DEPRECATION")
+        val rings = Intent(TelephonyManager.ACTION_PHONE_STATE_CHANGED).setClass(context, CallReceiver::class.java)
+            .putExtra(TelephonyManager.EXTRA_STATE, TelephonyManager.EXTRA_STATE_RINGING)
+            .putExtra(TelephonyManager.EXTRA_INCOMING_NUMBER, "+905321234567")
+        fun isOverWithin(seconds: Int): Boolean {
+            var isOver = false
+            val last = object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    isOver = true
+                }
+            }
+            context.sendOrderedBroadcast(rings, null, last, null, 0, null, null)
+            repeat(seconds * 20) {
+                shadowOf(Looper.getMainLooper()).idle()
+                if (isOver) return true
+                Thread.sleep(50)
+            }
+            return false
+        }
+        val service = Robolectric.buildService(BridgeService::class.java).create().startCommand(0, 1)
+        assertTrue("the service sends it", isOverWithin(4))
+        service.destroy()
+        CallReceiver.tracker.idle()
+        assertFalse("without the service this is all the time there is", isOverWithin(2))
+        CallReceiver.tracker.idle()
+        held.complete(Unit)
+    }
+
+    // --- How this phone is ---
+
+    @Test
+    fun `a battery that runs low is told once, and again after it was charged`() = runBlocking {
+        suspend fun at(percent: Int, charging: Boolean = false): List<RemoteEvent> {
+            bridge.noteBattery(Bridge.Battery(percent, charging))
+            return sent()
+        }
+        assertEquals(0, at(16).size)
+        assertEquals(15, (at(15).single() as RemoteEvent.LowBattery).percent)
+        assertEquals(0, at(14).size + at(16).size + at(15).size)
+        assertEquals(0, at(14, charging = true).size)
+        assertEquals(1, at(13).size)
+        assertEquals(13, store.self.battery)
+        val sticky = Intent().putExtra(BatteryManager.EXTRA_LEVEL, 30).putExtra(BatteryManager.EXTRA_SCALE, 200).putExtra(BatteryManager.EXTRA_PLUGGED, 1)
+        assertEquals(15 to true, Bridge.batteryOf(sticky)!!.let { it.percent to it.charging })
+    }
+
+    @Test
+    fun `the service runs while it has something to do`() = runBlocking {
+        val service = ComponentName(context, BridgeService::class.java)
+        bridge.sync()
+        assertEquals(service, shadowOf(context).nextStartedService.component)
+        val running = Robolectric.buildService(BridgeService::class.java).create().startCommand(0, 1)
+        assertTrue(shadowOf(running.get()).lastForegroundNotification != null)
+        assertFalse(shadowOf(running.get()).isStoppedBySelf)
+        running.destroy()
+
+        // One that only receives does without, once a push reaches it.
+        store.describe { it.copy(sends = false) }
+        assertTrue(bridge.needsService)
+        store.isWokenByPush = true
+        assertFalse(bridge.needsService)
+        store.describe { it.copy(sends = true) }
+        bridge.pairing.leave()
+        bridge.sync()
+        assertEquals(service, shadowOf(context).nextStoppedService.component)
+        assertFalse(store.isWokenByPush)
+        assertTrue(shadowOf(Robolectric.buildService(BridgeService::class.java).create().startCommand(0, 1).get()).isStoppedBySelf)
+    }
+
+    @Test
+    fun `a heartbeat says how this phone is and does what was left undone`() = runBlocking {
+        server.offline = true
+        bridge.forwarder.sms("Banka", "Onay kodu: 1234")
+        assertFalse(bridge.courier.deliver())
+        server.offline = false
+        other.courier.put(RemoteEvent.Sms("com.sms", "Ayşe", "Selam", now))
+        other.courier.deliver()
+        store.describe { it.copy(name = "Yanımdaki") }
+        assertTrue(bridge.heartbeat())
+        assertEquals("Selam", rows.single().content)
+        assertEquals("Onay kodu: 1234", (sent().single() as RemoteEvent.Sms).text)
+        assertEquals("Yanımdaki", (other.pairing.state() as Pairing.State.Paired).peer?.name)
+    }
+}

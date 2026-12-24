@@ -64,4 +64,19 @@
     <string name="backup_channel">Backup</string>
     <string name="backup_failed_title">No automatic backup</string>
     <string name="backup_failed_body">The folder could not be written to. Tap to choose it again.</string>
+    <!-- The Device Bridge: what a paired phone sent -->
+    <string name="bridge_channel">From the paired phone</string>
+    <string name="bridge_other_phone">Other phone</string>
+    <string name="bridge_code_title">Code: %1$s</string>
+    <string name="bridge_locked_title">Something has arrived</string>
+    <string name="bridge_unknown_caller">Unknown number</string>
+    <string name="bridge_call_ringing">Incoming call</string>
+    <string name="bridge_call_missed">Missed call</string>
+    <string name="bridge_call_answered">Incoming call, answered</string>
+    <string name="bridge_battery_title">%1$s: battery at %2$d%%</string>
+    <string name="bridge_battery_body">Nothing comes from it any more once it is empty.</string>
+    <string name="bridge_service_channel">Device Bridge running</string>
+    <string name="bridge_service_title">Device Bridge</string>
+    <string name="bridge_service_sends">Passing on what arrives here</string>
+    <string name="bridge_service_receives">Waiting for the paired phone</string>
 </resources>

@@ -20,6 +20,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.example.notification_keeper.apps.AppCatalog
+import com.example.notification_keeper.bridge.Bridge
 import com.example.notification_keeper.data.database.AppDatabase
 import com.example.notification_keeper.data.entity.AppPreferenceEntity
 import com.example.notification_keeper.data.entity.NotificationEntity
@@ -121,6 +122,10 @@ class MainActivity: FlutterFragmentActivity() {
         // never reached the archive. (A listener that was dropped altogether
         // catches up as soon as it is bound again.)
         NotificationListener.catchUp()
+        // What the paired phone sent, if a push did not bring it already.
+        Bridge.of(applicationContext)?.let { bridge ->
+            bridge.launch { if (bridge.pairing.isPaired) bridge.heartbeat() }
+        }
         // A code that expired meanwhile goes now, not with the next worker, and
         // a reminder that waited for the notification permission comes now.
         scope.launch(Dispatchers.IO) {
@@ -145,7 +150,7 @@ class MainActivity: FlutterFragmentActivity() {
             .setMethodCallHandler(tools)
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, BridgeChannel.NAME)
-            .setMethodCallHandler(BridgeChannel(applicationContext, scope))
+            .setMethodCallHandler(BridgeChannel(this, scope))
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {

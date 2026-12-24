@@ -15,6 +15,8 @@ class Pairing(
     private val server: BridgeServer,
     private val store: BridgeStore,
     private val vault: KeyVault,
+    /** The keys are gone: what was sealed with them is of no use to anybody. */
+    private val onEnd: suspend () -> Unit = {},
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     sealed class State {
@@ -122,7 +124,7 @@ class Pairing(
         // Kept first: should this phone be switched off now, it is still paired later.
         vault.keep(agreed.sendKey, agreed.receiveKey)
         store.peer = null
-        store.pair = BridgeStore.Pair(current.pairId, current.side)
+        store.pair = BridgeStore.Pair(current.pairId, current.side, clock())
         follow(server.call("confirm_pairing"), again = true)
     }
 
@@ -144,8 +146,7 @@ class Pairing(
         finishLeaving()
         val pair = store.pair ?: return State.Unpaired
         val key = vault.sendKey ?: return broken(Reason.ENDED)
-        val status = store.self.copy(at = clock())
-        store.self = status
+        val status = store.describe { it.copy(at = clock()) }
         val arguments = JSONObject().put("status", Envelope.seal(key, pair.id, PhoneStatus.ID, status.toJson().toString()))
         if (pushToken != null) arguments.put("push_token", pushToken)
         follow(server.call("check_in", arguments))
@@ -251,9 +252,10 @@ class Pairing(
         return State.Failed(why)
     }
 
-    private fun end() {
+    private suspend fun end() {
         attempt = null
         store.forgetPair()
+        onEnd()
     }
 
     private suspend fun finishLeaving() {

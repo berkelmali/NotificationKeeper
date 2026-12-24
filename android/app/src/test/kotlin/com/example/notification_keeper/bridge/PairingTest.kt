@@ -17,81 +17,13 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class PairingTest {
-    /**
-     * One pairing on a server, as supabase/migrations has it. (BridgeLiveTest runs
-     * against the real thing.) [meddle] can change what a phone is told.
-     */
-    private class Server {
-        var pair: JSONObject? = null
-        val confirmed = mutableSetOf<String>()
-        val status = mutableMapOf<String, String>()
-        var expired = false
-        var offline = false
-        var meddle: (side: String, answer: JSONObject) -> Unit = { _, _ -> }
-        val calls = mutableListOf<String>()
-
-        fun phone(side: String) = object : BridgeServer {
-            override suspend fun call(function: String, arguments: JSONObject): JSONObject {
-                if (offline) throw BridgeServer.Unreachable("offline")
-                calls += "$side $function"
-                return answer(side, function, arguments).also { meddle(side, it) }
-            }
-        }
-
-        private fun answer(side: String, function: String, arguments: JSONObject): JSONObject {
-            val p = pair
-            when (function) {
-                "start_pairing" -> {
-                    pair = JSONObject().put("pair_id", "p").put("commitment", arguments.getString("commitment"))
-                    return JSONObject().put("status", "waiting").put("pair_id", "p").put("code", "012345").put("expires_at", 99L)
-                }
-                "join_pairing" -> {
-                    if (p == null || p.has("join_key") || arguments.getString("code") != "012345") return JSONObject().put("status", "wrong_code")
-                    p.put("join_key", arguments.getString("public_key")).put("join_nonce", arguments.getString("nonce"))
-                    return JSONObject().put("status", "joined").put("pair_id", "p").put("commitment", p.getString("commitment"))
-                }
-                "reveal_pairing" -> p?.put("offer_key", arguments.getString("public_key"))?.put("offer_nonce", arguments.getString("nonce"))
-                "confirm_pairing" -> confirmed += side
-                "check_in" -> status[side] = arguments.getString("status")
-                "leave_pair" -> {
-                    pair = null
-                    confirmed.clear()
-                }
-            }
-            val now = pair ?: return JSONObject().put("status", "none")
-            return JSONObject(now.toString()).put("confirmed", side in confirmed).put("now", 5_000).put("peer_seen", 2_000)
-                .put("peer_status", status[if (side == "offer") "join" else "offer"])
-                .put(
-                    "status",
-                    when {
-                        confirmed.size == 2 -> "active"
-                        expired -> "expired"
-                        now.has("offer_key") -> "revealed"
-                        now.has("join_key") -> "joined"
-                        else -> "waiting"
-                    }
-                )
-        }
-    }
-
-    private val server = Server()
+    private val server = MemoryServer()
     private val home = Phone("home") { server.phone("offer") }
     private val away = Phone("away") { server.phone("join") }
 
-    /** Up to where both owners look at a number. */
-    private suspend fun compare(): Pair<State, State> {
-        val waiting = home.pairing.offer() as State.Waiting
-        assertEquals(State.Connecting, away.pairing.join(waiting.code))
-        val atHome = home.pairing.state()
-        return atHome to away.pairing.state()
-    }
+    private suspend fun compare() = compare(home, away)
 
-    private suspend fun pair() {
-        compare()
-        home.pairing.confirm()
-        away.pairing.confirm()
-        home.pairing.state()
-    }
+    private suspend fun pair() = pair(home, away)
 
     private fun assertForgotten(phone: Phone) {
         assertNull(phone.store.pair)

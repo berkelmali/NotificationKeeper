@@ -130,6 +130,19 @@ class SupabaseServerTest {
     }
 
     @Test
+    fun `waking the other phone is asked of the function, with the same session`() {
+        answer = ::working
+        assertThrows(BridgeServer.Rejected::class.java) {
+            answer = { if (it.path.startsWith("/functions/")) 404 to "{}" else working(it) }
+            runBlocking { phone.server.wake() }
+        }
+        answer = ::working
+        runBlocking { phone.server.wake() }
+        assertEquals("/functions/v1/wake", requests.last().path)
+        assertEquals("Bearer access$signIns", requests.last().headers["authorization"])
+    }
+
+    @Test
     fun `the session does not follow a redirect`() {
         answer = ::working
         call()
