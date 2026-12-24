@@ -28,6 +28,54 @@ users belong together, when something was sent, and roughly how long it was.
    `service_role`) must never be in it.
 5. Build the app. A build without that file has no bridge at all.
 
+### Push, so that the phone you carry can sleep
+
+Optional. Without it the phone that receives keeps a small service running and asks
+the server every 30 seconds. With it, it is woken within a second or so and needs no
+service. The push says only "something is waiting": Google sees neither what nor from whom.
+
+1. Create a project on [console.firebase.google.com](https://console.firebase.google.com)
+   (free, no card, Analytics is not needed) and add an Android app to it with the
+   package name `com.example.notification_keeper.app`. The `google-services.json` it
+   offers is not needed.
+2. Add to `android/bridge.properties`, from *Project settings > General* and
+   *Cloud Messaging*. None of these are secret:
+
+   ```properties
+   firebase.app=1:123456789012:android:...
+   firebase.key=AIza...
+   firebase.sender=123456789012
+   firebase.project=your-project-id
+   ```
+
+   They are the App ID, the Web API key, the Sender ID and the Project ID.
+3. *Project settings > Service accounts > Generate new private key* downloads a JSON
+   file. **That one is a secret.** In Supabase, *Edge Functions > Secrets*, add
+   `FCM_SERVICE_ACCOUNT` with the content of the file, then delete the file. It
+   belongs neither in the app nor in this repository.
+4. Deploy [`functions/wake`](functions/wake/index.ts): *Edge Functions > Deploy a new
+   function > Via Editor*, name it `wake` and paste the file, or
+   `supabase functions deploy wake`.
+
+Do all four or none. A phone that has a push address no longer asks by itself, so
+with step 3 or 4 missing it would only look every 15 minutes.
+
+## What the app asks Android for
+
+Nothing until the bridge is used, and everything works without the ones you refuse:
+
+| Permission | Without it |
+|---|---|
+| SMS | SMS are taken from the SMS app's notification. Android 15 and later may hide the code in it. |
+| Phone | No calls. |
+| Call log | Calls without a number: that is the only way Android tells it. The log itself is not read. |
+| Contacts | The number in place of the name. |
+| No battery optimisation | Some phones stop the app after a while, and with it the bridge. |
+
+An app that was not installed from a store may find SMS and notification access greyed
+out ("Restricted setting"): *Settings > Apps > Notification Keeper > ⋮ > Allow
+restricted settings*. After a restart the bridge begins with the first unlock, not before.
+
 A free project is paused after about a week with hardly any use. Paired phones
 check in often enough to prevent that; after a long break, resume it in the
 dashboard.
@@ -64,4 +112,14 @@ npm test          # the schema and its rules, in a real Postgres (PGlite)
 npm run serve     # the same behind an HTTP server, for the app's own tests:
 cd ../../android
 BRIDGE_TEST_URL=http://localhost:54321 ./gradlew :app:testDebugUnitTest
+```
+
+`BridgeOnPhoneTest` is the whole way on an emulator: with `supabase.url=http://10.0.2.2:54321`
+in `bridge.properties`, install the debug build and its test, grant the permissions and
+notification access, and start it with `-e bridge 482913`. Once it logs `ready`, send what it waits for:
+
+```sh
+adb emu sms send 5550199 "Your code: 482913"
+adb emu gsm call 5550123 && sleep 4 && adb emu gsm cancel 5550123
+adb shell cmd notification post -t Door door "The bell rings"
 ```
