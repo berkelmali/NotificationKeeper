@@ -7,20 +7,24 @@ import { PGlite } from '@electric-sql/pglite';
 const SUPABASE = `
   create role anon nologin;
   create role authenticated nologin;
+  create role service_role nologin bypassrls;
   create schema auth;
-  grant usage on schema auth, public to anon, authenticated;
+  grant usage on schema auth, public to anon, authenticated, service_role;
   create table auth.users (id uuid primary key default gen_random_uuid());
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   -- What a Supabase project hands out on its own: the migration must take it back.
-  alter default privileges in schema public grant all on tables to anon, authenticated;
-  alter default privileges in schema public grant all on functions to anon, authenticated;
+  alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+  alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
 `;
 
 async function create() {
   const db = new PGlite();
   await db.exec(SUPABASE);
-  await db.exec(await readFile(new URL('../migrations/20261225000001_device_bridge.sql', import.meta.url), 'utf8'));
+  // The clean-up's schedule is left out: there is no pg_cron in here.
+  for (const name of ['20261225000001_device_bridge', '20261225000003_device_bridge_wake']) {
+    await db.exec(await readFile(new URL(`../migrations/${name}.sql`, import.meta.url), 'utf8'));
+  }
   return db;
 }
 
@@ -31,12 +35,23 @@ export async function open() {
   const db = await (created ??= create());
   await db.exec('truncate auth.users, public.pairs, private.attempts cascade');
 
-  /** Runs [work] with the rights of [user]; null is somebody who is not signed in. */
-  const as = (user, work) => db.transaction(async (tx) => {
+  const within = (role, user, work) => db.transaction(async (tx) => {
     await tx.query("select set_config('request.jwt.claim.sub', $1, true)", [user ?? '']);
-    await tx.exec(`set local role ${user ? 'authenticated' : 'anon'}`);
+    await tx.exec(`set local role ${role}`);
     return work(tx);
   });
+
+  /** Runs [work] with the rights of [user]; null is somebody who is not signed in. */
+  const as = (user, work) => within(user ? 'authenticated' : 'anon', user, work);
+
+  /** Calls a function the way the REST API does: by name, with named arguments. */
+  const call = (name, args) => {
+    if (!/^[a-z_]+$/.test(name)) throw new Error(`no function ${name}`);
+    const names = Object.keys(args);
+    if (!names.every((n) => /^[a-z_]+$/.test(n))) throw new Error('no such argument');
+    const list = names.map((n, i) => `"${n}" => $${i + 1}`).join(', ');
+    return async (tx) => (await tx.query(`select public.${name}(${list}) as answer`, Object.values(args))).rows[0].answer;
+  };
 
   return {
     db,
@@ -44,15 +59,9 @@ export async function open() {
     async signUp() {
       return (await db.query('insert into auth.users default values returning id')).rows[0].id;
     },
-    /** Calls a function the way the REST API does: by name, with named arguments. */
-    async rpc(user, name, args = {}) {
-      if (!/^[a-z_]+$/.test(name)) throw new Error(`no function ${name}`);
-      const names = Object.keys(args);
-      if (!names.every((n) => /^[a-z_]+$/.test(n))) throw new Error('no such argument');
-      const list = names.map((n, i) => `"${n}" => $${i + 1}`).join(', ');
-      return as(user, async (tx) =>
-        (await tx.query(`select public.${name}(${list}) as answer`, Object.values(args))).rows[0].answer);
-    },
+    rpc: async (user, name, args = {}) => as(user, call(name, args)),
+    /** The same with the project's secret key, as the Edge Function does. */
+    asServer: async (name, args = {}) => within('service_role', null, call(name, args)),
   };
 }
 

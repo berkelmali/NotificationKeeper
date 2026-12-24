@@ -26,6 +26,8 @@ async function answer(path, body, token) {
     refresh.delete(body.refresh_token);
     return [200, session(user)];
   }
+  // Nobody is reached by push here: the app then asks for itself.
+  if (path === '/functions/v1/wake') return access.has(token) ? [200, { status: 'not_set_up' }] : [401, {}];
   const name = path.match(/^\/rest\/v1\/rpc\/([a-z_]+)$/)?.[1];
   if (!name) return [404, {}];
   if (!access.has(token)) return [401, { code: 'PGRST301' }];
