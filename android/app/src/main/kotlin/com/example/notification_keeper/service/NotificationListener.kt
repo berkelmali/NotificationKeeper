@@ -1,6 +1,7 @@
 package com.example.notification_keeper.service
 
 import android.annotation.SuppressLint
+import android.app.LocaleManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -11,6 +12,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.content.res.Resources
 import android.os.Build
 import android.os.Bundle
@@ -844,7 +846,12 @@ class NotificationListener : NotificationListenerService() {
         @SuppressLint("DiscouragedApi") // not public, and there is no other way to know
         val id = system.getIdentifier("redacted_notification_message", "string", "android")
         if (id == 0) return false
-        return notification.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() == system.getString(id)
+        val text = notification.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: return false
+        if (text == system.getString(id)) return true
+        // This app can have a language of its own, which its resources follow; Android writes in the phone's.
+        val phone = getSystemService(LocaleManager::class.java)?.systemLocales ?: return false
+        if (phone == system.configuration.locales) return false
+        return text == createConfigurationContext(Configuration().apply { setLocales(phone) }).getString(id)
     }
 
     /**

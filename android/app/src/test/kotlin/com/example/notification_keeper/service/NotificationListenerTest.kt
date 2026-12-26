@@ -1,11 +1,13 @@
 package com.example.notification_keeper.service
 
+import android.app.LocaleManager
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.Person
 import android.content.Context
 import android.graphics.drawable.Icon
 import android.net.Uri
+import android.os.LocaleList
 import android.os.UserHandle
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -26,10 +28,15 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowLocaleManager
 import org.robolectric.shadows.ShadowSystemClock
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.time.Duration
+import java.util.Locale
 
 /**
  * The listener as Android calls it: real notifications in, rows of the archive
@@ -114,6 +121,28 @@ class NotificationListenerTest {
             val hasFile = row.attachmentPath != null || row.imagePath != null
             assertEquals(row.content, row.content!!.endsWith("$theirs"), hasFile)
         }
+    }
+
+    /** A phone in English, whatever language the app is in. */
+    @Implements(LocaleManager::class, minSdk = 33)
+    class EnglishPhone : ShadowLocaleManager() {
+        @Implementation
+        public override fun getSystemLocales() = LocaleList(Locale.US)
+    }
+
+    @Test
+    @Config(qualifiers = "tr", shadows = [EnglishPhone::class])
+    fun `what Android hid is known in the phone's language too`() {
+        val hidden = "Sensitive notification content hidden"
+        // Android stamps the message with the moment it is read.
+        for (read in listOf(0L, 60_000L)) {
+            val posted = sbn(arrayOf(Line(read, "SMS", hidden)), "SMS", null, 120_000)
+            posted.notification.extras.putCharSequence(Notification.EXTRA_TEXT, hidden)
+            posted.notification.`when` = T0
+            runBlocking { listener.capture(posted, live = true) }
+        }
+        assertEquals("not a new one each time it is read", 1, rows.size)
+        assertEquals(T0, rows.single().timestamp)
     }
 
     @Test
