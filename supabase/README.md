@@ -11,12 +11,17 @@ users belong together, when something was sent, and roughly how long it was.
 
 ## Setting it up
 
+[`setup.mjs`](setup.mjs) does what can be done from here (Node 22 or later, nothing to
+install). It never asks for a secret key, and refuses one.
+
 1. Create a project on supabase.com.
-2. *Authentication > Sign In / Providers*: switch on **Allow anonymous sign-ins**.
-3. *SQL Editor*: run the files in [`migrations`](migrations), in order. (Or
-   `supabase link` and `supabase db push` with the Supabase CLI.)
-4. Create `android/bridge.properties` with what *Project Settings > API Keys*
-   shows. It is gitignored:
+2. *Authentication > Sign In / Providers*: switch on **Allow anonymous sign-ins**, and save.
+3. `node supabase/setup.mjs sql` puts the schema in the clipboard: paste it into the
+   *SQL Editor* and run it, once. (Or `supabase link` and `supabase db push` with the
+   Supabase CLI.)
+4. `node supabase/setup.mjs app` asks for the project's address and the key that *Project
+   Settings > API Keys* shows, and writes both for the app and the iPhone page. By hand it
+   is `android/bridge.properties`, which is gitignored:
 
    ```properties
    supabase.url=https://YOUR-PROJECT.supabase.co
@@ -26,8 +31,10 @@ users belong together, when something was sent, and roughly how long it was.
    The **publishable** key (`sb_publishable_...`, or `anon` in an older project)
    goes into the app and is no secret. The secret key (`sb_secret_...`,
    `service_role`) must never be in it.
-5. Build the app. A build without that file has no bridge at all.
-6. On both phones: *Settings > Device Bridge*. Show the code on one, enter it on the
+5. `node supabase/setup.mjs check` plays two phones against the server and says what is
+   missing. It leaves two anonymous users behind, which may be deleted, and no pair.
+6. Build the app. A build without `bridge.properties` has no bridge at all.
+7. On both phones: *Settings > Device Bridge*. Show the code on one, enter it on the
    other, and compare the number.
 
 ### Push, so that the phone you carry can sleep
@@ -38,10 +45,10 @@ service. The push says only "something is waiting": Google sees neither what nor
 
 1. Create a project on [console.firebase.google.com](https://console.firebase.google.com)
    (free, no card, Analytics is not needed) and add an Android app to it with the
-   package name `com.example.notification_keeper.app`. The `google-services.json` it
-   offers is not needed.
-2. Add to `android/bridge.properties`, from *Project settings > General* and
-   *Cloud Messaging*. None of these are secret:
+   package name `com.example.notification_keeper.app`. Download the `google-services.json`
+   it offers.
+2. `node supabase/setup.mjs firebase PATH/google-services.json` takes the four values the app
+   needs from it into `android/bridge.properties`. None of these are secret:
 
    ```properties
    firebase.app=1:123456789012:android:...
@@ -49,17 +56,19 @@ service. The push says only "something is waiting": Google sees neither what nor
    firebase.sender=123456789012
    firebase.project=your-project-id
    ```
-
-   They are the App ID, the Web API key, the Sender ID and the Project ID.
 3. *Project settings > Service accounts > Generate new private key* downloads a JSON
    file. **That one is a secret.** In Supabase, *Edge Functions > Secrets*, add
    `FCM_SERVICE_ACCOUNT` with the content of the file, then delete the file. It
    belongs neither in the app nor in this repository.
-4. Deploy [`functions/wake`](functions/wake/index.ts): *Edge Functions > Deploy a new
-   function > Via Editor*, name it `wake` and paste the file, or
-   `supabase functions deploy wake`.
+4. Deploy [`functions/wake`](functions/wake/index.ts): `node supabase/setup.mjs wake` puts it in
+   the clipboard; *Edge Functions > Deploy a new function > Via Editor*, paste it and name it
+   `wake`. Then switch **Verify JWT** off in the function's details, and look again after
+   deploying anew: the function asks Supabase itself who is calling, and the switch only knows
+   the older kind of session. (Or `supabase functions deploy wake --no-verify-jwt`.)
+5. `node supabase/setup.mjs check` says whether the function and its secret are there. Then
+   build the app again.
 
-Do all four or none. A phone that has a push address no longer asks by itself, so
+Do all of it or none. A phone that has a push address no longer asks by itself, so
 with step 3 or 4 missing it would only look every 15 minutes.
 
 ## An iPhone as the phone you carry
@@ -71,17 +80,17 @@ It needs no app from a store. [`tools/bridge_iphone`](../tools/bridge_iphone) is
 speaks the same protocol: it agrees on the keys itself, and what arrives is only opened on the
 iPhone. It needs iOS 16.4 or later.
 
-1. In `tools/bridge_iphone`, copy `config.example.js` to `config.js` and fill in the two
-   values of `bridge.properties`. It is gitignored, and nothing in it is secret.
+1. Steps 1 to 5 of [setting it up](#setting-it-up). They write `tools/bridge_iphone/config.js`
+   too, which is gitignored, and nothing in it is secret.
 2. For notifications, which is what brings a code to a locked iPhone:
 
    ```sh
-   node supabase/web-push-key.mjs
+   node supabase/setup.mjs iphone
    ```
 
-   The first line it prints goes into `config.js` as `push`. The second **is a secret**: in
-   Supabase, *Edge Functions > Secrets*, add it as `WEB_PUSH_KEY`. Then deploy `functions/wake`
-   as above. Firebase is not needed for this.
+   It makes a key, writes the public half into `config.js` and puts the other in the
+   clipboard. That one **is a secret**: in Supabase, *Edge Functions > Secrets*, add it as
+   `WEB_PUSH_KEY`. Then deploy `functions/wake` as above. Firebase is not needed for this.
 3. Put the folder on any host with HTTPS: Cloudflare Pages and Netlify take it by drag and
    drop, for free. Whoever can change the files there could read along, so keep it to an
    account of yours.

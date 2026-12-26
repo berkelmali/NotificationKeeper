@@ -6,7 +6,7 @@
 //
 // Needs a secret for each kind of phone that is to be woken (see supabase/README.md):
 //   FCM_SERVICE_ACCOUNT  Android: the JSON of a service account of the Firebase project
-//   WEB_PUSH_KEY         iPhone: the private key that supabase/web-push-key.mjs makes
+//   WEB_PUSH_KEY         iPhone: the private key that "node supabase/setup.mjs iphone" makes
 // Without it that phone is not woken, and asks for itself.
 
 type Env = (name: string) => string | undefined;
