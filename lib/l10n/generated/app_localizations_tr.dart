@@ -2113,4 +2113,270 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get deleteFailed => 'Silinemedi: bir şey ters gitti';
+
+  @override
+  String get bridgeTitle => 'Cihaz Köprüsü';
+
+  @override
+  String get bridgeSubtitle => 'Başka bir telefona gelenleri bu telefonda gör';
+
+  @override
+  String bridgePairedWith(String name) {
+    return '$name ile eşleşti';
+  }
+
+  @override
+  String get bridgeIntro =>
+      'Bir telefonu evde bırak; bildirimlerini, SMS kodlarını ve aramalarını yanındaki telefonda gör.';
+
+  @override
+  String get bridgePrivacy =>
+      'Her şey gönderilmeden önce telefonda şifrelenir. Sunucu ne yazdığını, hangi uygulamadan geldiğini ya da telefonların adını göremez.';
+
+  @override
+  String get bridgeNotSetUp =>
+      'Köprü bu sürümde kapalı, çünkü sunucu bilgisi olmadan derlendi. Kendi ücretsiz Supabase projenle nasıl derleneceği supabase/README.md dosyasında yazıyor.';
+
+  @override
+  String get bridgeOffline =>
+      'Sunucuya ulaşılamıyor. Kendiliğinden yeniden denenecek.';
+
+  @override
+  String get bridgeFailed => 'Bir şey ters gitti. Yeniden dene.';
+
+  @override
+  String get bridgeThisPhone => 'Bu telefon';
+
+  @override
+  String get bridgeOtherPhone => 'Diğer telefon';
+
+  @override
+  String get bridgeNameLabel => 'Bu telefonun adı';
+
+  @override
+  String get bridgeNameHint => 'ör. Evdeki Cihaz';
+
+  @override
+  String get bridgeRoleSends => 'Gönderir';
+
+  @override
+  String get bridgeRoleReceives => 'Alır';
+
+  @override
+  String get bridgeRoleBoth => 'İkisi de';
+
+  @override
+  String get bridgeRoleSendsNote => 'Buraya gelenler diğer telefona iletilir.';
+
+  @override
+  String get bridgeRoleReceivesNote => 'Diğer telefona gelenleri gösterir.';
+
+  @override
+  String get bridgeRoleBothNote => 'İki telefon da gelenleri birbirine iletir.';
+
+  @override
+  String get bridgePairNote =>
+      'Telefonlardan birinde kodu göster, diğerinde gir. iPhone yalnızca alıcı olabilir, kodu da burada gösterirsin: Apple hiçbir uygulamaya SMS\'leri ya da başka uygulamaların bildirimlerini okutmuyor.';
+
+  @override
+  String get bridgeShowCode => 'Kod göster';
+
+  @override
+  String get bridgeEnterCode => 'Kod gir';
+
+  @override
+  String get bridgeCodeField => '6 haneli kod';
+
+  @override
+  String get bridgeConnect => 'Bağlan';
+
+  @override
+  String get bridgeCodeTitle => 'Bu kodu diğer telefonda gir';
+
+  @override
+  String bridgeCodeLeft(String time) {
+    return '$time daha geçerli';
+  }
+
+  @override
+  String get bridgeConnecting => 'Telefonlar birbirini buluyor…';
+
+  @override
+  String get bridgeCompareTitle => 'İki ekranda da bu sayı mı yazıyor?';
+
+  @override
+  String get bridgeCompareBody =>
+      'Aynıysa arada kimse yok. Farklıysa onaylama: araya giren biri okuyor olabilir.';
+
+  @override
+  String get bridgeSame => 'Evet, aynı';
+
+  @override
+  String get bridgeDifferent => 'Hayır, farklı';
+
+  @override
+  String get bridgeConfirmed => 'Şimdi diğer telefonda da onayla.';
+
+  @override
+  String get bridgeWrongCode => 'Bu kod yanlış ya da süresi dolmuş.';
+
+  @override
+  String get bridgeTooMany =>
+      'Çok fazla deneme oldu. On dakika bekleyip yeniden dene.';
+
+  @override
+  String get bridgeExpired => 'Süre doldu. Baştan başla.';
+
+  @override
+  String get bridgeEnded => 'Eşleşmeyi diğer telefon bitirdi.';
+
+  @override
+  String get bridgeTampered =>
+      'Anahtarlar uyuşmuyor, bu yüzden eşleşme yapılmadı. Güvendiğin bir ağda baştan başla.';
+
+  @override
+  String bridgeSeen(String when) {
+    return 'Son haber: $when';
+  }
+
+  @override
+  String get bridgeSeenNever => 'Henüz haber gelmedi';
+
+  @override
+  String get bridgeSilent =>
+      'Bir saatten uzun süredir ses yok. Kapalı ya da internetsiz olabilir.';
+
+  @override
+  String bridgeBattery(int percent) {
+    return 'Pil %$percent';
+  }
+
+  @override
+  String bridgeBatteryCharging(int percent) {
+    return 'Pil %$percent, şarj oluyor';
+  }
+
+  @override
+  String get bridgeWhatGoes => 'Buradan gidenler';
+
+  @override
+  String get bridgeSms => 'SMS';
+
+  @override
+  String get bridgeSmsNote => 'Kodlarıyla birlikte, geldiği anda';
+
+  @override
+  String get bridgeCodesOnly => 'Yalnızca kod içerenler';
+
+  @override
+  String get bridgeCalls => 'Aramalar';
+
+  @override
+  String get bridgeCallsNote => 'Çalan, cevapsız ve yanıtlanan';
+
+  @override
+  String get bridgeApps => 'Uygulama bildirimleri';
+
+  @override
+  String get bridgeAppsNone => 'Hiçbiri seçilmedi';
+
+  @override
+  String get bridgeAppsAll => 'Arşivin sakladığı hepsi';
+
+  @override
+  String bridgeAppsCount(int count) {
+    return '$count uygulama';
+  }
+
+  @override
+  String bridgeAppsAllBut(int count) {
+    return '$count uygulama dışında hepsi';
+  }
+
+  @override
+  String get bridgeAppsIntro =>
+      'Yalnızca arşivin sakladığı uygulamalar listelenir. Diğerlerini önce Uygulamalar sekmesinde aç.';
+
+  @override
+  String get bridgeAppsOnly => 'Yalnızca bunlar';
+
+  @override
+  String get bridgeAppsExcept => 'Bunlar dışında';
+
+  @override
+  String get bridgeAppsHidden =>
+      'PIN\'in arkasına gizlenen uygulamalar burada listelenmez; yalnızca görünürken seçildilerse giderler.';
+
+  @override
+  String get bridgePermissions => 'Gereken izinler';
+
+  @override
+  String get bridgeSmsPermission =>
+      'Olmazsa kodlar SMS uygulamasının bildiriminden alınır; Android orada gizleyebilir.';
+
+  @override
+  String get bridgeCallsPermission =>
+      'Aramaları ve kimin aradığını iletmek için.';
+
+  @override
+  String get bridgeContacts => 'Kişiler';
+
+  @override
+  String get bridgeContactsPermission => 'Numara yerine isim görünsün diye.';
+
+  @override
+  String get bridgeBatteryPermission => 'Arka planda çalışma';
+
+  @override
+  String get bridgeBatteryPermissionNote =>
+      'Olmazsa Android köprüyü bir süre sonra durdurabilir.';
+
+  @override
+  String get bridgeAlertsPermission => 'Bildirimler';
+
+  @override
+  String get bridgeAlertsPermissionNote =>
+      'Olmazsa bir şey geldiğinde gösterilmez.';
+
+  @override
+  String get bridgeRestricted =>
+      'İzin soluk görünüyor ve açılmıyorsa: uygulama ayarlarında ⋮ menüsünden “Kısıtlanmış ayarlara izin ver”i seç.';
+
+  @override
+  String get bridgeUnpair => 'Eşleşmeyi kaldır';
+
+  @override
+  String get bridgeUnpairQuestion => 'Telefonların eşleşmesi kaldırılsın mı?';
+
+  @override
+  String get bridgeUnpairBody =>
+      'Anahtarlar buradan hemen silinir; diğer telefon ilk bağlandığında öğrenir. Gelmiş olanlar kalır.';
+
+  @override
+  String get filterRemote => 'Uzak Cihaz';
+
+  @override
+  String fromDevice(String name) {
+    return '$name cihazından';
+  }
+
+  @override
+  String get bridgeIdle =>
+      'Bu rollerle telefonlar arasında hiçbir şey gitmez: biri göndermeli, diğeri almalı.';
+
+  @override
+  String get bridgeEditSelf => 'Ad ve rol';
+
+  @override
+  String get bridgeStartAgain => 'Baştan başla';
+
+  @override
+  String get bridgeSave => 'Kaydet';
+
+  @override
+  String get bridgeCodeIncomplete => '6 hanenin hepsini gir';
+
+  @override
+  String get bridgeAppsEmpty =>
+      'Henüz saklanan uygulama yok. Önce Uygulamalar sekmesinde birkaçını aç.';
 }

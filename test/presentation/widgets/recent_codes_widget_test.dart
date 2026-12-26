@@ -155,4 +155,12 @@ void main() {
       expect(find.text('•' * 6), findsOneWidget);
     });
   });
+
+  testWidgets('a code from the other phone says which one it came to', (tester) async {
+    await tester.pumpWidget(_wrap(RecentCodesWidget(notifications: [
+      _notif(id: 1, isOtp: true, extractedCode: '482913').copyWith(sourceDevice: 'Evdeki Cihaz'),
+    ])));
+    expect(find.textContaining('Evdeki Cihaz'), findsOneWidget);
+    expect(find.byIcon(Icons.phonelink_rounded), findsOneWidget);
+  });
 }

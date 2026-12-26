@@ -103,6 +103,7 @@ class RecentCodesWidget extends StatelessWidget {
                   key: ValueKey('${n.id}_${n.extractedCode}'),
                   code: n.extractedCode!,
                   appLabel: context.appLabel(n.packageName),
+                  device: n.sourceDevice,
                   minutesLeft: shredMinutes == 0 || hasDeliveryCode(n)
                       ? null
                       : DateTime.fromMillisecondsSinceEpoch(n.timestamp)
@@ -123,10 +124,13 @@ class _CodeChip extends StatefulWidget {
   final String code;
   final String appLabel;
 
+  /// The phone it came to, if that is not this one.
+  final String? device;
+
   /// Until the shredder takes it, or null while that is off or leaves it.
   final int? minutesLeft;
 
-  const _CodeChip({super.key, required this.code, required this.appLabel, this.minutesLeft});
+  const _CodeChip({super.key, required this.code, required this.appLabel, this.device, this.minutesLeft});
 
   @override
   State<_CodeChip> createState() => _CodeChipState();
@@ -165,12 +169,28 @@ class _CodeChipState extends State<_CodeChip> {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                switch (widget.minutesLeft) {
-                  null => widget.appLabel,
-                  final left => '${widget.appLabel} · ${AppLocalizations.of(context)!.codeMinutesLeft(left < 1 ? 1 : left)}',
-                },
-                style: context.text.labelMedium?.copyWith(color: cs.onSecondaryContainer),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (widget.device != null) ...[
+                    Icon(Icons.phonelink_rounded, size: 14, color: cs.onSecondaryContainer),
+                    const SizedBox(width: Space.xs),
+                  ],
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 240),
+                    child: Text(
+                      [
+                        ?widget.device,
+                        widget.appLabel,
+                        if (widget.minutesLeft case final left?)
+                          AppLocalizations.of(context)!.codeMinutesLeft(left < 1 ? 1 : left),
+                      ].join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.text.labelMedium?.copyWith(color: cs.onSecondaryContainer),
+                    ),
+                  ),
+                ],
               ),
               Row(
                 mainAxisSize: MainAxisSize.min,

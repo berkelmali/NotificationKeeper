@@ -45,6 +45,7 @@ void main() {
             'isGroupSummary': false,
             'isRead': id == 1,
             'isStarred': false,
+            if (id == 3) 'sourceDevice': 'Evdeki Cihaz',
           },
       ];
     });
@@ -151,5 +152,22 @@ void main() {
     await tester.tap(find.widgetWithText(ListTile, 'fatura'));
     await tester.pumpAndSettle();
     expect(archive.notifications.map((n) => n.id), [1]);
+  });
+
+  testWidgets('what came from the other phone says so, and can be looked at alone', (tester) async {
+    final archive = await pumpArchive(tester);
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    Finder badge(String text) => find.descendant(of: find.widgetWithText(NotificationCard, text), matching: find.byIcon(Icons.phonelink_rounded));
+    expect(badge('Paket yolda'), findsOneWidget);
+    expect(badge('Toplantı var'), findsNothing);
+    expect(find.bySemanticsLabel(RegExp(l10n.fromDevice('Evdeki Cihaz'))), findsOneWidget);
+
+    await tester.drag(find.text(l10n.filterAll), const Offset(-300, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.filterRemote));
+    await tester.pumpAndSettle();
+    expect(archive.filterMode, 'remote');
+    expect(find.byType(NotificationCard), findsOneWidget);
+    expect(find.text('Paket yolda'), findsOneWidget);
   });
 }

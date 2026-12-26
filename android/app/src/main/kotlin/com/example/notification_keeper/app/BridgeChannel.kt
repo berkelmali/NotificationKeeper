@@ -78,7 +78,7 @@ class BridgeChannel(private val activity: Activity, private val scope: Coroutine
                     // Tells the other phone at once how this one is, and where a push reaches it.
                     if (isPaired) BridgeWorker.soon(activity.applicationContext)
                 }
-                withContext(Dispatchers.Main) { result.success(state.toMap()) }
+                withContext(Dispatchers.Main) { result.success(mapOf("self" to bridge.store.self.toMap()) + state.toMap()) }
             } catch (e: Exception) {
                 Log.w(TAG, "Not done: ${e.message}")
                 val code = if (e is BridgeServer.Unreachable) "OFFLINE" else "FAILED"

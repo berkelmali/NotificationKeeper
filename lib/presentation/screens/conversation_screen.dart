@@ -834,6 +834,14 @@ class _Bubble extends StatelessWidget {
                           const SizedBox(width: Space.xs),
                         ],
                         if (m.isStarred) Icon(Icons.star_rounded, size: 16, color: ink ?? cs.primary),
+                        if (m.sourceDevice case final device?) ...[
+                          Icon(Icons.phonelink_rounded, size: 16, color: muted),
+                          Text(
+                            '$device ·',
+                            semanticsLabel: l10n.fromDevice(device),
+                            style: context.text.labelMedium?.copyWith(color: muted),
+                          ),
+                        ],
                         if (app != null) Text('$app ·', style: context.text.labelMedium?.copyWith(color: muted)),
                         Text(
                           time,

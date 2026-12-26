@@ -83,6 +83,8 @@ class _MissingMediaHintState extends State<MissingMediaHint> {
       (m) =>
           m.timestamp >= since &&
           !m.isOwn &&
+          // Its file is on the other phone.
+          m.sourceDevice == null &&
           !m.hasImage &&
           !m.hasFile &&
           announcesMedia(m.content ?? '') &&

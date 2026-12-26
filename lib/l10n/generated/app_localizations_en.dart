@@ -2221,4 +2221,283 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deleteFailed => 'Not deleted: something went wrong';
+
+  @override
+  String get bridgeTitle => 'Device Bridge';
+
+  @override
+  String get bridgeSubtitle => 'See on this phone what arrives on another one';
+
+  @override
+  String bridgePairedWith(String name) {
+    return 'Paired with $name';
+  }
+
+  @override
+  String get bridgeIntro =>
+      'Leave a phone at home and see its notifications, SMS codes and calls on the one you carry.';
+
+  @override
+  String get bridgePrivacy =>
+      'Everything is encrypted on the phone before it is sent. The server sees neither what it says, nor the app, nor what the phones are called.';
+
+  @override
+  String get bridgeNotSetUp =>
+      'The bridge is off in this build: it was made without a server. How to build it with a free Supabase project of your own is in supabase/README.md.';
+
+  @override
+  String get bridgeOffline =>
+      'The server cannot be reached. Trying again on its own.';
+
+  @override
+  String get bridgeFailed => 'Something went wrong. Try again.';
+
+  @override
+  String get bridgeThisPhone => 'This phone';
+
+  @override
+  String get bridgeOtherPhone => 'The other phone';
+
+  @override
+  String get bridgeNameLabel => 'Name of this phone';
+
+  @override
+  String get bridgeNameHint => 'e.g. Phone at home';
+
+  @override
+  String get bridgeRoleSends => 'Sends';
+
+  @override
+  String get bridgeRoleReceives => 'Receives';
+
+  @override
+  String get bridgeRoleBoth => 'Both';
+
+  @override
+  String get bridgeRoleSendsNote =>
+      'What arrives here goes to the other phone.';
+
+  @override
+  String get bridgeRoleReceivesNote => 'Shows what arrives on the other phone.';
+
+  @override
+  String get bridgeRoleBothNote =>
+      'The two phones send each other what arrives.';
+
+  @override
+  String get bridgePairNote =>
+      'Show the code on one phone and enter it on the other. An iPhone can only receive, with the code shown here: Apple lets no app read SMS or the notifications of others.';
+
+  @override
+  String get bridgeShowCode => 'Show a code';
+
+  @override
+  String get bridgeEnterCode => 'Enter a code';
+
+  @override
+  String get bridgeCodeField => '6-digit code';
+
+  @override
+  String get bridgeConnect => 'Connect';
+
+  @override
+  String get bridgeCodeTitle => 'Enter this code on the other phone';
+
+  @override
+  String bridgeCodeLeft(String time) {
+    return 'Valid for another $time';
+  }
+
+  @override
+  String get bridgeConnecting => 'The phones are finding each other…';
+
+  @override
+  String get bridgeCompareTitle => 'Do both screens show this number?';
+
+  @override
+  String get bridgeCompareBody =>
+      'If they do, nobody is in between. If not, do not pair: somebody may be reading along.';
+
+  @override
+  String get bridgeSame => 'Yes, the same';
+
+  @override
+  String get bridgeDifferent => 'No, different';
+
+  @override
+  String get bridgeConfirmed => 'Now confirm on the other phone too.';
+
+  @override
+  String get bridgeWrongCode => 'That code is wrong or no longer valid.';
+
+  @override
+  String get bridgeTooMany =>
+      'Too many tries. Wait ten minutes, then try again.';
+
+  @override
+  String get bridgeExpired => 'The time ran out. Start again.';
+
+  @override
+  String get bridgeEnded => 'The other phone ended the pairing.';
+
+  @override
+  String get bridgeTampered =>
+      'The keys do not match, so nothing was paired. Start again on a network you trust.';
+
+  @override
+  String bridgeSeen(String when) {
+    return 'Last heard of: $when';
+  }
+
+  @override
+  String get bridgeSeenNever => 'Not heard of yet';
+
+  @override
+  String get bridgeSilent =>
+      'Silent for over an hour. It may be off or without internet.';
+
+  @override
+  String bridgeBattery(int percent) {
+    return 'Battery $percent%';
+  }
+
+  @override
+  String bridgeBatteryCharging(int percent) {
+    return 'Battery $percent%, charging';
+  }
+
+  @override
+  String get bridgeWhatGoes => 'What goes from here';
+
+  @override
+  String get bridgeSms => 'SMS';
+
+  @override
+  String get bridgeSmsNote => 'With their codes, the moment they arrive';
+
+  @override
+  String get bridgeCodesOnly => 'Only those with a code';
+
+  @override
+  String get bridgeCalls => 'Calls';
+
+  @override
+  String get bridgeCallsNote => 'Ringing, missed and answered';
+
+  @override
+  String get bridgeApps => 'App notifications';
+
+  @override
+  String get bridgeAppsNone => 'None picked';
+
+  @override
+  String get bridgeAppsAll => 'All that the archive keeps';
+
+  @override
+  String bridgeAppsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count apps',
+      one: '1 app',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String bridgeAppsAllBut(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'All but $count apps',
+      one: 'All but 1 app',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get bridgeAppsIntro =>
+      'Only apps that the archive keeps are listed: switch others on in the Apps tab first.';
+
+  @override
+  String get bridgeAppsOnly => 'Only these';
+
+  @override
+  String get bridgeAppsExcept => 'All but these';
+
+  @override
+  String get bridgeAppsHidden =>
+      'Apps hidden behind the PIN are not listed here, and only go if they were picked while shown.';
+
+  @override
+  String get bridgePermissions => 'Permissions it needs';
+
+  @override
+  String get bridgeSmsPermission =>
+      'Without it, codes come from the SMS app\'s notification, where Android may hide them.';
+
+  @override
+  String get bridgeCallsPermission => 'To tell of calls, and who is calling.';
+
+  @override
+  String get bridgeContacts => 'Contacts';
+
+  @override
+  String get bridgeContactsPermission => 'For a name in place of the number.';
+
+  @override
+  String get bridgeBatteryPermission => 'Run in the background';
+
+  @override
+  String get bridgeBatteryPermissionNote =>
+      'Or Android may stop the bridge after a while.';
+
+  @override
+  String get bridgeAlertsPermission => 'Notifications';
+
+  @override
+  String get bridgeAlertsPermissionNote =>
+      'Without it nothing is shown when something arrives.';
+
+  @override
+  String get bridgeRestricted =>
+      'Greyed out? In the app\'s settings, open ⋮ and choose “Allow restricted settings”.';
+
+  @override
+  String get bridgeUnpair => 'Unpair';
+
+  @override
+  String get bridgeUnpairQuestion => 'Unpair the phones?';
+
+  @override
+  String get bridgeUnpairBody =>
+      'The keys are deleted here at once; the other phone finds out when it next connects. What has already arrived stays.';
+
+  @override
+  String get filterRemote => 'Other phone';
+
+  @override
+  String fromDevice(String name) {
+    return 'From $name';
+  }
+
+  @override
+  String get bridgeIdle =>
+      'With these roles nothing goes between the phones: one has to send and the other to receive.';
+
+  @override
+  String get bridgeEditSelf => 'Name and role';
+
+  @override
+  String get bridgeStartAgain => 'Start again';
+
+  @override
+  String get bridgeSave => 'Save';
+
+  @override
+  String get bridgeCodeIncomplete => 'Enter all 6 digits';
+
+  @override
+  String get bridgeAppsEmpty =>
+      'No app is kept yet. Switch some on in the Apps tab first.';
 }

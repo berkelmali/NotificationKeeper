@@ -3637,6 +3637,468 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not deleted: something went wrong'**
   String get deleteFailed;
+
+  /// No description provided for @bridgeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Device Bridge'**
+  String get bridgeTitle;
+
+  /// No description provided for @bridgeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'See on this phone what arrives on another one'**
+  String get bridgeSubtitle;
+
+  /// No description provided for @bridgePairedWith.
+  ///
+  /// In en, this message translates to:
+  /// **'Paired with {name}'**
+  String bridgePairedWith(String name);
+
+  /// No description provided for @bridgeIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave a phone at home and see its notifications, SMS codes and calls on the one you carry.'**
+  String get bridgeIntro;
+
+  /// No description provided for @bridgePrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything is encrypted on the phone before it is sent. The server sees neither what it says, nor the app, nor what the phones are called.'**
+  String get bridgePrivacy;
+
+  /// No description provided for @bridgeNotSetUp.
+  ///
+  /// In en, this message translates to:
+  /// **'The bridge is off in this build: it was made without a server. How to build it with a free Supabase project of your own is in supabase/README.md.'**
+  String get bridgeNotSetUp;
+
+  /// No description provided for @bridgeOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'The server cannot be reached. Trying again on its own.'**
+  String get bridgeOffline;
+
+  /// No description provided for @bridgeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. Try again.'**
+  String get bridgeFailed;
+
+  /// No description provided for @bridgeThisPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone'**
+  String get bridgeThisPhone;
+
+  /// No description provided for @bridgeOtherPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'The other phone'**
+  String get bridgeOtherPhone;
+
+  /// No description provided for @bridgeNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Name of this phone'**
+  String get bridgeNameLabel;
+
+  /// No description provided for @bridgeNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Phone at home'**
+  String get bridgeNameHint;
+
+  /// No description provided for @bridgeRoleSends.
+  ///
+  /// In en, this message translates to:
+  /// **'Sends'**
+  String get bridgeRoleSends;
+
+  /// No description provided for @bridgeRoleReceives.
+  ///
+  /// In en, this message translates to:
+  /// **'Receives'**
+  String get bridgeRoleReceives;
+
+  /// No description provided for @bridgeRoleBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Both'**
+  String get bridgeRoleBoth;
+
+  /// No description provided for @bridgeRoleSendsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'What arrives here goes to the other phone.'**
+  String get bridgeRoleSendsNote;
+
+  /// No description provided for @bridgeRoleReceivesNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows what arrives on the other phone.'**
+  String get bridgeRoleReceivesNote;
+
+  /// No description provided for @bridgeRoleBothNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The two phones send each other what arrives.'**
+  String get bridgeRoleBothNote;
+
+  /// No description provided for @bridgePairNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the code on one phone and enter it on the other. An iPhone can only receive, with the code shown here: Apple lets no app read SMS or the notifications of others.'**
+  String get bridgePairNote;
+
+  /// No description provided for @bridgeShowCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Show a code'**
+  String get bridgeShowCode;
+
+  /// No description provided for @bridgeEnterCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a code'**
+  String get bridgeEnterCode;
+
+  /// No description provided for @bridgeCodeField.
+  ///
+  /// In en, this message translates to:
+  /// **'6-digit code'**
+  String get bridgeCodeField;
+
+  /// No description provided for @bridgeConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect'**
+  String get bridgeConnect;
+
+  /// No description provided for @bridgeCodeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter this code on the other phone'**
+  String get bridgeCodeTitle;
+
+  /// No description provided for @bridgeCodeLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid for another {time}'**
+  String bridgeCodeLeft(String time);
+
+  /// No description provided for @bridgeConnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'The phones are finding each other…'**
+  String get bridgeConnecting;
+
+  /// No description provided for @bridgeCompareTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Do both screens show this number?'**
+  String get bridgeCompareTitle;
+
+  /// No description provided for @bridgeCompareBody.
+  ///
+  /// In en, this message translates to:
+  /// **'If they do, nobody is in between. If not, do not pair: somebody may be reading along.'**
+  String get bridgeCompareBody;
+
+  /// No description provided for @bridgeSame.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, the same'**
+  String get bridgeSame;
+
+  /// No description provided for @bridgeDifferent.
+  ///
+  /// In en, this message translates to:
+  /// **'No, different'**
+  String get bridgeDifferent;
+
+  /// No description provided for @bridgeConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Now confirm on the other phone too.'**
+  String get bridgeConfirmed;
+
+  /// No description provided for @bridgeWrongCode.
+  ///
+  /// In en, this message translates to:
+  /// **'That code is wrong or no longer valid.'**
+  String get bridgeWrongCode;
+
+  /// No description provided for @bridgeTooMany.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many tries. Wait ten minutes, then try again.'**
+  String get bridgeTooMany;
+
+  /// No description provided for @bridgeExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'The time ran out. Start again.'**
+  String get bridgeExpired;
+
+  /// No description provided for @bridgeEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'The other phone ended the pairing.'**
+  String get bridgeEnded;
+
+  /// No description provided for @bridgeTampered.
+  ///
+  /// In en, this message translates to:
+  /// **'The keys do not match, so nothing was paired. Start again on a network you trust.'**
+  String get bridgeTampered;
+
+  /// No description provided for @bridgeSeen.
+  ///
+  /// In en, this message translates to:
+  /// **'Last heard of: {when}'**
+  String bridgeSeen(String when);
+
+  /// No description provided for @bridgeSeenNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Not heard of yet'**
+  String get bridgeSeenNever;
+
+  /// No description provided for @bridgeSilent.
+  ///
+  /// In en, this message translates to:
+  /// **'Silent for over an hour. It may be off or without internet.'**
+  String get bridgeSilent;
+
+  /// No description provided for @bridgeBattery.
+  ///
+  /// In en, this message translates to:
+  /// **'Battery {percent}%'**
+  String bridgeBattery(int percent);
+
+  /// No description provided for @bridgeBatteryCharging.
+  ///
+  /// In en, this message translates to:
+  /// **'Battery {percent}%, charging'**
+  String bridgeBatteryCharging(int percent);
+
+  /// No description provided for @bridgeWhatGoes.
+  ///
+  /// In en, this message translates to:
+  /// **'What goes from here'**
+  String get bridgeWhatGoes;
+
+  /// No description provided for @bridgeSms.
+  ///
+  /// In en, this message translates to:
+  /// **'SMS'**
+  String get bridgeSms;
+
+  /// No description provided for @bridgeSmsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'With their codes, the moment they arrive'**
+  String get bridgeSmsNote;
+
+  /// No description provided for @bridgeCodesOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only those with a code'**
+  String get bridgeCodesOnly;
+
+  /// No description provided for @bridgeCalls.
+  ///
+  /// In en, this message translates to:
+  /// **'Calls'**
+  String get bridgeCalls;
+
+  /// No description provided for @bridgeCallsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Ringing, missed and answered'**
+  String get bridgeCallsNote;
+
+  /// No description provided for @bridgeApps.
+  ///
+  /// In en, this message translates to:
+  /// **'App notifications'**
+  String get bridgeApps;
+
+  /// No description provided for @bridgeAppsNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None picked'**
+  String get bridgeAppsNone;
+
+  /// No description provided for @bridgeAppsAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All that the archive keeps'**
+  String get bridgeAppsAll;
+
+  /// No description provided for @bridgeAppsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 app} other{{count} apps}}'**
+  String bridgeAppsCount(int count);
+
+  /// No description provided for @bridgeAppsAllBut.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{All but 1 app} other{All but {count} apps}}'**
+  String bridgeAppsAllBut(int count);
+
+  /// No description provided for @bridgeAppsIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Only apps that the archive keeps are listed: switch others on in the Apps tab first.'**
+  String get bridgeAppsIntro;
+
+  /// No description provided for @bridgeAppsOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only these'**
+  String get bridgeAppsOnly;
+
+  /// No description provided for @bridgeAppsExcept.
+  ///
+  /// In en, this message translates to:
+  /// **'All but these'**
+  String get bridgeAppsExcept;
+
+  /// No description provided for @bridgeAppsHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Apps hidden behind the PIN are not listed here, and only go if they were picked while shown.'**
+  String get bridgeAppsHidden;
+
+  /// No description provided for @bridgePermissions.
+  ///
+  /// In en, this message translates to:
+  /// **'Permissions it needs'**
+  String get bridgePermissions;
+
+  /// No description provided for @bridgeSmsPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Without it, codes come from the SMS app\'s notification, where Android may hide them.'**
+  String get bridgeSmsPermission;
+
+  /// No description provided for @bridgeCallsPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'To tell of calls, and who is calling.'**
+  String get bridgeCallsPermission;
+
+  /// No description provided for @bridgeContacts.
+  ///
+  /// In en, this message translates to:
+  /// **'Contacts'**
+  String get bridgeContacts;
+
+  /// No description provided for @bridgeContactsPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'For a name in place of the number.'**
+  String get bridgeContactsPermission;
+
+  /// No description provided for @bridgeBatteryPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Run in the background'**
+  String get bridgeBatteryPermission;
+
+  /// No description provided for @bridgeBatteryPermissionNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Or Android may stop the bridge after a while.'**
+  String get bridgeBatteryPermissionNote;
+
+  /// No description provided for @bridgeAlertsPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get bridgeAlertsPermission;
+
+  /// No description provided for @bridgeAlertsPermissionNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Without it nothing is shown when something arrives.'**
+  String get bridgeAlertsPermissionNote;
+
+  /// No description provided for @bridgeRestricted.
+  ///
+  /// In en, this message translates to:
+  /// **'Greyed out? In the app\'s settings, open ⋮ and choose “Allow restricted settings”.'**
+  String get bridgeRestricted;
+
+  /// No description provided for @bridgeUnpair.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpair'**
+  String get bridgeUnpair;
+
+  /// No description provided for @bridgeUnpairQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpair the phones?'**
+  String get bridgeUnpairQuestion;
+
+  /// No description provided for @bridgeUnpairBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The keys are deleted here at once; the other phone finds out when it next connects. What has already arrived stays.'**
+  String get bridgeUnpairBody;
+
+  /// No description provided for @filterRemote.
+  ///
+  /// In en, this message translates to:
+  /// **'Other phone'**
+  String get filterRemote;
+
+  /// No description provided for @fromDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'From {name}'**
+  String fromDevice(String name);
+
+  /// No description provided for @bridgeIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'With these roles nothing goes between the phones: one has to send and the other to receive.'**
+  String get bridgeIdle;
+
+  /// No description provided for @bridgeEditSelf.
+  ///
+  /// In en, this message translates to:
+  /// **'Name and role'**
+  String get bridgeEditSelf;
+
+  /// No description provided for @bridgeStartAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Start again'**
+  String get bridgeStartAgain;
+
+  /// No description provided for @bridgeSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get bridgeSave;
+
+  /// No description provided for @bridgeCodeIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter all 6 digits'**
+  String get bridgeCodeIncomplete;
+
+  /// No description provided for @bridgeAppsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No app is kept yet. Switch some on in the Apps tab first.'**
+  String get bridgeAppsEmpty;
 }
 
 class _AppLocalizationsDelegate

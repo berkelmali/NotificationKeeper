@@ -238,7 +238,7 @@ class NotificationDetailSheet extends StatelessWidget {
                       KeptPictureButton(picture: KeptPicture(notification: n, height: 220, cacheWidth: 1080)),
                       const SizedBox(height: Space.md),
                     ],
-                    if (!n.hasImage && !n.hasFile && !n.isOwn && announcesMedia(n.content ?? '')) ...[
+                    if (n.sourceDevice == null && !n.hasImage && !n.hasFile && !n.isOwn && announcesMedia(n.content ?? '')) ...[
                       SizedBox(
                         width: double.infinity,
                         child: FilledButton.icon(
@@ -274,6 +274,10 @@ class NotificationDetailSheet extends StatelessWidget {
                     // Only a file from the chat app's folder has its name.
                     if (n.attachmentName != null && (n.hasFile || n.hasImage)) ...[
                       infoRow(Icons.folder_open_rounded, l10n.fileMatchedByTime(n.attachmentName!)),
+                      const SizedBox(height: Space.sm),
+                    ],
+                    if (n.sourceDevice case final device?) ...[
+                      infoRow(Icons.phonelink_rounded, l10n.fromDevice(device)),
                       const SizedBox(height: Space.sm),
                     ],
                     if (n.isOwn) ...[

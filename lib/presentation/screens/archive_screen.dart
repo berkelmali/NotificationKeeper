@@ -326,6 +326,8 @@ class _Filters extends StatelessWidget {
       ('all', l10n.filterAll, Icons.inbox_outlined),
       ('unread', l10n.statUnread, Icons.mark_email_unread_outlined),
       ('starred', l10n.statStarred, Icons.star_outline_rounded),
+      if (provider.allNotifications.any((n) => n.sourceDevice != null))
+        ('remote', l10n.filterRemote, Icons.phonelink_rounded),
       if (provider.allNotifications.any((n) => n.hasImage || n.hasFile)) ('photos', l10n.filterPhotos, Icons.photo_outlined),
       if (provider.allNotifications.any((n) => n.isRecalled)) ('recalled', l10n.filterRecalled, Icons.undo_rounded),
       if (provider.allNotifications.any((n) => n.remindAt != null))
