@@ -1959,3 +1959,34 @@ sohbeti açınca indiriyor ve o anda bildirimini kaldırıyor.
 | `flutter test` | **577 geçti** |
 | Kotlin birim testleri | **206/206 geçti** (önce 204) |
 | Emülatör (Android 16) | İki sohbette fotoğraf beklerken biri açıldı; inen fotoğraf kendiliğinden ona gitti |
+
+---
+
+# Faz 29 — Sürüm 2.6.4: Denetimden çıkan hatalar
+
+iPhone okuyucusunu ve Android tarafını baştan sona denetledim. Önce düzelmesi
+gerekenler bunlardı:
+
+- "PIN'imi unuttum" telefondaki her parmak izini kabul ediyordu, kasanın
+  reddettiği sonradan eklenenleri bile. Artık yalnızca telefonun PIN'i, deseni ya
+  da parolası geçiyor. Android 10 ve öncesi bunu tek başına soramıyor; orada önce
+  parmak izlerini kaldırmak gerekiyor
+- Bildirimlerini sakladığım bir uygulama, ek diye bu uygulamanın kendi dosyasını
+  gösterebiliyordu; dosya arşive kopyalanıyordu. Artık yalnızca başka bir
+  uygulamanın verdiği dosyalar alınıyor
+- İndirilen dosya tam kopyalanırken silinirse uygulama kapanıyordu. Artık yalnızca
+  o dosya eksik kalıyor
+- Çok büyük bir resim belleği doldurup uygulamayı kapatabiliyordu. 50 MB'tan
+  büyükler artık alınmıyor
+- "Bütün kodları imha et" gösterilen gizli uygulamaların kodlarını atlıyor, yine de
+  "imha edildi" diyordu
+- Uygulamada gizlediğim sohbetler okuyucuda açıkça görünüyordu. Artık orada da
+  listenin sonunda kapalı duruyorlar, açılmadan CSV'ye de girmiyorlar
+- Okuyucunun artık kendi testleri var
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
+| `flutter test` | **584 geçti** (önce 577) |
+| Kotlin birim testleri | **210/210 geçti** (önce 206) |
+| Emülatör (Android 16) | Kayıtlı parmak "PIN'imi unuttum"u geçemedi, telefonun PIN'i geçti. 60 MB'lık resim alınmadı, uygulama açık kaldı; 6 MB'lık fotoğraf doğru yönde geldi. 2.6.3'ten geçişte arşiv yerinde kaldı |

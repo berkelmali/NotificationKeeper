@@ -23,6 +23,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
+import java.io.InputStream
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -282,7 +283,7 @@ object DownloadedMedia {
         val done = stream.use {
             if (type.startsWith("image/") && MediaKind.of(row.content) != MediaKind.DOCUMENT) {
                 val images = NotificationImageStore(context)
-                val path = images.keep(it.readBytes()) ?: return false
+                val path = images.keep(it) ?: return false
                 val dao = AppDatabase.getDatabase(context.applicationContext).notificationDao()
                 (dao.attachImage(row.id, path) > 0).also { kept -> if (!kept) images.delete(path) }
             } else {
@@ -314,7 +315,7 @@ object DownloadedMedia {
     fun preview(context: Context, packageName: String, file: String): ByteArray? {
         val folder = folders(context)[packageName] ?: return null
         return try {
-            PickedFolder(context, Uri.parse(folder)).open(file)?.use { NotificationImageStore(context).preview(it.readBytes()) }
+            PickedFolder(context, Uri.parse(folder)).open(file)?.use { NotificationImageStore(context).preview(it) }
         } catch (e: Exception) {
             null
         }
@@ -331,13 +332,21 @@ object DownloadedMedia {
         val images = NotificationImageStore(context)
         val type = FileType.of(file.name)
         if (type.startsWith("image/") && MediaKind.of(row.content) != MediaKind.DOCUMENT) {
-            val path = tree.open(file.id)?.use { images.keep(it.readBytes()) } ?: return false
+            val path = read(tree, file, images::keep) ?: return false
             if (dao.attachImage(row.id, path) == 0) return false.also { images.delete(path) }
             dao.nameFile(row.id, file.name)
             return true
         }
-        val path = tree.open(file.id)?.use { FileStore(context).save(it, file.name) } ?: return false
+        val path = read(tree, file) { FileStore(context).save(it, file.name) } ?: return false
         return attach(context, row.id, path, type, file.name)
+    }
+
+    /** Null when [file] is not there any more: its sender, or the owner, may just have deleted it. */
+    private fun read(tree: MediaTree, file: MediaMatcher.Found, keep: (InputStream) -> String?): String? = try {
+        tree.open(file.id)?.use(keep)
+    } catch (e: Exception) {
+        Log.w(TAG, "A downloaded file cannot be opened: ${e.message}")
+        null
     }
 
     /** Ties the copy at [path] to its row, for a video with a picture of it. */

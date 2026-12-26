@@ -87,7 +87,7 @@
 </section>
 <script>
 'use strict';
-const words = {
+const texts = {
   en: {
     title: 'Notification Keeper backup viewer', intro: 'Read a backup of the app on a computer or an iPhone.', file: 'Backup file (.nkbackup)',
     password: 'Password, if it has one', openButton: 'Open', privacy: 'The backup is opened on this device and goes nowhere: the page may not connect to anything. It works with the internet off, and closing it leaves nothing of the backup behind.',
@@ -96,7 +96,7 @@ const words = {
     search: 'Search in everything', all: 'Everything', deleted: 'Deleted by the sender', starred: 'Starred', csv: 'CSV', csvLong: 'Save as CSV', print: 'Print', close: 'Close',
     noFile: 'Choose a file first.', working: 'Opening…', needsPassword: 'This backup has a password.', wrong: 'Wrong password, or the file was changed.',
     oldBrowser: 'This browser cannot decrypt here. Open the page in an up-to-date Chrome, Edge, Firefox or Safari.', notBackup: 'This is not a backup of Notification Keeper.', broken: 'This file cannot be read.', others: 'Other notifications', you: 'You',
-    deletedAt: 'Deleted by the sender', before: 'Before it was edited', nothing: 'Nothing found', more: n => `Show ${n} older`, messages: n => `${n} kept`,
+    deletedAt: 'Deleted by the sender', before: 'Before it was edited', nothing: 'Nothing found', more: n => `Show ${n} older`, hidden: n => n === 1 ? '1 hidden chat' : `${n} hidden chats`, messages: n => `${n} kept`,
   },
   tr: {
     title: 'Notification Keeper yedek görüntüleyici', intro: 'Uygulamanın yedeğini bilgisayarda ya da iPhone\'da oku.', file: 'Yedek dosyası (.nkbackup)',
@@ -106,11 +106,11 @@ const words = {
     search: 'Her yerde ara', all: 'Hepsi', deleted: 'Gönderenin sildikleri', starred: 'Yıldızlılar', csv: 'CSV', csvLong: 'CSV olarak kaydet', print: 'Yazdır', close: 'Kapat',
     noFile: 'Önce bir dosya seç.', working: 'Açılıyor…', needsPassword: 'Bu yedeğin parolası var.', wrong: 'Parola yanlış ya da dosya değiştirilmiş.',
     oldBrowser: 'Bu tarayıcı burada şifre çözemiyor. Sayfayı güncel bir Chrome, Edge, Firefox ya da Safari ile aç.', notBackup: 'Bu bir Notification Keeper yedeği değil.', broken: 'Bu dosya okunamıyor.', others: 'Diğer bildirimler', you: 'Sen',
-    deletedAt: 'Gönderen sildi', before: 'Düzenlenmeden önce', nothing: 'Bir şey bulunamadı', more: n => `${n} eskisini göster`, messages: n => `${n} kayıt`,
+    deletedAt: 'Gönderen sildi', before: 'Düzenlenmeden önce', nothing: 'Bir şey bulunamadı', more: n => `${n} eskisini göster`, hidden: n => `${n} gizli sohbet`, messages: n => `${n} kayıt`,
   },
 };
 const lang = navigator.language.toLowerCase().startsWith('tr') ? 'tr' : 'en';
-const t = words[lang];
+const t = texts[lang];
 const $ = id => document.getElementById(id);
 document.documentElement.lang = lang;
 document.title = t.title;
@@ -174,7 +174,7 @@ async function read(content, password) {
 
 const MARK = '\u0000';
 const PAGE = 300;
-let rows = [], chats = [], current = null, shown = PAGE;
+let rows = [], chats = [], current = null, shown = PAGE, unfolded = false;
 
 const fold = text => (text ?? '').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i');
 const appNames = { 'com.whatsapp': 'WhatsApp', 'com.whatsapp.w4b': 'WhatsApp Business', 'org.telegram.messenger': 'Telegram', 'org.thoughtcrime.securesms': 'Signal', 'com.instagram.android': 'Instagram', 'com.google.android.gm': 'Gmail', 'com.google.android.apps.messaging': 'Google Messages', 'com.samsung.android.messaging': 'Samsung Messages', 'com.facebook.orca': 'Messenger', 'com.discord': 'Discord' };
@@ -226,16 +226,31 @@ function arrange(data) {
     row.from = row.isOwn ? t.you : (title && row.messagingUser?.trim()) || row.title;
     row.folded = fold([row.title, row.content, row.messagingUser, row.earlierText, row.tags, chat.name, appName(row)].join(' '));
   }
-  const pinned = new Set(book.pinned ?? []);
+  const pinned = new Set(book.pinned ?? []), hidden = new Set(book.hidden ?? []);
+  for (const chat of found.values()) chat.hidden = hidden.has(chat.key);
   chats = [...found.values()].sort((a, b) => pinned.has(b.key) - pinned.has(a.key) || b.rows.at(-1).timestamp - a.rows.at(-1).timestamp);
   current = null;
 }
 
+let query = '', words = [''];
 function wanted(row) {
   const only = $('only').value;
   if (only === 'deleted' && !row.recalledAt) return false;
   if (only === 'starred' && !row.isStarred) return false;
-  return fold($('search').value).split(/\s+/).every(word => row.folded.includes(word));
+  if (query !== $('search').value) words = fold(query = $('search').value).split(/\s+/);
+  return words.every(word => row.folded.includes(word));
+}
+
+/**
+ * The chats there is something to show of. The hidden ones are apart, at the end
+ * and folded away, but a search looks in them too (conversations_screen.dart).
+ */
+function listed() {
+  const some = chats.filter(chat => chat.rows.some(wanted));
+  const apart = chat => chat.hidden && !$('search').value.trim();
+  const hidden = some.filter(apart);
+  const open = some.filter(chat => !apart(chat));
+  return { hidden, all: unfolded ? [...open, ...hidden] : open };
 }
 
 /** Text only, never markup: what is in a backup was written by others. */
@@ -249,11 +264,13 @@ function make(tag, text, name) {
 function show() {
   const list = $('chats');
   list.replaceChildren();
-  let first = null;
-  for (const chat of chats) {
+  const { hidden, all } = listed();
+  const folding = make('button', t.hidden(hidden.length), 'soft');
+  folding.setAttribute('aria-expanded', unfolded);
+  folding.onclick = () => { unfolded = !unfolded; if (current?.hidden) current = null; show(); };
+  for (const chat of all) {
+    if (chat === hidden[0]) list.append(folding);
     const count = chat.rows.filter(wanted).length;
-    if (!count) continue;
-    first ??= chat;
     const button = make('button', chat.name);
     const newest = chat.rows.findLast(wanted);
     button.append(
@@ -264,7 +281,8 @@ function show() {
     button.onclick = () => { current = chat; shown = PAGE; $('archive').classList.add('reading'); show(); $('messages').scrollTop = $('messages').scrollHeight; };
     list.append(button);
   }
-  if (!current && first) { current = first; return show(); }
+  if (hidden.length && !unfolded) list.append(folding);
+  if (!current && all.length) { current = all[0]; return show(); }
   const main = $('messages');
   main.replaceChildren();
   const back = make('button', `‹ ${t.back} · ${current?.name ?? ''}`);
@@ -305,7 +323,7 @@ function save(name, text, type) {
 $('csv').onclick = () => {
   // A leading = + - or @ would make a spreadsheet run it as a formula.
   const cell = value => `"${String(value ?? '').replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""')}"`;
-  const lines = chats.flatMap(chat => chat.rows.filter(wanted).map(row => [
+  const lines = listed().all.flatMap(chat => chat.rows.filter(wanted).map(row => [
     new Date(row.timestamp).toISOString(), appName(row), chat.name, row.from, row.content,
     row.recalledAt ? new Date(row.recalledAt).toISOString() : '', row.earlierText,
   ].map(cell).join(',')));

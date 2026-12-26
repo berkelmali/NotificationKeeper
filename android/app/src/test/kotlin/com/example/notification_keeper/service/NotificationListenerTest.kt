@@ -4,6 +4,8 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.app.Person
 import android.content.Context
+import android.graphics.drawable.Icon
+import android.net.Uri
 import android.os.UserHandle
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -25,6 +27,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowSystemClock
+import java.io.ByteArrayInputStream
+import java.io.File
 import java.time.Duration
 
 /**
@@ -55,7 +59,7 @@ class NotificationListenerTest {
     fun stop() = AppDatabase.forget()
 
     /** One message of a chat; [by] is null for what the phone's owner wrote. */
-    private class Line(val at: Long, val by: String?, val text: String)
+    private class Line(val at: Long, val by: String?, val text: String, val file: Pair<String, Uri>? = null)
 
     /** A chat is posted, as one notification with [lines] in it. */
     private fun post(vararg lines: Line, chat: String = "Ayşe", group: String? = null, at: Long = lines.last().at + 100) {
@@ -65,7 +69,10 @@ class NotificationListenerTest {
     private fun sbn(lines: Array<out Line>, chat: String, group: String?, at: Long): StatusBarNotification {
         val style = Notification.MessagingStyle(Person.Builder().setName("Siz").build()).setConversationTitle(group)
         for (line in lines) {
-            style.addMessage(line.text, T0 + line.at, line.by?.let { Person.Builder().setName(it).build() })
+            style.addMessage(
+                Notification.MessagingStyle.Message(line.text, T0 + line.at, line.by?.let { Person.Builder().setName(it).build() })
+                    .apply { line.file?.let { (type, uri) -> setData(type, uri) } }
+            )
         }
         val notification = Notification.Builder(context, "chats")
             .setSmallIcon(android.R.drawable.stat_notify_chat)
@@ -85,6 +92,36 @@ class NotificationListenerTest {
         post(Line(1_000, "Ayşe", "Müsait misin?"), Line(2_000, "Ayşe", "Bir şey soracağım"), Line(9_000, "Ayşe", "?"))
         assertEquals(listOf("Selam", "Müsait misin?", "Bir şey soracağım", "?"), texts)
         assertEquals(setOf("Ayşe"), rows.map { it.title }.toSet())
+    }
+
+    @Test
+    fun `a message can bring its app's files, and none of this app's own`() {
+        val own = File(context.filesDir, "own").apply { writeText("the archive") }
+        fun provider(address: String) = Uri.parse(address).also { uri ->
+            shadowOf(context.contentResolver).registerInputStreamSupplier(uri) { ByteArrayInputStream("a file".toByteArray()) }
+        }
+        val path = Uri.fromFile(own)
+        val kept = provider("content://${context.packageName}.kept/files/own")
+        val keptAsUser = provider("content://0@${context.packageName}.kept/files/own")
+        val theirs = provider("content://$CHAT_APP.provider.media/item/1")
+        var at = 0L
+        for (uri in listOf(path, kept, keptAsUser, theirs)) for (type in listOf("audio/ogg", "image/jpeg")) {
+            post(Line(at, "Ayşe", "$type $uri", type to uri), chat = "Ayşe $at")
+            at += 60_000
+        }
+        assertEquals(8, rows.size)
+        for (row in rows) {
+            val hasFile = row.attachmentPath != null || row.imagePath != null
+            assertEquals(row.content, row.content!!.endsWith("$theirs"), hasFile)
+        }
+    }
+
+    @Test
+    fun `a picture is not taken from a path either`() {
+        val own = File(context.filesDir, "own.png").apply { writeText("a kept photo") }
+        val notification = Notification.Builder(context, "chats").setSmallIcon(android.R.drawable.stat_notify_chat).build()
+        notification.extras.putParcelable(Notification.EXTRA_PICTURE_ICON, Icon.createWithContentUri(Uri.fromFile(own)))
+        assertNull(NotificationImageStore(context).capture(notification, null))
     }
 
     @Test

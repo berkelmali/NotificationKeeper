@@ -389,21 +389,20 @@ class _VaultLockScreenState extends State<VaultLockScreen>
       _busy = true;
       _forgotProblem = null;
     });
-    var ok = false;
-    try {
-      // The phone's screen lock proves ownership. The trade-off - the vault is
-      // then only as strong as that screen lock - is stated in Settings.
-      ok = await _auth.authenticate(localizedReason: l10n.vaultForgotPinReason);
-    } on LocalAuthException catch (e) {
-      if (mounted) {
-        setState(() => _forgotProblem = e.code == LocalAuthExceptionCode.noCredentialsSet
-            ? l10n.vaultForgotNeedsScreenLock
-            : _authProblem(l10n, e.code));
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-    if (!ok || !mounted) return;
+    // The phone's screen lock proves ownership. The trade-off - the vault is
+    // then only as strong as that screen lock - is stated in Settings.
+    final result = await context.read<VaultProvider>().confirmScreenLock(title: l10n.vaultForgotPinReason);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _forgotProblem = switch (result) {
+        ScreenLockResult.ok || ScreenLockResult.cancelled => null,
+        ScreenLockResult.none => l10n.vaultForgotNeedsScreenLock,
+        ScreenLockResult.biometricsOnPhone => l10n.vaultForgotBiometricsOnPhone,
+        ScreenLockResult.error => l10n.biometricAuthCancelled,
+      };
+    });
+    if (result != ScreenLockResult.ok) return;
 
     // Let them in, then ask for a new PIN. Backing out keeps the old one, so
     // the vault is never switched off by accident.

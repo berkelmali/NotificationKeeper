@@ -12,6 +12,7 @@ void main() {
   late Object? status;
   late Object? unlockOutcome;
   late bool guardCreate;
+  String? screenLock;
   late Map<String, int> uptime;
 
   setUp(() {
@@ -34,6 +35,8 @@ void main() {
         case 'biometricGuardDelete':
         case 'openBiometricEnrollment':
           return true;
+        case 'confirmScreenLock':
+          return screenLock;
         case 'uptime':
           return uptime;
       }
@@ -154,6 +157,22 @@ void main() {
     expect(await vault.lockoutRemaining(), const Duration(seconds: 20));
     uptime = {'start': 3, 'on': 90000};
     expect(await vault.lockoutRemaining(), isNull);
+  });
+
+  test('the phone\'s screen lock counts only when Android says so', () async {
+    final vault = await loaded();
+    for (final (said, result) in [
+      ('ok', ScreenLockResult.ok),
+      ('cancelled', ScreenLockResult.cancelled),
+      ('none', ScreenLockResult.none),
+      ('biometrics', ScreenLockResult.biometricsOnPhone),
+      ('error', ScreenLockResult.error),
+      ('something else', ScreenLockResult.error),
+      (null, ScreenLockResult.error),
+    ]) {
+      screenLock = said;
+      expect(await vault.confirmScreenLock(title: 'It is me'), result, reason: said);
+    }
   });
 
   test('a trip to fingerprint settings is reported once, on the way back', () async {
