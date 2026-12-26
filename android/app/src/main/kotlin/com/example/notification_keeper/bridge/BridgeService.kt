@@ -21,6 +21,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.example.notification_keeper.app.R
 import com.example.notification_keeper.service.OpenRequest
+import com.example.notification_keeper.service.setLogo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -152,7 +153,7 @@ class BridgeService : Service() {
         }
         val sends = bridge?.courier?.isSending == true
         return NotificationCompat.Builder(this, CHANNEL)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setLogo(this)
             .setContentTitle(getString(R.string.bridge_service_title))
             .setContentText(getString(if (sends) R.string.bridge_service_sends else R.string.bridge_service_receives))
             .setOngoing(true)

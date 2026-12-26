@@ -2071,3 +2071,17 @@ ayarlanmamış bir derlemede köprü kapalı.
 | Sunucu ve iPhone sayfası testleri | **43/43 geçti** (önce 41) |
 | Emülatör (Android 16), gerçek Supabase | Ekran açıkken kod 3-4 saniyede geldi (önce 20-27). Ekran kapalıyken gönderilen kod, ekran açılınca bir saniye içinde kilit ekranındaydı. Deneme iki yönde de ulaştı. Biten eşleşme 47 saniyede haber verildi, hizmet durdu |
 | Denenmeyen | Gerçek iki telefon. Bir saatlik sessizlik yalnızca birim testiyle denendi |
+
+# Faz 33 — Sürüm 2.8.1: Bildirimlerde kendi logom
+
+- Bildirimlerin simgesi düz beyaz bir kareydi: Android orada yalnızca şekli alıyor,
+  logo da kenarlarına kadar dolu. Artık durum çubuğunda logonun şekli var: zarf, A'lı
+  kalkan ve eller
+- Bildirimin sağında renkli logo duruyor. Uygulamanın kendi simgesi değişmedi
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
+| `flutter test` | **620 geçti** |
+| Kotlin birim testleri | **285 test, hata yok** (önce 284) |
+| Emülatör (Android 16), gerçek Supabase | Kod, deneme ve köprü hizmetinin bildirimlerinde simge ve logo göründü. Birden çok bildirim tek satırda toplanınca Android sağdaki logoyu göstermiyor |

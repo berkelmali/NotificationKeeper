@@ -3,9 +3,12 @@ package com.example.notification_keeper.service
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.graphics.Color
 import android.media.AudioAttributes
 import android.net.Uri
+import androidx.core.graphics.drawable.toBitmap
 import com.example.notification_keeper.app.R
+import com.example.notification_keeper.backup.BackupTrouble
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -14,6 +17,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -37,6 +41,19 @@ class AlertChannelTest {
         assertEquals(AudioAttributes.USAGE_NOTIFICATION_RINGTONE, of(AlertChannel.BRIDGE_CALLS).audioAttributes.usage)
         assertEquals(AudioAttributes.USAGE_NOTIFICATION, of(AlertChannel.BRIDGE_CODES).audioAttributes.usage)
         assertEquals(NotificationManager.IMPORTANCE_DEFAULT, of(AlertChannel.DIGEST).importance)
+    }
+
+    @Test
+    fun `every notification shows the logo, and its shape where Android takes only that`() {
+        BackupTrouble.tell(context)
+        val shown = AlertChannel.entries.map { it.builder(context).build() } + shadowOf(manager).allNotifications.single()
+        for (notification in shown) {
+            assertEquals(R.drawable.ic_notification, notification.smallIcon.resId)
+            assertEquals(R.mipmap.ic_launcher, notification.getLargeIcon().resId)
+        }
+        // Open at the corners: a picture that is filled to its edges becomes a white square.
+        val shape = context.getDrawable(R.drawable.ic_notification)!!.toBitmap(96, 96)
+        for ((x, y) in listOf(1 to 1, 94 to 1, 1 to 94, 94 to 94)) assertEquals(0, Color.alpha(shape.getPixel(x, y)))
     }
 
     @Test

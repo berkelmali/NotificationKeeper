@@ -4,6 +4,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.ContentResolver
 import android.content.Context
+import android.graphics.drawable.Icon
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.net.Uri
@@ -14,6 +15,13 @@ import androidx.annotation.RequiresApi
 import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import com.example.notification_keeper.app.R
+
+/**
+ * The app's logo: its shape on the left, where Android paints everything in one
+ * colour, and the logo as it is on the right.
+ */
+fun NotificationCompat.Builder.setLogo(context: Context): NotificationCompat.Builder =
+    setSmallIcon(R.drawable.ic_notification).setLargeIcon(Icon.createWithResource(context, R.mipmap.ic_launcher))
 
 /**
  * What the app has to say for itself, each with a sound that tells what it is
@@ -55,7 +63,7 @@ enum class AlertChannel(
         prepare(context)
         val stream = if (this == BRIDGE_CALLS) AudioManager.STREAM_RING else AudioManager.STREAM_NOTIFICATION
         return NotificationCompat.Builder(context, id)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setLogo(context)
             // For Android 7, which knows no channels.
             .setSound(uri(context), stream)
             // Android 16 gathers an app's alerts by itself, and then every one that comes

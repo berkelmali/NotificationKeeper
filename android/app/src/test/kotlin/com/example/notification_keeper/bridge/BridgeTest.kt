@@ -17,6 +17,7 @@ import android.service.notification.StatusBarNotification
 import android.telephony.TelephonyManager
 import androidx.work.Configuration
 import androidx.work.WorkManager
+import com.example.notification_keeper.app.R
 import com.example.notification_keeper.bridge.RemoteEvent.Call.State
 import com.example.notification_keeper.data.database.AppDatabase
 import com.example.notification_keeper.data.entity.AppPreferenceEntity
@@ -484,7 +485,7 @@ class BridgeTest {
         bridge.sync()
         assertEquals(service, shadowOf(context).nextStartedService.component)
         val running = Robolectric.buildService(BridgeService::class.java).create().startCommand(0, 1)
-        assertTrue(shadowOf(running.get()).lastForegroundNotification != null)
+        assertEquals(R.drawable.ic_notification, shadowOf(running.get()).lastForegroundNotification.smallIcon.resId)
         assertFalse(shadowOf(running.get()).isStoppedBySelf)
         running.destroy()
 
