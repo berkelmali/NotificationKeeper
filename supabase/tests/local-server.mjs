@@ -20,13 +20,17 @@ const session = (user) => {
   return { ...tokens, token_type: 'bearer', user: { id: user, is_anonymous: true } };
 };
 
-async function answer(path, body, token) {
+async function answer(path, body, token, query) {
   if (path === '/auth/v1/signup') return [200, session(await bridge.signUp())];
   if (path === '/auth/v1/token') {
     const user = refresh.get(body.refresh_token);
     if (!user) return [400, { error_code: 'refresh_token_not_found' }];
     refresh.delete(body.refresh_token);
     return [200, session(user)];
+  }
+  if (path === '/rest/v1/events') {
+    if (!access.has(token)) return [401, { code: 'PGRST301' }];
+    return [200, (await bridge.as(access.get(token), (tx) => tx.query('select id from public.events where id = $1', [query.get('id')?.replace('eq.', '')]))).rows];
   }
   // Nobody is reached by push here: the app then asks for itself.
   if (path === '/functions/v1/wake') return access.has(token) ? [200, { status: 'not_set_up' }] : [401, {}];
@@ -60,8 +64,8 @@ createServer(async (request, response) => {
   for await (const chunk of request) text += chunk;
   let result;
   try {
-    const { pathname } = new URL(request.url, 'http://localhost');
-    result = await answer(pathname, text ? JSON.parse(text) : {}, request.headers.authorization?.replace('Bearer ', ''));
+    const { pathname, searchParams } = new URL(request.url, 'http://localhost');
+    result = await answer(pathname, text ? JSON.parse(text) : {}, request.headers.authorization?.replace('Bearer ', ''), searchParams);
   } catch (error) {
     result = [400, { code: error.code, message: error.message }];
   }

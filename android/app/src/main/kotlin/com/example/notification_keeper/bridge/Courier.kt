@@ -3,8 +3,10 @@ package com.example.notification_keeper.bridge
 import android.util.Log
 import com.example.notification_keeper.data.dao.BridgeDao
 import com.example.notification_keeper.data.entity.OutgoingEvent
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -33,13 +35,48 @@ class Courier(
     val isSending get() = pairing.isPaired && store.self.sends && store.peer?.receives != false
 
     /** Whether [event] was put with what waits to be sent. */
-    suspend fun put(event: RemoteEvent): Boolean {
-        if (!isSending) return false
-        val pair = store.pair ?: return false
-        val key = vault.sendKey ?: return false
+    suspend fun put(event: RemoteEvent): Boolean = enqueue(event) != null
+
+    /** The id it goes by, or null when nothing goes from here. */
+    private suspend fun enqueue(event: RemoteEvent): String? {
+        if (!isSending) return null
+        val pair = store.pair ?: return null
+        val key = vault.sendKey ?: return null
         val id = UUID.randomUUID().toString()
         dao().enqueue(OutgoingEvent(id, seal(key, pair.id, id, event), clock()))
-        return true
+        return id
+    }
+
+    /** What came of a [test]. */
+    enum class Outcome {
+        /** The other phone has it. */
+        ARRIVED,
+
+        /** The server has it, and the other phone has not asked for it yet. */
+        SENT,
+        OFFLINE,
+
+        /** There is no pair any more, or nothing goes from here. */
+        ENDED,
+    }
+
+    /** Sends something that only says that it is there, and waits for up to [patience] to see it taken. */
+    suspend fun test(patience: Long = PATIENCE_MS): Outcome {
+        val id = enqueue(RemoteEvent.Test(clock())) ?: return Outcome.ENDED
+        if (!deliver()) {
+            // Tomorrow nobody would know what it is about.
+            dao().sent(id)
+            return Outcome.OFFLINE
+        }
+        return try {
+            withTimeoutOrNull(patience) {
+                while (pairing.isPaired && server.isWaiting(id)) delay(LOOK_MS)
+                // With the pair goes everything that waits.
+                if (pairing.state() is Pairing.State.Paired) Outcome.ARRIVED else Outcome.ENDED
+            } ?: Outcome.SENT
+        } catch (e: BridgeServer.Unreachable) {
+            Outcome.SENT
+        }
     }
 
     private fun seal(key: SecretKey, pairId: String, id: String, event: RemoteEvent): String {
@@ -142,5 +179,9 @@ class Courier(
         /** What the server takes (see "events" in supabase/migrations). */
         const val MAX_BODY = 16_384
         const val BAD_REQUEST = 400
+
+        /** One that is not woken asks twice a minute. */
+        const val PATIENCE_MS = 45_000L
+        const val LOOK_MS = 1_000L
     }
 }

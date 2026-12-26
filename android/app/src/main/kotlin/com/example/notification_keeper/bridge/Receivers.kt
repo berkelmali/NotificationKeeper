@@ -1,10 +1,13 @@
 package com.example.notification_keeper.bridge
 
 import android.Manifest
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.SystemClock
 import android.provider.Telephony
 import android.telephony.TelephonyManager
 import kotlinx.coroutines.CompletableDeferred
@@ -78,6 +81,49 @@ class CallReceiver : BroadcastReceiver() {
 
     internal companion object {
         val tracker = CallTracker()
+    }
+}
+
+/**
+ * The heartbeat of a phone that lies still, unplugged: there Android puts off the
+ * [BridgeWorker] for hours, and the other phone would take that for silence.
+ */
+class HeartbeatReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val bridge = Bridge.of(context) ?: return
+        if (!bridge.pairing.isPaired && !bridge.store.leaving) return
+        // First: without a connection the heartbeat does not come that far.
+        arm(context)
+        val last = bridge.lastBeat
+        if (last != null && SystemClock.elapsedRealtime() - last < FRESH_MS) return
+        val pending = goAsync()
+        val beat = bridge.launch { bridge.heartbeat() }
+        bridge.launch {
+            try {
+                withTimeoutOrNull(BROADCAST_MS) { beat.join() }
+            } finally {
+                pending?.finish()
+            }
+        }
+    }
+
+    companion object {
+        /** Android may make it three quarters longer. */
+        private const val EVERY_MS = 20 * 60_000L
+        private const val FRESH_MS = 10 * 60_000L
+
+        private fun intent(context: Context) = PendingIntent.getBroadcast(
+            context, 0, Intent(context, HeartbeatReceiver::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        fun arm(context: Context) {
+            context.getSystemService(AlarmManager::class.java)
+                ?.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + EVERY_MS, intent(context))
+        }
+
+        fun disarm(context: Context) {
+            context.getSystemService(AlarmManager::class.java)?.cancel(intent(context))
+        }
     }
 }
 

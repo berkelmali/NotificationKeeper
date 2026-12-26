@@ -2367,6 +2367,28 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get bridgeTest => 'Send a test';
+
+  @override
+  String get bridgeTesting => 'Waiting for the other phone…';
+
+  @override
+  String get bridgeTestNote =>
+      'Shows a test alert on the other phone, the way a code would arrive.';
+
+  @override
+  String get bridgeTestArrived =>
+      'The test arrived. The other phone shows it now.';
+
+  @override
+  String get bridgeTestSent =>
+      'The test is on the server, but the other phone has not picked it up yet. While its screen is off that can take minutes; it shows as soon as the screen turns on.';
+
+  @override
+  String get bridgeTestOffline =>
+      'The test was not sent: the server cannot be reached.';
+
+  @override
   String get bridgeWhatGoes => 'What goes from here';
 
   @override

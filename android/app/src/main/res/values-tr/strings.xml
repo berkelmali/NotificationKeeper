@@ -66,6 +66,12 @@
     <string name="bridge_call_answered">Gelen arama, yanıtlandı</string>
     <string name="bridge_battery_title">%1$s: pil %%%2$d</string>
     <string name="bridge_battery_body">Pili biterse ondan artık hiçbir şey gelmez.</string>
+    <string name="bridge_test_title">Köprü çalışıyor</string>
+    <string name="bridge_test_body">%1$s bir deneme gönderdi. Bir kod da böyle gelir.</string>
+    <string name="bridge_silent_title">Ses yok: %1$s</string>
+    <string name="bridge_silent_body">Bir saatten uzun süredir haber alınamıyor. Kapalı ya da internetsiz olabilir; yeniden başladıysa kilidi bir kez açılana kadar hiçbir şey göndermez.</string>
+    <string name="bridge_lost_title">Telefonların eşleşmesi bitti</string>
+    <string name="bridge_lost_body">%1$s ile eşleşme sona erdi. Yeniden eşleştirene kadar telefonlar arasında hiçbir şey gitmez.</string>
     <string name="bridge_service_channel">Cihaz Köprüsü çalışıyor</string>
     <string name="bridge_service_title">Cihaz Köprüsü</string>
     <string name="bridge_service_sends">Buraya gelenler diğer telefona iletiliyor</string>

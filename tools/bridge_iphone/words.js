@@ -21,7 +21,7 @@ self.WORDS = {
     nothing: 'Nothing has arrived yet.', copy: (code) => `Copy ${code}`, copied: 'Copied', copyFailed: 'Could not be copied', clear: 'Delete everything here', clearSure: 'Delete everything that has arrived on this phone?',
     unpair: 'Unpair', unpairSure: 'Unpair the phones? The keys are deleted here at once. What has already arrived stays.',
     codeIs: (code) => `Code: ${code}`, sms: 'SMS', unknown: 'Unknown number', RINGING: 'Incoming call', MISSED: 'Missed call', ANSWERED: 'Incoming call, answered',
-    low: (n) => `Battery ${n}%`, lowBody: 'Once it is empty, nothing more comes from there.', something: 'Something new has arrived', openIt: 'Open to see it.',
+    low: (n) => `Battery ${n}%`, lowBody: 'Once it is empty, nothing more comes from there.', testTitle: 'The bridge works', testBody: (name) => `A test from ${name}. A code would arrive the same way.`, something: 'Something new has arrived', openIt: 'Open to see it.',
   },
   tr: {
     title: 'Cihaz Köprüsü', intro: 'Evdeki Android telefonunun bildirimlerini, SMS kodlarını ve aramalarını burada gör.',
@@ -43,7 +43,7 @@ self.WORDS = {
     nothing: 'Henüz bir şey gelmedi.', copy: (code) => `${code} kodunu kopyala`, copied: 'Kopyalandı', copyFailed: 'Kopyalanamadı', clear: 'Buradakilerin hepsini sil', clearSure: 'Bu telefona gelenlerin hepsi silinsin mi?',
     unpair: 'Eşleşmeyi kaldır', unpairSure: 'Telefonların eşleşmesi kaldırılsın mı? Anahtarlar buradan hemen silinir. Gelmiş olanlar kalır.',
     codeIs: (code) => `Kod: ${code}`, sms: 'SMS', unknown: 'Bilinmeyen numara', RINGING: 'Gelen arama', MISSED: 'Cevapsız arama', ANSWERED: 'Gelen arama, yanıtlandı',
-    low: (n) => `Pil %${n}`, lowBody: 'Pili biterse ondan artık hiçbir şey gelmez.', something: 'Yeni bir şey geldi', openIt: 'Görmek için aç.',
+    low: (n) => `Pil %${n}`, lowBody: 'Pili biterse ondan artık hiçbir şey gelmez.', testTitle: 'Köprü çalışıyor', testBody: (name) => `${name} bir deneme gönderdi. Bir kod da böyle gelir.`, something: 'Yeni bir şey geldi', openIt: 'Görmek için aç.',
   },
 };
 self.LANG = navigator.language.toLowerCase().startsWith('tr') ? 'tr' : 'en';
@@ -55,6 +55,7 @@ self.noticeOf = (row, device, t = self.WORDS[self.LANG]) => {
   switch (row.kind) {
     case 'call': return { ...at, title: t[row.state], body: row.title ?? t.unknown, silent: row.state === 'ANSWERED' };
     case 'battery': return { ...at, title: `${device}: ${t.low(row.percent)}`, body: t.lowBody };
+    case 'test': return { ...at, title: t.testTitle, body: t.testBody(device) };
     default: return row.code
       ? { ...at, title: t.codeIs(row.code), body: [from, row.text].filter(Boolean).join('\n') }
       : { ...at, title: from || t.something, body: row.text ?? '' };

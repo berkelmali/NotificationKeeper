@@ -2257,6 +2257,28 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get bridgeTest => 'Deneme gönder';
+
+  @override
+  String get bridgeTesting => 'Diğer telefon bekleniyor…';
+
+  @override
+  String get bridgeTestNote =>
+      'Diğer telefonda, bir kodun geleceği şekilde bir deneme bildirimi gösterir.';
+
+  @override
+  String get bridgeTestArrived =>
+      'Deneme ulaştı. Diğer telefon şimdi gösteriyor.';
+
+  @override
+  String get bridgeTestSent =>
+      'Deneme sunucuda, ama diğer telefon henüz almadı. Ekranı kapalıyken bu dakikalar sürebilir; ekran açılınca hemen görünür.';
+
+  @override
+  String get bridgeTestOffline =>
+      'Deneme gönderilemedi: sunucuya ulaşılamıyor.';
+
+  @override
   String get bridgeWhatGoes => 'Buradan gidenler';
 
   @override

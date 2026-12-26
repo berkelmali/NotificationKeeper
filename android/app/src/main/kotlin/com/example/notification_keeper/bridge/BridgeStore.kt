@@ -71,6 +71,14 @@ class BridgeStore(context: Context, private val vault: KeyVault) {
     /** The other phone knows that this one's battery runs low. */
     var saidBatteryLow by Flag("saidBatteryLow")
 
+    /** The owner knows that nothing is heard of the other phone. */
+    var saidSilent by Flag("saidSilent")
+
+    /** When the newest of what came from the other phone happened there. */
+    var heardAt: Long
+        get() = prefs.getLong("heardAt", 0)
+        set(value) = prefs.edit().putLong("heardAt", value).apply()
+
     private inner class Flag(private val name: String) {
         operator fun getValue(store: BridgeStore, property: KProperty<*>): Boolean = prefs.getBoolean(name, false)
         operator fun setValue(store: BridgeStore, property: KProperty<*>, value: Boolean) =
@@ -82,6 +90,8 @@ class BridgeStore(context: Context, private val vault: KeyVault) {
         peer = null
         owesWaking = false
         saidBatteryLow = false
+        saidSilent = false
+        heardAt = 0
         vault.forget()
     }
 

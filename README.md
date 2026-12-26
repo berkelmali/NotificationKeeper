@@ -8,7 +8,7 @@
 *Built with Flutter, Kotlin, Room DB and Material 3.*
 
 [![CI](https://github.com/berkelmali/NotificationKeeper/actions/workflows/ci.yml/badge.svg)](https://github.com/berkelmali/NotificationKeeper/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-2.7.1-6366F1)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.8.0-6366F1)](CHANGELOG.md)
 [![GitHub License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Dart SDK](https://img.shields.io/badge/Dart%20SDK-%5E3.10.7-02569B?logo=dart)](https://dart.dev)
 [![Kotlin](https://img.shields.io/badge/Kotlin-Android-7F52FF?logo=kotlin)](https://kotlinlang.org)
@@ -183,6 +183,7 @@ Four tabs, each answering one question:
 - **Two Phones, One Pocket**: Leave a phone at home and see its notifications, SMS and calls on the one you carry; or both ways. Codes come with *Copy code*, in the alert and in the list, and an alert says when the other phone's battery falls below 15%.
 - **A Server of Your Own, Which Cannot Read It**: It goes over your own free [Supabase project](supabase/README.md), encrypted on one phone and opened on the other. No account: a six digit code brings the phones together, a number on both screens shows that nobody is in between, and one tap unpairs them.
 - **A Call Sounds Like One**: While the other phone rings, this one does too, for a minute at most, and stops when somebody picks up. Quiet hours keep it silent.
+- **You Know Whether It Works**: *Send a test* shows on the other phone the way a code would, and says here whether it got there. A phone that has not been heard of for over an hour, or that ended the pairing, is an alert on the other one.
 - **You Pick What Goes**: SMS, or only those with a code, calls, and only the apps you tick, or all but those. Nothing from before the pairing, and nothing that came from the other phone in the first place.
 - **Told Apart**: What came from the other phone carries its name, in the archive, in the chats and by its code, and the *Other phone* filter shows it alone.
 - **An iPhone Can Receive**: As [a page on its Home Screen](supabase/README.md#an-iphone-as-the-phone-you-carry), with notifications. It cannot send: Apple lets no app read SMS, calls or what other apps notify of.

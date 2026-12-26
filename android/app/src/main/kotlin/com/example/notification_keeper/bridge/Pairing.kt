@@ -17,6 +17,8 @@ class Pairing(
     private val vault: KeyVault,
     /** The keys are gone: what was sealed with them is of no use to anybody. */
     private val onEnd: suspend () -> Unit = {},
+    /** The two were paired, and are no longer, without this phone's owner having said so. */
+    private val onLost: suspend (peer: PhoneStatus?) -> Unit = {},
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     sealed class State {
@@ -166,7 +168,10 @@ class Pairing(
         val pair = store.pair
         val expected = current?.pairId ?: pair?.id
         if (status == "none" || answer.optString("pair_id") != expected) {
+            val peer = store.peer
+            val wasPaired = pair != null && current == null
             end()
+            if (wasPaired) onLost(peer)
             return State.Failed(Reason.ENDED)
         }
         if (status == "expired") {

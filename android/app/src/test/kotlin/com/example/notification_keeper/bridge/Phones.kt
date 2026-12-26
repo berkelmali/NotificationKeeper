@@ -66,6 +66,9 @@ class MemoryServer {
     val confirmed = mutableSetOf<String>()
     val status = mutableMapOf<String, String>()
     var expired = false
+
+    /** How long ago the other phone last checked in. */
+    var silentFor = 3_000L
     var offline = false
     var meddle: (side: String, answer: JSONObject) -> Unit = { _, _ -> }
     val calls = mutableListOf<String>()
@@ -88,6 +91,11 @@ class MemoryServer {
             val answer = event(side, function, arguments) ?: answer(side, function, arguments).also { meddle(side, it) }
             if (deaf) throw BridgeServer.Unreachable("no answer")
             return answer
+        }
+
+        override suspend fun isWaiting(id: String): Boolean {
+            if (offline) throw BridgeServer.Unreachable("offline")
+            return events.any { it.second == id }
         }
 
         override suspend fun wake() {
@@ -139,7 +147,7 @@ class MemoryServer {
             }
         }
         val now = pair ?: return JSONObject().put("status", "none")
-        return JSONObject(now.toString()).put("confirmed", side in confirmed).put("now", 5_000).put("peer_seen", 2_000)
+        return JSONObject(now.toString()).put("confirmed", side in confirmed).put("now", 5_000).put("peer_seen", 5_000 - silentFor)
             .put("peer_status", status[if (side == "offer") "join" else "offer"])
             .put(
                 "status",

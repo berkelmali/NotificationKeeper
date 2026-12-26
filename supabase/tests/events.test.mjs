@@ -16,6 +16,18 @@ test('an event reaches the other phone, once, and never the one that sent it', a
   assert.deepEqual((await b.rpc(away, 'waiting_events')).events, []);
 });
 
+test('the phone that sent an event sees when it was taken, and nobody else does', async () => {
+  const b = await open();
+  const { home, away } = await paired(b);
+  const id = '00000000-0000-4000-8000-00000000000a';
+  const waits = async (user) => (await b.as(user, (tx) => tx.query('select id from public.events where id = $1', [id]))).rows.length;
+  await b.rpc(home, 'send_event', { id, body: 'x' });
+  assert.equal(await waits(home), 1);
+  assert.equal(await waits(await b.signUp()), 0);
+  await b.rpc(away, 'received_events', { ids: [id] });
+  assert.equal(await waits(home), 0);
+});
+
 test('an event cannot be read after 24 hours, and is deleted by the clean-up', async () => {
   const b = await open();
   const { home, away } = await paired(b);

@@ -28,6 +28,7 @@ void main() {
   late Map<String, Object?> state;
   late Map<String, Object?> choice;
   late Map<String, bool> granted;
+  late Completer<String> tested;
   String? error;
   late List<(String, Object?)> calls;
 
@@ -49,6 +50,7 @@ void main() {
     granted = {'SMS': true, 'CALLS': true, 'CONTACTS': true, 'BATTERY': true};
     error = null;
     held = null;
+    tested = Completer();
     calls = [];
     messenger.setMockMethodCallHandler(BridgeRepository.channel, (call) async {
       calls.add((call.method, call.arguments));
@@ -60,6 +62,8 @@ void main() {
           return granted;
         case 'ask':
           return null;
+        case 'test':
+          return tested.future;
         case 'choice':
           return choice;
         case 'choose':
@@ -323,6 +327,45 @@ void main() {
     final node = tester.getSemantics(find.text(l10n.bridgeApps));
     expect(node.rect.height, lessThanOrEqualTo(tester.getSize(row).height), reason: 'not the whole card');
     handle.dispose();
+  });
+
+  testWidgets('a test is sent, waited for, and its outcome said', (tester) async {
+    state = paired();
+    await open(tester);
+    expect(find.text(l10n.bridgeTestNote), findsOneWidget);
+    for (final (outcome, said) in [
+      ('ARRIVED', l10n.bridgeTestArrived),
+      ('SENT', l10n.bridgeTestSent),
+      ('OFFLINE', l10n.bridgeTestOffline),
+    ]) {
+      tested = Completer();
+      await tap(tester, l10n.bridgeTest);
+      expect(find.text(l10n.bridgeTesting), findsOneWidget);
+      await tester.tap(find.text(l10n.bridgeTesting));
+      tested.complete(outcome);
+      await settle(tester);
+      expect(find.text(said), findsOneWidget);
+    }
+    expect(asked().where((method) => method == 'test'), hasLength(3), reason: 'one at a time');
+
+    tested = Completer();
+    await tap(tester, l10n.bridgeTest);
+    state = {'state': 'unpaired'};
+    tested.complete('ENDED');
+    await settle(tester);
+    expect(find.text(l10n.bridgeEnded), findsOneWidget);
+    expect(find.text(l10n.bridgeTest), findsNothing);
+  });
+
+  testWidgets('only a phone that sends, to one that shows, offers a test', (tester) async {
+    self = {'name': 'Mine', 'sends': false, 'receives': true};
+    state = paired();
+    await open(tester);
+    expect(find.text(l10n.bridgeTest), findsNothing);
+    self = {'name': 'Mine', 'sends': true, 'receives': true};
+    state = paired(peer: {'receives': false});
+    await poll(tester, const Duration(seconds: 30));
+    expect(find.text(l10n.bridgeTest), findsNothing);
   });
 
   testWidgets('two phones that both only send are told so', (tester) async {

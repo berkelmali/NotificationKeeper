@@ -2046,3 +2046,28 @@ ayarlanmamış bir derlemede köprü kapalı.
 | Kotlin birim testleri | **276 test, hata yok** (önce 270) |
 | Emülatör (Android 16) | 2.6.4'ün üstüne kuruldu. Gerçek Supabase üzerinden art arda gelen kod, mesaj ve aramanın üçü de ses çıkardı; arama yarım dakika çalıp cevapsız olunca sustu |
 | Denenmeyen | Gerçek telefon hoparlörü |
+
+# Faz 32 — Sürüm 2.8.0: Köprü çalışmadığında haberim oluyor
+
+- "Deneme gönder" düğmesi, gerçek bir SMS beklemeden köprüyü deniyor: diğer
+  telefonda bir kodun geleceği gibi görünüyor, burada da ulaşıp ulaşmadığı yazıyor
+- Diğer telefondan bir saatten uzun süre ses çıkmazsa bir kez uyarı geliyor; yeniden
+  duyulunca uyarı kalkıyor
+- Kod daha hızlı: ekran açılınca hemen, açık kaldıkça 5 saniyede bir soruluyor
+  (önce hep 30 saniyede bir). Ekran kapalıyken 30 saniye, telefon derin uykudaysa
+  dakikalar sürebiliyor
+- Diğer telefon eşleşmeyi kaldırırsa bir dakika içinde haber geliyor ve arka plandaki
+  hizmet duruyor. Önce 15 dakikayı buluyordu, hizmet de çalışmaya devam ediyordu
+- Prizde olmayan, kıpırdamadan duran telefon uykudayken de yoklama gönderiyor;
+  yoksa sağlam bir telefon sessiz sanılırdı
+- Sunucuda değişiklik yok. iPhone sayfası denemeyi gösterebilsin diye yeniden
+  yüklenmeli
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
+| `flutter test` | **620 geçti** (önce 618) |
+| Kotlin birim testleri | **284 test, hata yok** (önce 276) |
+| Sunucu ve iPhone sayfası testleri | **43/43 geçti** (önce 41) |
+| Emülatör (Android 16), gerçek Supabase | Ekran açıkken kod 3-4 saniyede geldi (önce 20-27). Ekran kapalıyken gönderilen kod, ekran açılınca bir saniye içinde kilit ekranındaydı. Deneme iki yönde de ulaştı. Biten eşleşme 47 saniyede haber verildi, hizmet durdu |
+| Denenmeyen | Gerçek iki telefon. Bir saatlik sessizlik yalnızca birim testiyle denendi |

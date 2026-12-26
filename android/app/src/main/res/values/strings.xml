@@ -78,6 +78,12 @@
     <string name="bridge_call_answered">Incoming call, answered</string>
     <string name="bridge_battery_title">%1$s: battery at %2$d%%</string>
     <string name="bridge_battery_body">Nothing comes from it any more once it is empty.</string>
+    <string name="bridge_test_title">The bridge works</string>
+    <string name="bridge_test_body">A test from %1$s. A code would arrive the same way.</string>
+    <string name="bridge_silent_title">Nothing heard from: %1$s</string>
+    <string name="bridge_silent_body">Silent for over an hour. It may be off or without internet, and after a restart it sends nothing until it has been unlocked once.</string>
+    <string name="bridge_lost_title">Phones no longer paired</string>
+    <string name="bridge_lost_body">The pairing with %1$s has ended. Nothing passes between the phones until you pair them again.</string>
     <string name="bridge_service_channel">Device Bridge running</string>
     <string name="bridge_service_title">Device Bridge</string>
     <string name="bridge_service_sends">Passing on what arrives here</string>

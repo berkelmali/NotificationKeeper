@@ -57,6 +57,9 @@ class BridgeRepository {
   Future<BridgeState> describe(String name, {required bool sends, required bool receives}) =>
       _step('describe', {'name': name, 'sends': sends, 'receives': receives});
 
+  /// Sends something to the other phone and waits, up to a minute, to see it arrive.
+  Future<BridgeTest> test() async => BridgeTest.values.byName((await _ask<String>('test'))!.toLowerCase());
+
   Future<BridgeChoice> choice() async =>
       BridgeChoice.fromMap(await _ask<Map<Object?, Object?>>('choice') ?? const {});
 

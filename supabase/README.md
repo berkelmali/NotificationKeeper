@@ -35,12 +35,14 @@ install). It never asks for a secret key, and refuses one.
    missing. It leaves two anonymous users behind, which may be deleted, and no pair.
 6. Build the app. A build without `bridge.properties` has no bridge at all.
 7. On both phones: *Settings > Device Bridge*. Show the code on one, enter it on the
-   other, and compare the number.
+   other, and compare the number. *Send a test* then shows whether it gets through.
 
 ### Push, so that the phone you carry can sleep
 
 Optional. Without it the phone that receives keeps a small service running and asks
-the server every 30 seconds. With it, it is woken within a second or so and needs no
+the server: every 5 seconds while the screen is on, at once when it turns on, and every
+30 seconds while it is off, which Android stretches to minutes for a phone that lies
+still. With it, it is woken within a second or so and needs no
 service. The push says only "something is waiting": Google sees neither what nor from whom.
 
 1. Create a project on [console.firebase.google.com](https://console.firebase.google.com)
@@ -117,7 +119,7 @@ Nothing until the bridge is used, and everything works without the ones you refu
 
 An app that was not installed from a store may find SMS and notification access greyed
 out ("Restricted setting"): *Settings > Apps > Notification Keeper > ⋮ > Allow
-restricted settings*. After a restart the bridge begins with the first unlock, not before.
+restricted settings*. After a restart the bridge begins with the first unlock, not before; after an hour of silence the other phone says so.
 
 A free project is paused after about a week with hardly any use. Paired phones
 check in often enough to prevent that; after a long break, resume it in the

@@ -33,6 +33,9 @@ sealed class RemoteEvent {
     /** That phone is about to go out. */
     data class LowBattery(val percent: Int, override val at: Long) : RemoteEvent()
 
+    /** The owner wants to know whether anything gets through at all. */
+    data class Test(override val at: Long) : RemoteEvent()
+
     /**
      * With the one-time code in it, for a receiver that cannot find it by itself: the
      * page for the iPhone (tools/bridge_iphone). The app looks again, by its own rules.
@@ -45,6 +48,7 @@ sealed class RemoteEvent {
             .put("code", CodeExtractor.extract(from, text))
         is Call -> json("call").put("app", app).put("who", who.short()).put("state", state.name)
         is LowBattery -> json("battery").put("percent", percent)
+        is Test -> json("test")
     }
 
     /** The same with half its text, for one that is too long for the server. */
@@ -74,6 +78,7 @@ sealed class RemoteEvent {
                 "sms" -> Sms(json.getString("app"), json.getString("from"), json.getString("text"), at)
                 "call" -> Call(json.getString("app"), json.text("who"), Call.State.valueOf(json.getString("state")), at)
                 "battery" -> LowBattery(json.getInt("percent").coerceIn(0, 100), at)
+                "test" -> Test(at)
                 else -> null
             }
         } catch (e: JSONException) {

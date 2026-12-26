@@ -13,18 +13,22 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.example.notification_keeper.app.R
 import com.example.notification_keeper.service.OpenRequest
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Keeps the app alive on the phone that lies at home: some phones stop an app
@@ -32,7 +36,8 @@ import kotlinx.coroutines.launch
  * a connection again, and watches the battery.
  *
  * The phone that only receives does without: a push wakes it. Where none can (see
- * [Push]), this asks the server twice a minute.
+ * [Push]), this asks the server: every few seconds while the screen is on, for
+ * whoever waits for a code looks at it, and twice a minute while it is off.
  */
 class BridgeService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -61,6 +66,15 @@ class BridgeService : Service() {
                 bridge.noteBattery(now)
                 bridge.deliver()
             }
+        }
+    }
+
+    private val now = Channel<Unit>(Channel.CONFLATED)
+
+    /** While the phone slept, the waiting below did too. */
+    private val screen = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            now.trySend(Unit)
         }
     }
 
@@ -95,12 +109,21 @@ class BridgeService : Service() {
         ContextCompat.registerReceiver(
             this, battery, IntentFilter(Intent.ACTION_BATTERY_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED
         )
+        ContextCompat.registerReceiver(this, screen, IntentFilter(Intent.ACTION_SCREEN_ON), ContextCompat.RECEIVER_NOT_EXPORTED)
+        val power = getSystemService(PowerManager::class.java)
         scope.launch {
+            var looked = SystemClock.elapsedRealtime()
             while (true) {
-                delay(ASK_MS)
-                if (bridge.store.isWokenByPush) continue
+                val atOnce = withTimeoutOrNull(if (power.isInteractive) SCREEN_MS else ASK_MS) { now.receive() } != null
                 try {
-                    bridge.courier.fetch()
+                    if (atOnce || !bridge.store.isWokenByPush) bridge.courier.fetch()
+                    if (atOnce || SystemClock.elapsedRealtime() - looked >= PAIR_MS) {
+                        looked = SystemClock.elapsedRealtime()
+                        // Nothing waiting looks the same as no pair any more.
+                        bridge.noteSilence(bridge.pairing.state())
+                    }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     // No connection: the next time, or when there is one again.
                 }
@@ -114,6 +137,7 @@ class BridgeService : Service() {
             isRunning = false
             getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(network)
             unregisterReceiver(battery)
+            unregisterReceiver(screen)
         }
         super.onDestroy()
     }
@@ -142,6 +166,8 @@ class BridgeService : Service() {
         private const val CHANNEL = "bridge_service"
         private const val NOTIFICATION_ID = 0x4e4b
         private const val ASK_MS = 30_000L
+        private const val SCREEN_MS = 5_000L
+        private const val PAIR_MS = 60_000L
 
         /** Whether it keeps the app going right now. */
         @Volatile

@@ -34,6 +34,7 @@ class Arrival(private val context: Context, private val store: BridgeStore) {
 
     suspend fun take(id: String, event: RemoteEvent) {
         val now = System.currentTimeMillis()
+        store.heardAt = maxOf(store.heardAt, minOf(event.at, now))
         when (event) {
             is RemoteEvent.Note -> keep(id, now, row(event.app, event.title, event.text, event.at, now, event.who, event.category))
                 ?.let { alert(it, event.label ?: event.app) }
@@ -45,8 +46,31 @@ class Arrival(private val context: Context, private val store: BridgeStore) {
                     .setContentText(context.getString(R.string.bridge_battery_body))
                     .setContentIntent(OpenRequest.pendingIntent(context, BATTERY_ID, null)))
             }
+            // As a code would come, sound and all: that is what the owner wants to know.
+            is RemoteEvent.Test -> if (dao.note(SeenEvent(id, now)) != -1L) {
+                tell(TEST_ID, context.getString(R.string.bridge_test_title), context.getString(R.string.bridge_test_body, device), AlertChannel.BRIDGE_CODES)
+            }
         }
     }
+
+    /** Nothing is heard of the other phone: whoever relies on it had better know before a code is due. */
+    fun silent() = tell(SILENT_ID, context.getString(R.string.bridge_silent_title, device), context.getString(R.string.bridge_silent_body))
+
+    fun heardAgain() {
+        manager?.cancel(SILENT_ID)
+    }
+
+    /** The pair is over, and not because the owner of this phone ended it here. */
+    fun lost(peer: PhoneStatus?) {
+        val name = peer?.name?.ifBlank { null } ?: context.getString(R.string.bridge_other_phone)
+        manager?.cancel(SILENT_ID)
+        tell(LOST_ID, context.getString(R.string.bridge_lost_title), context.getString(R.string.bridge_lost_body, name))
+    }
+
+    private fun tell(id: Int, title: String, body: String, channel: AlertChannel = AlertChannel.BRIDGE) = post(
+        id, builder(channel).setContentTitle(title).setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body)).setContentIntent(OpenRequest.pendingIntent(context, id, null))
+    )
 
     private fun row(app: String, title: String?, text: String?, at: Long, now: Long, who: String?, category: String?): NotificationEntity {
         val code = if (category == NotificationCompat.CATEGORY_CALL) null else CodeExtractor.extract(title, text)
@@ -142,6 +166,9 @@ class Arrival(private val context: Context, private val store: BridgeStore) {
 
     companion object {
         private val BATTERY_ID = "bridge battery".hashCode()
+        private val TEST_ID = "bridge test".hashCode()
+        private val SILENT_ID = "bridge silent".hashCode()
+        private val LOST_ID = "bridge lost".hashCode()
 
         /** After this long a phone has stopped ringing. */
         private const val RINGING_MS = 60_000L

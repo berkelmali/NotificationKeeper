@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
+import android.os.SystemClock
 import android.util.Log
 import com.example.notification_keeper.app.BuildConfig
 import com.example.notification_keeper.data.database.AppDatabase
@@ -20,8 +21,16 @@ class Bridge(private val context: Context, server: BridgeServer, val store: Brid
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val database get() = AppDatabase.getDatabase(context)
 
-    val pairing = Pairing(server, store, vault, onEnd = { database.bridgeDao().clearOutbox() })
-    val courier = Courier(server, store, vault, pairing, { database.bridgeDao() }, arrived = Arrival(context, store)::take)
+    private val arrival = Arrival(context, store)
+    val pairing = Pairing(
+        server, store, vault, onEnd = { database.bridgeDao().clearOutbox() },
+        onLost = { peer ->
+            arrival.lost(peer)
+            // Nothing is left to do in the background, and its notification would say otherwise.
+            sync()
+        }
+    )
+    val courier = Courier(server, store, vault, pairing, { database.bridgeDao() }, arrived = arrival::take)
     val forwarder = Forwarder(context, store, courier)
 
     /** Outlives the receiver or the screen that asked for it. */
@@ -60,7 +69,8 @@ class Bridge(private val context: Context, server: BridgeServer, val store: Brid
         noteBattery(battery())
         val token = if (pairing.isPaired && store.self.receives) Push.token(context) else null
         store.isWokenByPush = token != null
-        pairing.checkIn(token)
+        noteSilence(pairing.checkIn(token))
+        lastBeat = SystemClock.elapsedRealtime()
         // The pair may have ended on the other phone, or it no longer wants anything.
         sync()
         val delivered = courier.deliver()
@@ -72,7 +82,13 @@ class Bridge(private val context: Context, server: BridgeServer, val store: Brid
     /** Starts or stops what works in the background, as the pair and the owner's choices ask for. */
     fun sync() {
         val paired = pairing.isPaired
-        if (paired || store.leaving) BridgeWorker.schedule(context) else BridgeWorker.cancel(context)
+        if (paired || store.leaving) {
+            BridgeWorker.schedule(context)
+            HeartbeatReceiver.arm(context)
+        } else {
+            BridgeWorker.cancel(context)
+            HeartbeatReceiver.disarm(context)
+        }
         if (!paired && store.isWokenByPush) {
             store.isWokenByPush = false
             Push.forget(context)
@@ -103,8 +119,26 @@ class Bridge(private val context: Context, server: BridgeServer, val store: Brid
         }
     }
 
+    /** When this phone last checked in, by the time it has been on. */
+    @Volatile
+    var lastBeat: Long? = null
+        private set
+
+    /** Tells the owner, once, that nothing is heard of a phone that sends. */
+    internal fun noteSilence(state: Pairing.State, now: Long = System.currentTimeMillis()) {
+        if (state !is Pairing.State.Paired) return
+        val heard = maxOf(state.seen ?: return, store.heardAt)
+        val isSilent = store.self.receives && state.peer?.sends != false && now - heard > SILENCE_MS
+        if (isSilent == store.saidSilent) return
+        store.saidSilent = isSilent
+        if (isSilent) arrival.silent() else arrival.heardAgain()
+    }
+
     companion object {
         private const val TAG = "Bridge"
+
+        /** As in lib/domain/models/bridge_state.dart. A phone checks in two or three times in it. */
+        private const val SILENCE_MS = 60 * 60_000L
         private const val BATTERY_LOW = 15
 
         /** It has to get here first, or one going up and down by a percent would be told again and again. */

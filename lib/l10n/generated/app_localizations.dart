@@ -3884,6 +3884,42 @@ abstract class AppLocalizations {
   /// **'Battery {percent}%, charging'**
   String bridgeBatteryCharging(int percent);
 
+  /// No description provided for @bridgeTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a test'**
+  String get bridgeTest;
+
+  /// No description provided for @bridgeTesting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the other phone…'**
+  String get bridgeTesting;
+
+  /// No description provided for @bridgeTestNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows a test alert on the other phone, the way a code would arrive.'**
+  String get bridgeTestNote;
+
+  /// No description provided for @bridgeTestArrived.
+  ///
+  /// In en, this message translates to:
+  /// **'The test arrived. The other phone shows it now.'**
+  String get bridgeTestArrived;
+
+  /// No description provided for @bridgeTestSent.
+  ///
+  /// In en, this message translates to:
+  /// **'The test is on the server, but the other phone has not picked it up yet. While its screen is off that can take minutes; it shows as soon as the screen turns on.'**
+  String get bridgeTestSent;
+
+  /// No description provided for @bridgeTestOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'The test was not sent: the server cannot be reached.'**
+  String get bridgeTestOffline;
+
   /// No description provided for @bridgeWhatGoes.
   ///
   /// In en, this message translates to:

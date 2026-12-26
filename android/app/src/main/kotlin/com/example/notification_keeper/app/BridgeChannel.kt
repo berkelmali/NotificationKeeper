@@ -46,6 +46,16 @@ class BridgeChannel(private val activity: Activity, private val scope: Coroutine
                 bridge.sync()
                 pairing.checkIn()
             }
+            // Takes as long as the other phone does, up to a minute.
+            "test" -> scope.launch(Dispatchers.IO) {
+                val outcome = try {
+                    bridge.courier.test()
+                } catch (e: Exception) {
+                    Log.w(TAG, "Not tested: ${e.message}")
+                    null
+                }
+                withContext(Dispatchers.Main) { if (outcome != null) result.success(outcome.name) else result.error("FAILED", null, null) }
+            }
             "choice" -> result.success(bridge.store.choice.toMap())
             "choose" -> {
                 val before = bridge.store.choice

@@ -129,6 +129,7 @@
         case 'sms': return { ...common, title: text(json.from), text: text(json.text), code: text(json.code) };
         case 'call': return ['RINGING', 'MISSED', 'ANSWERED'].includes(json.state) ? { ...common, title: text(json.who), state: json.state } : null;
         case 'battery': return Number.isFinite(json.percent) ? { ...common, percent: json.percent } : null;
+        case 'test': return common;
         default: return null;
       }
     } catch {

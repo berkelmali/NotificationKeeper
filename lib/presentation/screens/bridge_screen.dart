@@ -47,6 +47,8 @@ class _BridgeScreenState extends State<BridgeScreen> {
   bool _alertsAllowed = true;
   bool _offline = false;
   bool _busy = false;
+  bool _testing = false;
+  BridgeTest? _tested;
 
   /// An answer that a later question has overtaken is not shown.
   int _asked = 0;
@@ -164,6 +166,29 @@ class _BridgeScreenState extends State<BridgeScreen> {
       if (!mounted) return;
       setState(() => _choice = before);
       _say(AppLocalizations.of(context)!.bridgeFailed);
+    }
+  }
+
+  /// Takes as long as the other phone does. Meanwhile the screen is there for everything else.
+  Future<void> _test() async {
+    setState(() {
+      _testing = true;
+      _tested = null;
+    });
+    BridgeTest? outcome;
+    try {
+      outcome = await _bridge.test();
+    } on BridgeException {
+      if (mounted) _say(AppLocalizations.of(context)!.bridgeFailed);
+    }
+    if (!mounted) return;
+    setState(() {
+      _testing = false;
+      _tested = outcome;
+    });
+    if (outcome == BridgeTest.ended) {
+      _say(AppLocalizations.of(context)!.bridgeEnded);
+      await _refresh();
     }
   }
 
@@ -388,6 +413,30 @@ class _BridgeScreenState extends State<BridgeScreen> {
       if (state.isIdle) ...[
         const SizedBox(height: Space.md),
         _Note(icon: Icons.sync_problem_rounded, text: l10n.bridgeIdle),
+      ],
+      if (self.sends && (peer?.receives ?? true)) ...[
+        const SizedBox(height: Space.md),
+        FilledButton.tonalIcon(
+          onPressed: _testing || _busy ? null : _test,
+          icon: _testing
+              ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.send_rounded),
+          label: Text(_testing ? l10n.bridgeTesting : l10n.bridgeTest),
+        ),
+        const SizedBox(height: Space.sm),
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            switch (_tested) {
+              BridgeTest.arrived => l10n.bridgeTestArrived,
+              BridgeTest.sent => l10n.bridgeTestSent,
+              BridgeTest.offline => l10n.bridgeTestOffline,
+              BridgeTest.ended || null => l10n.bridgeTestNote,
+            },
+            style: context.text.bodySmall?.copyWith(color: cs.onSurfaceVariant, height: 1.5),
+            textAlign: TextAlign.center,
+          ),
+        ),
       ],
       if (needed.isNotEmpty || alerts) ...[
         SectionHeader(title: l10n.bridgePermissions),

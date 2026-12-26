@@ -1,6 +1,7 @@
 package com.example.notification_keeper.bridge
 
 import android.Manifest
+import android.app.AlarmManager
 import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
@@ -10,6 +11,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.BatteryManager
 import android.os.Looper
+import android.os.PowerManager
 import android.os.UserHandle
 import android.service.notification.StatusBarNotification
 import android.telephony.TelephonyManager
@@ -27,6 +29,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -196,6 +199,115 @@ class BridgeTest {
         arrives(RemoteEvent.LowBattery(14, now))
         assertTrue(alerts.single().title().let { "Evdeki Cihaz" in it && "14" in it })
         assertTrue(rows.isEmpty())
+    }
+
+    @Test
+    fun `a test sounds as a code does and is not kept`() {
+        arrives(RemoteEvent.Test(now))
+        assertEquals("bridge_codes", alerts.single().channelId)
+        assertTrue(alerts.single().text(), "Evdeki Cihaz" in alerts.single().text())
+        assertTrue(rows.isEmpty())
+    }
+
+    @Test
+    fun `a long silence is told once, and again after the phone was heard`() = runBlocking {
+        suspend fun beat(silentFor: Long): Int {
+            server.silentFor = silentFor
+            bridge.heartbeat()
+            return alerts.size
+        }
+        val hour = 3_600_000L
+        assertEquals(0, beat(hour - 60_000))
+        assertEquals(1, beat(hour + 60_000))
+        assertTrue(alerts.single().title(), "Evdeki Cihaz" in alerts.single().title())
+        context.getSystemService(NotificationManager::class.java).cancelAll()
+        assertEquals("said already", 0, beat(5 * hour))
+        assertEquals(0, beat(1_000))
+        assertEquals(1, beat(2 * hour))
+        assertEquals("it is back", 0, beat(1_000))
+
+        // Without a connection this phone cannot know.
+        server.offline = true
+        server.silentFor = 5 * hour
+        assertThrows(BridgeServer.Unreachable::class.java) { runBlocking { bridge.heartbeat() } }
+        assertEquals(0, alerts.size)
+        server.offline = false
+
+        // What it sends is a sign of life too.
+        store.heardAt = System.currentTimeMillis() - 60_000
+        assertEquals(0, beat(5 * hour))
+        store.heardAt = 0
+        // An iPhone has nothing to send, and is not missed.
+        store.peer = store.peer!!.copy(sends = false, at = Long.MAX_VALUE)
+        assertEquals(0, beat(5 * hour))
+    }
+
+    @Test
+    fun `a pair that ends on the other phone is told, and the service stops`() = runBlocking {
+        val service = ComponentName(context, BridgeService::class.java)
+        other.pairing.leave()
+        assertFalse(bridge.heartbeat().let { bridge.pairing.isPaired })
+        assertTrue(alerts.single().text(), "Evdeki Cihaz" in alerts.single().text())
+        assertEquals(service, shadowOf(context).nextStoppedService.component)
+        assertFalse(store.saidSilent)
+        bridge.pairing.state()
+        assertEquals("told once", 1, alerts.size)
+    }
+
+    @Test
+    fun `a phone that lies still checks in all the same, for as long as it is paired`() = runBlocking {
+        val alarms = shadowOf(context.getSystemService(AlarmManager::class.java))
+        fun checkIns() = server.calls.count { it == "offer check_in" }
+        bridge.sync()
+        assertEquals(1, alarms.scheduledAlarms.size)
+        assertTrue(alarms.scheduledAlarms.single().isAllowWhileIdle)
+        val before = checkIns()
+        HeartbeatReceiver().onReceive(context, Intent())
+        val until = System.currentTimeMillis() + 5_000
+        while (checkIns() == before && System.currentTimeMillis() < until) Thread.sleep(20)
+        assertEquals(before + 1, checkIns())
+        Thread.sleep(200)
+        HeartbeatReceiver().onReceive(context, Intent())
+        Thread.sleep(300)
+        assertEquals("one was only just", before + 1, checkIns())
+        bridge.pairing.leave()
+        bridge.sync()
+        assertTrue(alarms.scheduledAlarms.isEmpty())
+    }
+
+    @Test
+    fun `ending it here is no news`() = runBlocking {
+        bridge.pairing.leave()
+        bridge.heartbeat()
+        assertTrue(alerts.isEmpty())
+    }
+
+    @Test
+    fun `what waits is fetched the moment the screen turns on, and every few seconds while it is`() = runBlocking {
+        val power = shadowOf(context.getSystemService(PowerManager::class.java))
+        power.turnScreenOn(false)
+        store.describe { it.copy(sends = false) }
+        val running = Robolectric.buildService(BridgeService::class.java).create().startCommand(0, 1)
+        shadowOf(Looper.getMainLooper()).idle()
+        Thread.sleep(300)
+        suspend fun arrivesWithin(ms: Long): Boolean {
+            other.courier.put(RemoteEvent.Sms("com.sms", "Banka", "Kod 4821", System.currentTimeMillis()))
+            other.courier.deliver()
+            val until = System.currentTimeMillis() + ms
+            while (System.currentTimeMillis() < until) {
+                if (server.events.isEmpty()) return true
+                Thread.sleep(20)
+            }
+            return false
+        }
+        assertFalse("the screen is off", arrivesWithin(1_000))
+        power.turnScreenOn(true)
+        context.sendBroadcast(Intent(Intent.ACTION_SCREEN_ON))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(arrivesWithin(2_000))
+        assertTrue(arrivesWithin(7_000))
+        running.destroy()
+        Unit
     }
 
     // --- No loop ---

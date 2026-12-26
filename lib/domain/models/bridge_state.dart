@@ -150,5 +150,18 @@ class BridgeChoice {
       );
 }
 
+/// What came of a test (see Courier.kt).
+enum BridgeTest {
+  /// The other phone has it.
+  arrived,
+
+  /// The server has it. The other phone has not asked for it yet.
+  sent,
+  offline,
+
+  /// The phones are no longer paired.
+  ended,
+}
+
 /// What the bridge needs the owner's leave for (see Permissions.kt).
 enum BridgePermission { sms, calls, contacts, battery }

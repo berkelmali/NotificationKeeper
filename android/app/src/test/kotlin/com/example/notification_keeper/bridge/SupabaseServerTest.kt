@@ -18,6 +18,17 @@ import kotlin.concurrent.thread
 /** Signing in, staying signed in, and telling "not now" from "no". */
 @RunWith(RobolectricTestRunner::class)
 class SupabaseServerTest {
+    @Test
+    fun `whether something still waits is only read`() {
+        var there = """[{"id":"x"}]"""
+        answer = { if (it.path.startsWith("/auth/")) session(++signIns) else 200 to there }
+        assertTrue(runBlocking { phone.server.isWaiting("x") })
+        there = "[]"
+        assertFalse(runBlocking { phone.server.isWaiting("x") })
+        assertEquals("/rest/v1/events?select=id&id=eq.x", requests.last().path)
+        assertEquals("", requests.last().body)
+    }
+
     private class Request(val path: String, val headers: Map<String, String>, val body: String)
 
     private val socket = ServerSocket(0, 50, InetAddress.getLoopbackAddress())

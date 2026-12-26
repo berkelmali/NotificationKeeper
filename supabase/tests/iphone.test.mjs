@@ -291,6 +291,15 @@ test('what became of a call takes the place of its ringing', async () => {
   assert.equal((await push())[0].title, 'Diğer telefon: Pil %14');
 });
 
+test('a test says that it is one', async () => {
+  const b = await database();
+  const { home, mine, key } = await pairUp(b);
+  const { push } = await worker(mine);
+  await home.send(key, { kind: 'test', at: Date.now() });
+  const [shown] = await push();
+  assert.deepEqual([shown.title, shown.body], ['Köprü çalışıyor', 'Diğer telefon bir deneme gönderdi. Bir kod da böyle gelir.']);
+});
+
 test('both languages say the same things', async () => {
   const self = { navigator: { language: 'en' } };
   vm.runInNewContext(await readFile(page('words.js'), 'utf8'), { self, navigator: self.navigator });

@@ -1,6 +1,8 @@
 package com.example.notification_keeper.bridge
 
 import com.example.notification_keeper.bridge.RemoteEvent.Call.State
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -31,6 +33,7 @@ class CourierTest {
             RemoteEvent.Call("com.phone", "Annem", State.RINGING, 8),
             RemoteEvent.Call("com.phone", null, State.MISSED, 8),
             RemoteEvent.LowBattery(14, 9),
+            RemoteEvent.Test(10),
         )
         for (event in events) {
             home.now++
@@ -77,6 +80,28 @@ class CourierTest {
         assertEquals(1, server.woken.size)
         away.courier.fetch()
         assertEquals(listOf(code), away.inbox)
+    }
+
+    @Test
+    fun `a test says whether the other phone has it`() = runBlocking {
+        val arriving = async { home.courier.test() }
+        while (server.events.isEmpty()) delay(10)
+        away.courier.fetch()
+        assertEquals(Courier.Outcome.ARRIVED, arriving.await())
+        assertEquals(listOf(RemoteEvent.Test(home.now)), away.inbox)
+
+        assertEquals("nobody asks for it", Courier.Outcome.SENT, home.courier.test(patience = 50))
+        server.events.clear()
+
+        server.offline = true
+        assertEquals(Courier.Outcome.OFFLINE, home.courier.test())
+        server.offline = false
+        home.courier.deliver()
+        assertTrue("it does not come after all, tomorrow", server.events.isEmpty())
+
+        away.pairing.leave()
+        assertEquals(Courier.Outcome.ENDED, home.courier.test())
+        assertFalse(home.pairing.isPaired)
     }
 
     @Test
