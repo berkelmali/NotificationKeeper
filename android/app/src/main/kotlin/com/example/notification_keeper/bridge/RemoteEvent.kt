@@ -1,5 +1,7 @@
 package com.example.notification_keeper.bridge
 
+import androidx.core.app.NotificationCompat
+import com.example.notification_keeper.service.CodeExtractor
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -31,10 +33,16 @@ sealed class RemoteEvent {
     /** That phone is about to go out. */
     data class LowBattery(val percent: Int, override val at: Long) : RemoteEvent()
 
+    /**
+     * With the one-time code in it, for a receiver that cannot find it by itself: the
+     * page for the iPhone (tools/bridge_iphone). The app looks again, by its own rules.
+     */
     fun toJson(): JSONObject = when (this) {
         is Note -> json("note").put("app", app).put("label", label.short()).put("title", title.short())
             .put("text", text?.take(TEXT)).put("who", who.short()).put("category", category.short())
+            .put("code", if (category == NotificationCompat.CATEGORY_CALL) null else CodeExtractor.extract(title, text))
         is Sms -> json("sms").put("app", app).put("from", from.short()).put("text", text.take(TEXT))
+            .put("code", CodeExtractor.extract(from, text))
         is Call -> json("call").put("app", app).put("who", who.short()).put("state", state.name)
         is LowBattery -> json("battery").put("percent", percent)
     }

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Only its own files. app.js narrows "https:" down to the one server of config.js before it connects to anything. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https: http://localhost:*; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Device Bridge</title>
+<meta name="theme-color" content="#fbf8ff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#13131a" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-title" content="NK Bridge">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="app.webmanifest">
+<style>
+  :root { color-scheme: light dark; --bg:#fbf8ff; --panel:#f1edf8; --text:#1b1b21; --soft:#55535f; --line:#75737f; --accent:#4b43c4; --on-accent:#fff; --code:#e3dfff; --warn:#8a4b00; --danger:#b3261e }
+  @media (prefers-color-scheme: dark) { :root { --bg:#13131a; --panel:#1f1f28; --text:#e6e1ec; --soft:#c0bcca; --line:#8e8b99; --accent:#c3c0ff; --on-accent:#1d1470; --code:#332e7a; --warn:#ffb871; --danger:#ffb4ab } }
+  * { box-sizing:border-box }
+  [hidden] { display:none !important }
+  body { margin:0 auto; max-width:40rem; padding:calc(env(safe-area-inset-top) + 1rem) max(1rem, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 1.5rem) max(1rem, env(safe-area-inset-left)); background:var(--bg); color:var(--text); font:1rem/1.5 system-ui, sans-serif; overflow-wrap:anywhere }
+  h1 { font-size:1.75rem; line-height:1.2; margin:.5rem 0 1rem } h2 { font-size:1.15rem; margin:0 }
+  p { margin:0 }
+  .card { display:grid; gap:.75rem; background:var(--panel); border-radius:1.25rem; padding:1rem; margin:0 0 .75rem }
+  .soft { color:var(--soft) } .small { font-size:.875rem } .warn { color:var(--warn); font-weight:600 } .center { text-align:center }
+  label { display:grid; gap:.35rem; font-weight:600 }
+  /* 16px and more, or the iPhone zooms in on a field that is tapped. */
+  button, input { font:inherit; color:inherit; min-height:2.75rem; border-radius:.75rem; border:1px solid var(--line); background:var(--bg); padding:.4rem .9rem; width:100% }
+  button { cursor:pointer; font-weight:600 } button:disabled { opacity:.6; cursor:default }
+  button.main { background:var(--accent); color:var(--on-accent); border-color:var(--accent) }
+  button.danger { color:var(--danger) }
+  button.code { background:var(--code); border-color:transparent; font-variant-numeric:tabular-nums }
+  :focus-visible { outline:3px solid var(--accent); outline-offset:2px }
+  .digits { font-size:clamp(2.25rem, 13vw, 3.5rem); font-weight:700; letter-spacing:.08em; font-variant-numeric:tabular-nums; color:var(--accent); text-align:center; line-height:1.2 }
+  #code { font-size:1.5rem; letter-spacing:.3em; font-variant-numeric:tabular-nums }
+  #events { list-style:none; margin:0; padding:0 }
+  #events p.text { white-space:pre-wrap }
+  .shown { outline:3px solid var(--accent) }
+</style>
+</head>
+<body>
+<h1 id="title"></h1>
+<p id="status" role="status" class="card warn" hidden></p>
+<main id="main"></main>
+<section id="arrived" hidden>
+  <ul id="events"></ul>
+  <button id="clear" class="danger"></button>
+</section>
+<p id="privacy" class="soft small" style="margin-top:1rem"></p>
+<!-- A missing config.js is not an error: the page then says that it is not set up. -->
+<script src="config.js"></script>
+<script src="words.js"></script>
+<script src="bridge.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

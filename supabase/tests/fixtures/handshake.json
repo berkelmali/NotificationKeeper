@@ -1,0 +1,17 @@
+{
+  "about": "One pairing, for the Kotlin side and the page for the iPhone to come to the same (HandshakeFixtureTest.kt, iphone.test.mjs). These keys are used nowhere.",
+  "pairId": "a1037535-e6ad-47b3-9a06-c6b0fa265cb7",
+  "offerPrivate": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQggXkcT8zXyro7YI8nusMpyDW3shRLZxWcuBm9Ow9pJiGhRANCAARK9lii4KZjJtfP7jS6thhQ7dxkyh7q1a9yVZ9w7BLpmtdD7F/2O5aNtpFii48+FXYXKwsOkmbq/FGTxqevr2Cy",
+  "offerKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAESvZYouCmYybXz+40urYYUO3cZMoe6tWvclWfcOwS6ZrXQ+xf9juWjbaRYouPPhV2FysLDpJm6vxRk8anr69gsg==",
+  "offerNonce": "nJ2Z4rD2XGcHTZPqOP3xtGdUq7AfrQZzwmXdf3L1Bz0=",
+  "joinPrivate": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg51GuWfFa2ZNJ5ZmcaZiTLrzBUwTo0e6W3oo9Jhqurf+hRANCAATQI/hBakt+lm75soYxHjh8DgUYNDEe4vGS3UyCEDAIXougeZYaOQGZ/0F7JiKXqnR2tFEz/BHZxQcFYpy/SDUN",
+  "joinKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE0CP4QWpLfpZu+bKGMR44fA4FGDQxHuLxkt1MghAwCF6LoHmWGjkBmf9BeyYil6p0drRRM/wR2cUHBWKcv0g1DQ==",
+  "joinNonce": "u4i2TtdUlmdBoIFZop1fxuZool6kUQLeKtdNgEDRM+I=",
+  "commitment": "AwTyMuR9rEBLJeTmzsTmkCjxY3+3uYalpg7R0m9RVoM=",
+  "number": "022616",
+  "offerToJoin": "HK/dGsXkG69abyCZ8yWb8/TjNSb+GoV9Eprs4hnKTVY=",
+  "joinToOffer": "WogK2ANxp3wffc1Fi7YJbWjfwWJOZxCmPlg8Ic7e/MA=",
+  "eventId": "6cd1d3fe-1b72-45b5-b926-413456a7511d",
+  "text": "Doğrulama kodunuz: 482913 🔑",
+  "fromAndroid": "1.9NvFPowrdXqkVqJ+d7C/dlrWQ/tERBN3Q1kHhiPC4Xb7TmLyr6Ji0RK7+kVCw29TaazfQORigKhSyS6HFDP8z7xoRFURroMZYMDuJw4tChFA9c0hwPfYOvbHqWjbKkwYl/zQSy1tiSJvljWr8ovpBtl2hpPiBHHjMeTLtY8T9+xD9wwjpYavRlI7lcb636/IN/5SUjPwAuHI6GYQA5Tpv0ZCg53E/eyHDjJR2cRQWAiEYuRlz4hRg6I5FRRKN7aPbzFTDp98/YKcDGmxJbbbo/l0tYigbLdSwqqc/E9F/3dlMyB6U/wqkEtXSXLHM8ejW6F0yBosUgjvfHlFg98ztXxg73tIZzEvfB1GYgWjdgsxLsOm1xReURzdVmA="
+}

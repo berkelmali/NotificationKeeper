@@ -2,7 +2,9 @@
 // API as the app uses. For tests and the emulator only; everything is gone when
 // it stops.
 //   npm run serve          then http://localhost:54321, from the emulator http://10.0.2.2:54321
+// The page for the iPhone is at http://localhost:54321/iphone/, for any browser here.
 import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 import { open } from './database.mjs';
 
@@ -34,7 +36,26 @@ async function answer(path, body, token) {
   return [200, await bridge.rpc(access.get(token), name, body)];
 }
 
+const types = { html: 'text/html', js: 'text/javascript', webmanifest: 'application/manifest+json', png: 'image/png' };
+
+/** The page of tools/bridge_iphone, set up for this server. */
+async function page(name) {
+  const file = name || 'index.html';
+  if (!/^[a-z0-9-]+\.[a-z]+$/.test(file)) return [404, 'text/plain', ''];
+  if (file === 'config.js') return [200, types.js, `self.BRIDGE_CONFIG = ${JSON.stringify({ url: `http://localhost:${port}`, key: 'key', push: '' })};`];
+  try {
+    return [200, types[file.split('.').pop()] ?? 'text/plain', await readFile(new URL(`../../tools/bridge_iphone/${file}`, import.meta.url))];
+  } catch {
+    return [404, 'text/plain', ''];
+  }
+}
+
 createServer(async (request, response) => {
+  const asked = request.method === 'GET' && new URL(request.url, 'http://localhost').pathname.match(/^\/iphone\/(.*)$/);
+  if (asked) {
+    const [status, type, content] = await page(asked[1]);
+    return response.writeHead(status, { 'content-type': type, 'cache-control': 'no-store' }).end(content);
+  }
   let text = '';
   for await (const chunk of request) text += chunk;
   let result;

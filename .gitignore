@@ -122,5 +122,6 @@ desktop.ini
 # -----------------------------------------------------------------------------
 node_modules/
 **/android/bridge.properties
+/tools/bridge_iphone/config.js
 supabase/.temp/
 supabase/.branches/

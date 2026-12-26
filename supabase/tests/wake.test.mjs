@@ -81,3 +81,52 @@ test('no phone can ask where another one is reached', async () => {
     await refused(b.rpc(user, 'forget_push_token', { token: 't' }));
   }
 });
+
+// --- An iPhone, over Web Push ---
+
+const { privateKey: pushKey, publicKey: pushPublic } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+const WEB_PUSH_KEY = JSON.stringify(pushKey.export({ format: 'jwk' }));
+
+test('an iPhone is woken over Web Push, and told nothing either', async () => {
+  const b = await open();
+  const { home, away } = await paired(b);
+  await b.rpc(away, 'check_in', { push_token: 'web:https://web.push.apple.com/QAbc' });
+  const { calls, run } = setUp(b, { user: home, env: { WEB_PUSH_KEY }, push: () => [201, {}] });
+  assert.deepEqual(await run(), [200, 'woken']);
+
+  const push = calls.at(-1);
+  assert.equal(push.url, 'https://web.push.apple.com/QAbc');
+  assert.equal(push.body, undefined);
+  const [, token, key] = push.headers.authorization.match(/^vapid t=(\S+), k=(\S+)$/);
+  const [head, claims, signature] = token.split('.');
+  assert.ok(verify('sha256', Buffer.from(`${head}.${claims}`), { key: pushPublic, dsaEncoding: 'ieee-p1363' }, Buffer.from(signature, 'base64url')));
+  const { aud, exp, sub } = JSON.parse(Buffer.from(claims, 'base64url'));
+  assert.deepEqual([aud, sub], ['https://web.push.apple.com', 'https://x.supabase.co']);
+  assert.ok(exp > Date.now() / 1000 && exp < Date.now() / 1000 + 24 * 3600, 'Apple takes no more than a day');
+  // The point the page subscribed with: 0x04, x, y.
+  const { x, y } = pushPublic.export({ format: 'jwk' });
+  assert.equal(key, Buffer.concat([Buffer.from([4]), Buffer.from(x, 'base64url'), Buffer.from(y, 'base64url')]).toString('base64url'));
+});
+
+test('an address that is no push service is not called, whatever a phone says', async () => {
+  const b = await open();
+  const { home, away } = await paired(b);
+  for (const address of ['https://example.com/', 'http://web.push.apple.com/x', 'https://web.push.apple.com.example.com/', 'https://web.push.apple.com:8443/', 'https://x@example.com/web.push.apple.com', 'nonsense']) {
+    await b.rpc(away, 'check_in', { push_token: `web:${address}` });
+    const { calls, run } = setUp(b, { user: home, env: { WEB_PUSH_KEY } });
+    assert.deepEqual(await run(), [200, 'no_token'], address);
+    assert.ok(calls.every((c) => c.url.startsWith('https://x.supabase.co/')), address);
+  }
+});
+
+test('an iPhone that took its permission back is forgotten; without the key nobody is called', async () => {
+  const b = await open();
+  const { home, away } = await paired(b);
+  const token = 'web:https://web.push.apple.com/old';
+  await b.rpc(away, 'check_in', { push_token: token });
+  assert.deepEqual(await setUp(b, { user: home, env: { FCM_SERVICE_ACCOUNT: account('d@x') } }).run(), [200, 'not_set_up']);
+  assert.deepEqual(await setUp(b, { user: home, env: { WEB_PUSH_KEY }, push: () => [500, {}] }).run(), [503, 'busy']);
+  assert.equal((await b.asServer('peer_push_token', { phone: home })).token, token);
+  assert.deepEqual(await setUp(b, { user: home, env: { WEB_PUSH_KEY }, push: () => [410, {}] }).run(), [200, 'no_token']);
+  assert.equal((await b.asServer('peer_push_token', { phone: home })).token, null);
+});
