@@ -1,9 +1,15 @@
 package com.example.notification_keeper.data.entity
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
-@Entity(tableName = "notifications")
+@Entity(
+    tableName = "notifications",
+    // The archive is read by time, and for every message that arrives the
+    // listener looks up what its app said at that moment.
+    indices = [Index("timestamp"), Index("packageName", "timestamp")]
+)
 data class NotificationEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val packageName: String,
@@ -34,5 +40,20 @@ data class NotificationEntity(
     // --- New feature B: Code Shredder ---
     // true once the auto-shred pass has wiped the verification code out of this
     // row (extractedCode nulled, digits in title/content replaced with bullets).
-    val codeShredded: Boolean = false
+    val codeShredded: Boolean = false,
+    // The phone's owner wrote this one, answering from the notification.
+    val isOwn: Boolean = false,
+    // What the message said before its sender edited it (see EditHistory). Null
+    // for one that never changed.
+    val earlierText: String? = null,
+    // The app's own copy of a video, a voice message or a document that came with
+    // it, its type and the name it had. A photo is under imagePath; one taken
+    // from the chat app's folder has its name here as well.
+    val attachmentPath: String? = null,
+    val attachmentType: String? = null,
+    val attachmentName: String? = null,
+    // When the user wants to be reminded of it.
+    val remindAt: Long? = null,
+    // When the digest it was held back for was given; 0 while it still waits.
+    val digestAt: Long? = null
 )

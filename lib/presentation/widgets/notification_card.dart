@@ -1,22 +1,28 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../domain/models/notification_model.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../providers/app_registry.dart';
 import '../theme/app_tokens.dart';
+import '../util/reminder.dart';
 import 'app_icon_widget.dart';
+import 'kept_file_tile.dart';
+import 'kept_picture.dart';
 
 /// One notification in the archive, as a list row: the app's icon, the title
 /// and time on one line, two lines of text, then the app's name and what is
 /// special about it - deleted by its sender, a code, a tag - each said in
 /// words, never by colour alone. Unread rows are bold with a dot. Swipe left
-/// to delete (with undo); long-press copies the text.
+/// to delete (with undo), right to star.
 class NotificationCard extends StatelessWidget {
   final NotificationModel notification;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final VoidCallback? onDismissed;
+
+  /// A swipe to the right.
+  final VoidCallback? onStarred;
+  final bool picked;
   final int index;
 
   const NotificationCard({
@@ -25,6 +31,8 @@ class NotificationCard extends StatelessWidget {
     this.onTap,
     this.onLongPress,
     this.onDismissed,
+    this.onStarred,
+    this.picked = false,
     this.index = 0,
   });
 
@@ -47,7 +55,8 @@ class NotificationCard extends StatelessWidget {
     final locale = Localizations.localeOf(context).toString();
     final time = relativeTime(l10n, locale, DateTime.fromMillisecondsSinceEpoch(n.timestamp), DateTime.now());
     final appName = context.appLabel(n.packageName);
-    final code = n.isOtp && !n.codeShredded ? n.extractedCode : null;
+    final code = n.codeToCopy;
+    final text = (n.content ?? '').trim();
 
     final badges = <Widget>[
       if (n.isRecalled)
@@ -56,6 +65,13 @@ class NotificationCard extends StatelessWidget {
           label: l10n.recalledBadge,
           background: tokens.recalledContainer,
           foreground: tokens.onRecalledContainer,
+        ),
+      if (n.isEdited)
+        _Badge(
+          icon: Icons.edit_rounded,
+          label: l10n.editedBadge,
+          background: cs.surfaceContainerHighest,
+          foreground: cs.onSurfaceVariant,
         ),
       if (code != null)
         _Badge(
@@ -72,6 +88,13 @@ class NotificationCard extends StatelessWidget {
           background: cs.surfaceContainerHighest,
           foreground: cs.onSurfaceVariant,
         ),
+      if (n.remindAt case final at?)
+        _Badge(
+          icon: Icons.alarm_rounded,
+          label: reminderLabel(DateTime.fromMillisecondsSinceEpoch(at), locale),
+          background: cs.primaryContainer,
+          foreground: cs.onPrimaryContainer,
+        ),
       if (n.tagList.isNotEmpty)
         _Badge(
           icon: Icons.label_outline_rounded,
@@ -83,7 +106,8 @@ class NotificationCard extends StatelessWidget {
 
     Widget row = MergeSemantics(
       child: Material(
-        type: MaterialType.transparency,
+        type: picked ? MaterialType.canvas : MaterialType.transparency,
+        color: picked ? cs.secondaryContainer.withValues(alpha: 0.6) : null,
         child: InkWell(
           onTap: onTap,
           onLongPress: onLongPress,
@@ -92,7 +116,14 @@ class NotificationCard extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                AppIconWidget(packageName: n.packageName, appName: appName, size: 40),
+                if (picked)
+                  CircleAvatar(
+                    radius: 20,
+                    backgroundColor: cs.primary,
+                    child: Icon(Icons.check_rounded, color: cs.onPrimary, semanticLabel: l10n.pickedLabel),
+                  )
+                else
+                  AppIconWidget(packageName: n.packageName, appName: appName, size: 40),
                 const SizedBox(width: Space.lg),
                 Expanded(
                   child: Column(
@@ -134,10 +165,10 @@ class NotificationCard extends StatelessWidget {
                             ),
                         ],
                       ),
-                      if ((n.content ?? '').trim().isNotEmpty) ...[
+                      if (text.isNotEmpty) ...[
                         const SizedBox(height: 2),
                         Text(
-                          n.content!.trim(),
+                          n.isOwn ? l10n.chatYou(text) : text,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: context.text.bodyMedium?.copyWith(
@@ -147,17 +178,11 @@ class NotificationCard extends StatelessWidget {
                       ],
                       if (n.hasImage) ...[
                         const SizedBox(height: Space.sm),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(Radii.md),
-                          child: Image.file(
-                            File(n.imagePath!),
-                            height: 96,
-                            width: double.infinity,
-                            fit: BoxFit.cover,
-                            cacheWidth: 720,
-                            errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
-                          ),
-                        ),
+                        KeptPicture(notification: n, height: 96),
+                      ],
+                      if (n.hasFile && !(n.isVideo && n.hasImage)) ...[
+                        const SizedBox(height: Space.sm),
+                        KeptFileTile(notification: n),
                       ],
                       const SizedBox(height: Space.sm),
                       Wrap(
@@ -182,9 +207,24 @@ class NotificationCard extends StatelessWidget {
     if (onDismissed != null) {
       row = Dismissible(
         key: Key('notification_${n.id}'),
-        direction: DismissDirection.endToStart,
+        direction: onStarred == null ? DismissDirection.endToStart : DismissDirection.horizontal,
+        // A star leaves the row where it is.
+        confirmDismiss: (direction) async {
+          if (direction == DismissDirection.endToStart) return true;
+          onStarred?.call();
+          return false;
+        },
         onDismissed: (_) => onDismissed?.call(),
         background: Container(
+          color: cs.primaryContainer,
+          alignment: Alignment.centerLeft,
+          padding: const EdgeInsets.only(left: Space.xl),
+          child: Icon(
+            n.isStarred ? Icons.star_outline_rounded : Icons.star_rounded,
+            color: cs.onPrimaryContainer,
+          ),
+        ),
+        secondaryBackground: Container(
           color: cs.errorContainer,
           alignment: Alignment.centerRight,
           padding: const EdgeInsets.only(right: Space.xl),
@@ -260,11 +300,24 @@ class _EntryAnimation extends StatefulWidget {
 }
 
 class _EntryAnimationState extends State<_EntryAnimation> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 320),
-  );
-  late final Animation<double> _curve = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
+  static const int _length = 320;
+
+  late final AnimationController _controller;
+  late final Animation<double> _curve;
+
+  @override
+  void initState() {
+    super.initState();
+    // Stagger only the first screenful; anything further down appears as it is
+    // scrolled to, with no extra wait. The wait is part of the animation, so
+    // nothing is left running when the row is gone before its turn.
+    final wait = 40 * widget.index.clamp(0, 8);
+    _controller = AnimationController(vsync: this, duration: Duration(milliseconds: wait + _length));
+    _curve = CurvedAnimation(
+      parent: _controller,
+      curve: Interval(wait / (wait + _length), 1, curve: Curves.easeOutCubic),
+    );
+  }
 
   @override
   void didChangeDependencies() {
@@ -273,14 +326,9 @@ class _EntryAnimationState extends State<_EntryAnimation> with SingleTickerProvi
     final firstTime = _EntryAnimation._played.add(widget.id);
     if (!firstTime || MediaQuery.of(context).disableAnimations) {
       _controller.value = 1;
-      return;
+    } else {
+      _controller.forward();
     }
-    // Stagger only the first screenful; anything further down appears as it
-    // is scrolled to, with no extra wait.
-    final delay = Duration(milliseconds: 40 * widget.index.clamp(0, 8));
-    Future.delayed(delay, () {
-      if (mounted) _controller.forward();
-    });
   }
 
   @override

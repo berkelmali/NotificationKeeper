@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A long press on the app's icon. Each leads to a place in the app (OpenRequest). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="search"
+        android:icon="@drawable/ic_shortcut_search"
+        android:shortcutShortLabel="@string/shortcut_search">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.example.notification_keeper.app"
+            android:targetClass="com.example.notification_keeper.app.MainActivity">
+            <extra android:name="open_place" android:value="search" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="deleted"
+        android:icon="@drawable/ic_shortcut_deleted"
+        android:shortcutShortLabel="@string/shortcut_deleted">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.example.notification_keeper.app"
+            android:targetClass="com.example.notification_keeper.app.MainActivity">
+            <extra android:name="open_place" android:value="deleted" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="gallery"
+        android:icon="@drawable/ic_shortcut_gallery"
+        android:shortcutShortLabel="@string/shortcut_gallery">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.example.notification_keeper.app"
+            android:targetClass="com.example.notification_keeper.app.MainActivity">
+            <extra android:name="open_place" android:value="gallery" />
+        </intent>
+    </shortcut>
+</shortcuts>

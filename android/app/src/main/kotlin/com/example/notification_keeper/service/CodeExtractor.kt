@@ -22,18 +22,38 @@ object CodeExtractor {
      */
     private val codeWord = Regex(
         "code|c[oó]digo|codice|\\bkod|код|\\botp\\b|passcode|password|\\bpin\\b|verif|one[- ]time|\\b2fa\\b|" +
-            "sifre|parola|dogrulama|tek kullanimlik"
+            "sifre|parola|dogrulama|tek kullanimlik|rakamlari(?:ni)? gir|\\bonay numara"
     )
+
+    /**
+     * A code or number that is not for signing in: "iade kodu", "posta kodu",
+     * "promo code". It is told by the word before. Taking one for a password
+     * would let the code shredder destroy a number that is still needed.
+     */
+    private val otherCode = Regex(
+        "(?:iade|gonderi|takip|kargo|barkod|posta|kampanya|indirim|kupon|hediye|davet|promosyon|referans|hata|urun|" +
+            "stok|model|musteri|abone|rezervasyon|bilet|pnr|alan|ulke|sube|servis|" +
+            "zip|post|postal|promo|promotion|discount|coupon|gift|invite|referral|reference|error|area|country|" +
+            "product|tracking|booking|bar|qr|dress|source) ?$"
+    )
+
+    /** "Müşteri numaranız 48291302", "sipariş no: 48291302" - but "onay numaranız" is a code. */
+    private val numbered = Regex("(?:\\b(\\p{L}+) )?(?:\\bno|\\bnolu|\\bnumara\\p{L}*|\\bkayd\\p{L}*) ?[:.]? ?$")
+
+    /** "2104 nolu oda", "5060'a gönder". */
+    private val numberAfter = Regex("^(?: ?(?:nolu|no'lu|numarali)\\b|['’]?[ae] (?:sms|mesaj|gonder|yaz))")
+    private val signIn = Regex("dogrulama|onay|guvenlik|giris|sifre|aktivasyon")
 
     /**
      * 4-8 digits, or 3+3 with a space or dash between. Not glued to other
      * digits through a separator: "555-1234", "+90 532", "12:30", "1.500" and
      * "04.10.2026" are not codes, nor is a group of a spaced phone number
      * ("0850 222 0 600"). A separator after a letter is fine, so the 482913 in
-     * "G-482913" counts, and so does "482913 5 dk".
+     * "G-482913" counts, and so does "482913 5 dk". One right after a letter is
+     * part of a word: "YENI2027".
      */
     private val candidate = Regex(
-        "(?<![\\d+])(?<!\\d[.,:/-])(?<!\\d{2} )(\\d{3}[ -]\\d{3}|\\d{4,8})(?!\\d)(?![.,:/-]\\d)(?! \\d{2})"
+        "(?<![\\p{L}\\d+])(?<!\\d[.,:/-])(?<!\\d{2} )(\\d{3}[ -]\\d{3}|\\d{4,8})(?!\\d)(?![.,:/-]\\d)(?! \\d{2})"
     )
 
     /** How far (in characters) a number may sit from a code word and still count. */
@@ -64,10 +84,11 @@ object CodeExtractor {
         var bestCode: String? = null
         var bestScore = Int.MAX_VALUE
         for (match in candidate.findAll(s)) {
-            if (isMoney(s, match.range)) continue
+            if (isMoney(s, match.range) || isNumbered(s, match.range)) continue
             val digits = match.value.filter(Char::isDigit)
-            var score = words.minOf { distance(it, match.range) }
-            if (score > WINDOW) continue
+            val word = words.minBy { distance(it, match.range) }
+            var score = distance(word, match.range)
+            if (score > WINDOW || otherCode.containsMatchIn(s.substring(maxOf(0, word.first - 12), word.first))) continue
             if (digits.length == 4 && digits.toInt() in 1900..2099) score += YEAR_PENALTY
             if (score < bestScore) {
                 bestScore = score
@@ -80,6 +101,12 @@ object CodeExtractor {
     private fun distance(word: IntRange, code: IntRange): Int =
         if (code.first > word.last) code.first - word.last
         else word.first - code.last + BEFORE_PENALTY
+
+    private fun isNumbered(s: String, code: IntRange): Boolean {
+        if (numberAfter.containsMatchIn(s.substring(code.last + 1, minOf(s.length, code.last + 14)))) return true
+        val before = numbered.find(s.substring(maxOf(0, code.first - 40), code.first)) ?: return false
+        return !signIn.containsMatchIn(before.groupValues[1])
+    }
 
     private fun isMoney(s: String, code: IntRange): Boolean {
         val after = s.substring(code.last + 1, minOf(s.length, code.last + 6)).trimStart()

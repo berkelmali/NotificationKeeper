@@ -1,0 +1,175 @@
+package com.example.notification_keeper.media
+
+import android.content.Context
+import com.example.notification_keeper.data.database.AppDatabase
+import com.example.notification_keeper.data.entity.NotificationEntity
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.InputStream
+
+/** Files in a chat app's folder in, copies next to their messages out. */
+@RunWith(RobolectricTestRunner::class)
+class DownloadedMediaTest {
+    private val context: Context = RuntimeEnvironment.getApplication()
+    private val dao get() = AppDatabase.getDatabase(context).notificationDao()
+
+    @After
+    fun stop() = AppDatabase.forget()
+
+    /** A folder as the chat app keeps it: paths, when each was written, and what is read again. */
+    private class Folder : MediaTree {
+        val files = LinkedHashMap<String, Long>()
+        val folders = LinkedHashMap<String, Long>().apply { put("", T0 - DAY) }
+        val read = mutableListOf<String>()
+
+        fun put(path: String, at: Long) {
+            files[path] = at
+            var folder = path
+            var added = at
+            do {
+                folder = folder.substringBeforeLast('/', "")
+                val known = folder in folders
+                folders[folder] = maxOf(folders[folder] ?: 0, added)
+                // Only the folder that something was put in says so.
+                added = if (known) 0 else at
+            } while (folder.isNotEmpty())
+        }
+
+        override val root = ""
+        override fun modified(folder: String) = folders[folder]
+        override fun open(file: String): InputStream = ByteArrayInputStream("content of $file".toByteArray())
+        override fun children(folder: String): List<MediaTree.Node> {
+            read += folder
+            fun isIn(path: String) = path.isNotEmpty() && path.substringBeforeLast('/', "") == folder
+            return folders.keys.filter(::isIn).map { MediaTree.Node(it, it.substringAfterLast('/'), true, folders[it]!!, 0) } +
+                files.keys.filter(::isIn).map { MediaTree.Node(it, it.substringAfterLast('/'), false, files[it]!!, 20) }
+        }
+    }
+
+    private fun message(text: String, at: Long, starred: Boolean = false, deleted: Boolean = false): Long = runBlocking {
+        dao.insert(
+            NotificationEntity(
+                packageName = APP, title = "Ayşe", content = text, subText = null, timestamp = T0 + at, category = "msg",
+                groupKey = null, isGroupSummary = false, messagingUser = "Ayşe", isStarred = starred,
+                recalledAt = if (deleted) T0 + at + 5_000 else null,
+            )
+        )
+    }
+
+    private fun row(id: Long) = runBlocking { dao.getById(id)!! }
+
+    @Test
+    fun `a voice message is copied, and stays when the chat app deletes its own`() = runBlocking {
+        val folder = Folder().apply { put("Voice Notes/202651/PTT-1.opus", T0 - DAY) }
+        val files = NewFiles(folder)
+        val voice = message("🎤 Sesli mesaj (0:05)", 0)
+        assertEquals("not there yet", 1, DownloadedMedia.take(context, APP, folder, files, T0 + 1_500))
+        folder.put("Voice Notes/202652/PTT-2.opus", T0 + 3_000)
+        assertEquals(0, DownloadedMedia.take(context, APP, folder, files, T0 + 5_000))
+        folder.files.clear()
+        val kept = row(voice)
+        assertEquals("content of Voice Notes/202652/PTT-2.opus", File(kept.attachmentPath!!).readText())
+        assertEquals("audio/ogg", kept.attachmentType)
+        assertEquals("PTT-2.opus", kept.attachmentName)
+    }
+
+    @Test
+    fun `one file is one message's`() = runBlocking {
+        val folder = Folder()
+        val files = NewFiles(folder)
+        val first = message("🎥 Video", 0)
+        folder.put("Video/VID-1.mp4", T0 + 1_000)
+        DownloadedMedia.take(context, APP, folder, files, T0 + 5_000)
+        val second = message("🎥 Video", 6_000)
+        DownloadedMedia.take(context, APP, folder, files, T0 + 9_000)
+        assertNotNull(row(first).attachmentPath)
+        assertNull(row(second).attachmentPath)
+        // Not even once the user threw the copy away.
+        dao.clearFiles(listOf(first))
+        DownloadedMedia.take(context, APP, folder, files, T0 + 10_000)
+        assertNull(row(first).attachmentPath)
+        assertNull(row(second).attachmentPath)
+    }
+
+    @Test
+    fun `what the owner sent, status updates and half a file are left alone`() = runBlocking {
+        val folder = Folder()
+        val video = message("🎥 Video", 0)
+        folder.put("Video/Sent/VID-1.mp4", T0 + 1_000)
+        folder.put(".Statuses/VID-2.mp4", T0 + 1_000)
+        folder.put("Video/VID-3.mp4", T0 + 4_500)
+        val files = NewFiles(folder)
+        assertEquals(1, DownloadedMedia.take(context, APP, folder, files, T0 + 5_000))
+        assertNull(row(video).attachmentPath)
+        assertEquals(0, DownloadedMedia.take(context, APP, folder, files, T0 + 9_000))
+        assertEquals("VID-3.mp4", row(video).attachmentName)
+    }
+
+    @Test
+    fun `only folders with something new are read again`() {
+        val folder = Folder()
+        for (week in 1..30) folder.put("Voice Notes/2026$week/PTT-$week.opus", T0 - DAY)
+        val files = NewFiles(folder)
+        assertEquals(0, files.since(T0)!!.size)
+        folder.read.clear()
+        folder.put("Voice Notes/202630/PTT-new.opus", T0 + 1_000)
+        assertEquals(listOf("PTT-new.opus"), files.since(T0)!!.map { it.name })
+        assertEquals(listOf("Voice Notes/202630"), folder.read)
+    }
+
+    @Test
+    fun `a new week is noticed, and years of old ones are not looked at`() {
+        val folder = Folder()
+        for (week in 10..40) folder.put("Voice Notes/2026$week/PTT-$week.opus", T0 - DAY)
+        val files = NewFiles(folder)
+        files.since(T0)
+        assertEquals(listOf("", "Voice Notes", "Voice Notes/202639", "Voice Notes/202640"), folder.read)
+        folder.put("Voice Notes/202641/PTT-new.opus", T0 + 1_000)
+        assertEquals(listOf("PTT-new.opus"), files.since(T0)!!.map { it.name })
+        folder.put("Voice Notes/202641/PTT-newer.opus", T0 + 2_000)
+        assertEquals(2, files.since(T0)!!.size)
+    }
+
+    @Test
+    fun `room is made by the oldest, not by what is starred or was deleted by its sender`() = runBlocking {
+        context.getSharedPreferences("notification_keeper_prefs", Context.MODE_PRIVATE).edit()
+            .putInt(KeptFiles.PREF_LIMIT_MB, 1).commit()
+        suspend fun withFile(id: Long): Long {
+            val path = FileStore(context).save(ByteArrayInputStream(ByteArray(340_000)), "a.mp4")!!
+            dao.attachFile(id, path, "video/mp4", null)
+            return id
+        }
+        val starred = withFile(message("🎥 1", 0, starred = true))
+        val deleted = withFile(message("🎥 2", 1_000, deleted = true))
+        val old = withFile(message("🎥 3", 2_000))
+        val new = withFile(message("🎥 4", 3_000))
+        assertEquals(1, KeptFiles.makeRoom(context))
+        assertNull(row(old).attachmentPath)
+        for (id in listOf(starred, deleted, new)) assertTrue(File(row(id).attachmentPath!!).exists())
+        assertEquals("the message itself stays", 4, dao.getCount())
+    }
+
+    @Test
+    fun `a file that is too large is not kept in part`() {
+        val store = FileStore(context)
+        assertNull(store.save(ByteArrayInputStream(ByteArray(5_000)), "a.mp4", limit = 4_000))
+        assertFalse(store.files().any())
+    }
+
+    private companion object {
+        const val APP = "com.whatsapp"
+        const val T0 = 1_800_000_000_000L
+        const val DAY = 24 * 60 * 60_000L
+    }
+}

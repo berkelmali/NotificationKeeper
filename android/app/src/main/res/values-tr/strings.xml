@@ -19,4 +19,37 @@
     <string name="recall_alert_title">Silinen mesaj saklandı</string>
     <string name="recall_alert_body">%1$s bir mesajı sildi — mesaj arşivinizde duruyor</string>
     <string name="recall_alert_body_generic">Bir mesaj silindi — mesaj arşivinizde duruyor</string>
+    <!-- Yalnızca bildirim kaybolduysa: sohbet başka yerde okununca da kaybolur -->
+    <string name="recall_maybe_title">Bir mesaj silinmiş olabilir</string>
+    <string name="recall_maybe_body">Gönderen: %1$s — mesaj arşivinizde duruyor</string>
+    <string name="recall_maybe_body_generic">Mesaj arşivinizde duruyor</string>
+    <!-- Metnini Android'in gizlediği bildirimle saklanır (Android 15 ve sonrası) -->
+    <string name="hidden_by_android">Bu metni Android gizledi: 15. sürümden beri doğrulama kodu içeren mesajları diğer uygulamalara göstermiyor. Burada görmek için, telefonunuzda varsa, Android\'in bildirim ayarlarında “Gelişmiş bildirimler”i kapatın.</string>
+
+    <!-- Reminders and digests (Planner) -->
+    <string name="reminder_channel">Hatırlatmalar</string>
+    <string name="reminder_title">Hatırlatma</string>
+    <string name="reminder_later">1 saat sonra</string>
+    <string name="digest_channel">Özet</string>
+    <plurals name="digest_title">
+        <item quantity="one">1 bildirim bekletildi</item>
+        <item quantity="other">%d bildirim bekletildi</item>
+    </plurals>
+    <string name="digest_body">Hepsini görmek için dokun</string>
+
+    <!-- The last code, in Quick Settings and as a widget -->
+    <string name="tile_code">Son kodu kopyala</string>
+    <string name="code_none">Yeni kod yok</string>
+    <string name="widget_code_tap">Kopyalamak için dokun</string>
+    <string name="widget_code_locked">Kilitli</string>
+    <string name="widget_code_description">Son doğrulama kodunu kopyalar. Kod hiç gösterilmez.</string>
+
+    <!-- A long press on the icon -->
+    <string name="shortcut_search">Ara</string>
+    <string name="shortcut_deleted">Silinenler</string>
+    <string name="shortcut_gallery">Galeri</string>
+    <!-- The automatic backup -->
+    <string name="backup_channel">Yedek</string>
+    <string name="backup_failed_title">Otomatik yedek alınamadı</string>
+    <string name="backup_failed_body">Klasöre yazılamadı. Yeniden seçmek için dokun.</string>
 </resources>

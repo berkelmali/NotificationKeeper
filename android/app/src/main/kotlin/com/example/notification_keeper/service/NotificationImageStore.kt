@@ -13,8 +13,10 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
+import androidx.annotation.RequiresApi
 import java.io.File
 import java.io.FileOutputStream
+import java.nio.ByteBuffer
 import java.util.UUID
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -63,15 +65,40 @@ class NotificationImageStore(private val context: Context) {
         return null
     }
 
+    /** Whether this one chat message comes with a photo or a sticker. */
+    fun isPicture(message: Bundle): Boolean {
+        if (message.getString(KEY_DATA_TYPE)?.startsWith("image/") != true) return false
+        @Suppress("DEPRECATION")
+        return message.getParcelable<Uri>(KEY_DATA_URI) != null
+    }
+
+    /** Where the file of this one chat message is, when it is not a picture: a voice message, a video. */
+    fun fileOf(message: Bundle): Pair<Uri, String>? {
+        val type = message.getString(KEY_DATA_TYPE)?.takeIf { "/" in it && !it.startsWith("image/") } ?: return null
+        @Suppress("DEPRECATION")
+        return message.getParcelable<Uri>(KEY_DATA_URI)?.let { it to type }
+    }
+
+    /**
+     * Whether the notification itself shows a picture (BigPictureStyle). The
+     * extras are there but null while an app is still loading the picture.
+     */
+    @Suppress("DEPRECATION")
+    fun hasPicture(notification: Notification): Boolean {
+        val extras = notification.extras
+        if (extras.get(Notification.EXTRA_PICTURE) != null) return true
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            extras.get(Notification.EXTRA_PICTURE_ICON) != null
+    }
+
     /**
      * Only the photo attached to this one chat message, if any: for the earlier
      * messages of a chat notification, which must not each get the newest one's
      * picture.
      */
     fun captureMessagePhoto(message: Bundle?): String? {
-        if (message == null) return null
-        val type = message.getString(KEY_DATA_TYPE) ?: return null
-        if (!type.startsWith("image/")) return null
+        if (message == null || !isPicture(message)) return null
+        val type = message.getString(KEY_DATA_TYPE)
         @Suppress("DEPRECATION")
         val uri = message.getParcelable<Uri>(KEY_DATA_URI) ?: return null
 
@@ -88,16 +115,35 @@ class NotificationImageStore(private val context: Context) {
         }
     }
 
+    /** Keeps a picture that a chat app downloaded, like one from a notification. */
+    fun keep(picture: ByteArray): String? = try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            keep(decode(ImageDecoder.createSource(ByteBuffer.wrap(picture))))
+        } else {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(picture, 0, picture.size, bounds)
+            val options = BitmapFactory.Options().apply { inSampleSize = sampleSizeFor(bounds.outWidth, bounds.outHeight) }
+            BitmapFactory.decodeByteArray(picture, 0, picture.size, options)?.let(::keep)
+        }
+    } catch (e: Exception) {
+        Log.w(TAG, "Could not read a downloaded photo: ${e.message}")
+        null
+    }
+
+    fun keep(picture: Bitmap): String? = save(picture)
+
+    @RequiresApi(Build.VERSION_CODES.P)
+    private fun decode(source: ImageDecoder.Source): Bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+        val (w, h) = info.size.width to info.size.height
+        val scale = MAX_DIMENSION.toFloat() / max(w, h)
+        if (scale < 1f) decoder.setTargetSize((w * scale).roundToInt(), (h * scale).roundToInt())
+        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+    }
+
     private fun decodeUri(uri: Uri): Bitmap? {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             // ImageDecoder applies EXIF orientation and decodes HEIF/WebP too.
-            val source = ImageDecoder.createSource(context.contentResolver, uri)
-            return ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
-                val (w, h) = info.size.width to info.size.height
-                val scale = MAX_DIMENSION.toFloat() / max(w, h)
-                if (scale < 1f) decoder.setTargetSize((w * scale).roundToInt(), (h * scale).roundToInt())
-                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-            }
+            return decode(ImageDecoder.createSource(context.contentResolver, uri))
         }
 
         val resolver = context.contentResolver
@@ -129,10 +175,10 @@ class NotificationImageStore(private val context: Context) {
     private fun save(source: Bitmap): String? {
         return try {
             val bitmap = downscale(source)
-            // Keep transparency when the picture has it (stickers, screenshots
-            // of UI); everything else is a photo and JPEG is the right trade-off.
-            val png = bitmap.hasAlpha()
-            val file = File(dir, "${UUID.randomUUID()}.${if (png) "png" else "jpg"}")
+            // Keep transparency when the picture uses it, as stickers do;
+            // everything else is a photo and JPEG is the right trade-off.
+            val png = isSeeThrough(bitmap)
+            val file = File(dir, "${UUID.randomUUID()}${if (png) SEE_THROUGH else ".jpg"}")
             FileOutputStream(file).use { out ->
                 bitmap.compress(
                     if (png) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG,
@@ -145,6 +191,27 @@ class NotificationImageStore(private val context: Context) {
             Log.e(TAG, "Failed to save notification image", e)
             null
         }
+    }
+
+    /**
+     * Whether anything shows through [bitmap], like the corners of a sticker. A
+     * picture can have room for transparency and not use it - many PNGs, and
+     * what an app drew itself. Kept as PNG, such a photo would take several
+     * times the space and be shown as a sticker.
+     */
+    private fun isSeeThrough(bitmap: Bitmap): Boolean {
+        if (!bitmap.hasAlpha()) return false
+        // The pixels of a picture that lives in graphics memory cannot be read.
+        val readable =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && bitmap.config == Bitmap.Config.HARDWARE) {
+                bitmap.copy(Bitmap.Config.ARGB_8888, false) ?: return true
+            } else bitmap
+        val row = IntArray(readable.width)
+        for (y in 0 until readable.height) {
+            readable.getPixels(row, 0, row.size, 0, y, row.size, 1)
+            if (row.any { it ushr 24 < NEARLY_OPAQUE }) return true
+        }
+        return false
     }
 
     private fun downscale(bitmap: Bitmap): Bitmap {
@@ -165,6 +232,11 @@ class NotificationImageStore(private val context: Context) {
         return files.size to files.sumOf { it.length() }
     }
 
+    /** Deletes a stored photo that no row ended up pointing to. */
+    fun delete(path: String) {
+        runCatching { File(path).delete() }
+    }
+
     /** Deletes every stored photo file. Callers clear the imagePath columns. */
     fun deleteAll() {
         dir.listFiles()?.forEach { runCatching { it.delete() } }
@@ -177,6 +249,16 @@ class NotificationImageStore(private val context: Context) {
         /** Long edge of a stored photo. Sharp on a phone screen, ~200-500 KB as JPEG. */
         const val MAX_DIMENSION = 1600
         private const val JPEG_QUALITY = 85
+
+        /**
+         * How the name of a see-through picture ends: the app shows those whole,
+         * as stickers (hasSeeThroughImage in notification_model.dart). Not just
+         * ".png", because before 2.0.6 some photos were kept as PNG too.
+         */
+        private const val SEE_THROUGH = "-cutout.png"
+
+        /** Scaling a picture can take a point or two off a pixel's 255. */
+        private const val NEARLY_OPAQUE = 250
 
         // Notification.MessagingStyle.Message bundle keys (KEY_DATA_MIME_TYPE / KEY_DATA_URI).
         private const val KEY_DATA_TYPE = "type"

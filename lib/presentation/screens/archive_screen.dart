@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../domain/models/notification_model.dart';
@@ -11,10 +10,15 @@ import '../theme/app_tokens.dart';
 import '../widgets/app_icon_widget.dart';
 import '../widgets/app_search_field.dart';
 import '../widgets/date_header.dart';
+import '../widgets/mark_read_button.dart';
 import '../widgets/notification_card.dart';
 import '../widgets/notification_detail_sheet.dart';
+import '../widgets/parcels_card.dart';
 import '../widgets/recent_codes_widget.dart';
+import '../widgets/search_tips.dart';
+import '../widgets/selection_bar.dart';
 import '../widgets/shimmer_loading.dart';
+import 'gallery_screen.dart';
 
 /// Notifications: everything kept, newest first, grouped by day - with search
 /// (and its history), a date range, filters and the latest codes on top.
@@ -30,6 +34,10 @@ class _ArchiveScreenState extends State<ArchiveScreen> with AutomaticKeepAliveCl
   final ScrollController _scrollController = ScrollController();
   final FocusNode _searchFocusNode = FocusNode();
   bool _showSearchHistory = false;
+  bool _searching = false;
+
+  /// Picked with a long press, to do something with all of them at once.
+  final _picked = <int>{};
 
   @override
   bool get wantKeepAlive => true;
@@ -38,7 +46,10 @@ class _ArchiveScreenState extends State<ArchiveScreen> with AutomaticKeepAliveCl
   void initState() {
     super.initState();
     _searchFocusNode.addListener(() {
-      setState(() => _showSearchHistory = _searchFocusNode.hasFocus && _searchController.text.isEmpty);
+      setState(() {
+        _searching = _searchFocusNode.hasFocus;
+        _showSearchHistory = _searching && _searchController.text.isEmpty;
+      });
     });
   }
 
@@ -78,16 +89,6 @@ class _ArchiveScreenState extends State<ArchiveScreen> with AutomaticKeepAliveCl
     return items;
   }
 
-  void _copyNotification(NotificationModel notification) {
-    final l10n = AppLocalizations.of(context)!;
-    final text = '${notification.title ?? ''}\n${notification.content ?? ''}';
-    Clipboard.setData(ClipboardData(text: text.trim()));
-    HapticFeedback.selectionClick();
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(l10n.copiedToClipboard), duration: const Duration(seconds: 2)));
-  }
-
   Future<void> _pickDateRange(NotificationProvider provider) async {
     final now = DateTime.now();
     final picked = await showDateRangePicker(
@@ -98,6 +99,8 @@ class _ArchiveScreenState extends State<ArchiveScreen> with AutomaticKeepAliveCl
     );
     if (picked != null) provider.setDateRange(picked);
   }
+
+  void _toggle(NotificationModel n) => setState(() => _picked.remove(n.id) || _picked.add(n.id));
 
   void _search(NotificationProvider provider, String value) {
     provider.search(value);
@@ -112,116 +115,157 @@ class _ArchiveScreenState extends State<ArchiveScreen> with AutomaticKeepAliveCl
     final cs = context.colors;
     final locale = Localizations.localeOf(context).toString();
     final range = provider.dateRange;
+    provider.appLabel = context.read<AppRegistry>().labelFor;
+    final picked = provider.notifications.where((n) => _picked.contains(n.id)).toList();
 
-    return Scaffold(
-      body: RefreshIndicator(
-        // Pull-to-refresh has to work on an empty archive too - that is the
-        // moment someone wants to check again - so the view always scrolls.
-        onRefresh: () => provider.fetchNotifications(silent: true),
-        child: CustomScrollView(
-          controller: _scrollController,
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            SliverAppBar.large(
-              title: Text(l10n.navNotifications),
-              actions: [
-                IconButton(
-                  tooltip: l10n.filterByDateRange,
-                  icon: Icon(range != null ? Icons.date_range_rounded : Icons.date_range_outlined),
-                  style: range != null ? IconButton.styleFrom(backgroundColor: cs.secondaryContainer) : null,
-                  onPressed: () => _pickDateRange(provider),
-                ),
-                const SizedBox(width: Space.sm),
-              ],
-            ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: Space.page),
-                child: AppSearchField(
-                  controller: _searchController,
-                  focusNode: _searchFocusNode,
-                  hintText: l10n.searchHint,
-                  onChanged: (value) => _search(provider, value),
-                  onCleared: () => setState(() => _showSearchHistory = _searchFocusNode.hasFocus),
-                  onSubmitted: (value) {
-                    if (value.trim().isNotEmpty) context.read<SettingsProvider>().addSearchQuery(value.trim());
-                  },
-                ),
+    return PopScope(
+      canPop: picked.isEmpty,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) setState(_picked.clear);
+      },
+      child: Scaffold(
+        bottomNavigationBar: picked.isEmpty
+            ? null
+            : SelectionBar(picked: picked, onDone: () => setState(_picked.clear)),
+        body: RefreshIndicator(
+          // Pull-to-refresh has to work on an empty archive too - that is the
+          // moment someone wants to check again - so the view always scrolls.
+          onRefresh: () => provider.fetchNotifications(silent: true),
+          child: CustomScrollView(
+            controller: _scrollController,
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverAppBar.large(
+                title: Text(l10n.navNotifications),
+                actions: [
+                  MarkReadButton(shown: provider.notifications),
+                  if (provider.allNotifications.any((n) => n.hasImage || n.hasFile))
+                    IconButton(
+                      tooltip: l10n.galleryTitle,
+                      icon: const Icon(Icons.photo_library_outlined),
+                      onPressed: () => GalleryScreen.open(context),
+                    ),
+                  IconButton(
+                    tooltip: l10n.filterByDateRange,
+                    icon: Icon(range != null ? Icons.date_range_rounded : Icons.date_range_outlined),
+                    style: range != null ? IconButton.styleFrom(backgroundColor: cs.secondaryContainer) : null,
+                    onPressed: () => _pickDateRange(provider),
+                  ),
+                  const SizedBox(width: Space.sm),
+                ],
               ),
-            ),
-            if (_showSearchHistory)
-              SliverToBoxAdapter(
-                child: _SearchHistory(
-                  onPick: (query) {
-                    _searchController.text = query;
-                    provider.search(query);
-                    _searchFocusNode.unfocus();
-                    setState(() => _showSearchHistory = false);
-                  },
-                ),
-              ),
-            if (range != null)
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(Space.page, Space.sm, Space.page, 0),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: InputChip(
-                      avatar: const Icon(Icons.date_range_rounded),
-                      label: Text(
-                        '${DateFormat.MMMd(locale).format(range.start)} – ${DateFormat.MMMd(locale).format(range.end)}',
-                      ),
-                      onDeleted: () => provider.setDateRange(null),
-                    ),
+                  padding: const EdgeInsets.symmetric(horizontal: Space.page),
+                  child: AppSearchField(
+                    controller: _searchController,
+                    focusNode: _searchFocusNode,
+                    hintText: l10n.searchHint,
+                    onChanged: (value) => _search(provider, value),
+                    onCleared: () => setState(() => _showSearchHistory = _searchFocusNode.hasFocus),
+                    onSubmitted: (value) {
+                      if (value.trim().isNotEmpty) context.read<SettingsProvider>().addSearchQuery(value.trim());
+                    },
                   ),
                 ),
               ),
-            SliverToBoxAdapter(child: _Filters(provider: provider)),
-            // Every recent code, whatever the filters below show: picking
-            // "Photos" or "Unread" used to make a fresh code disappear.
-            SliverToBoxAdapter(child: RecentCodesWidget(notifications: provider.allNotifications)),
-            if (provider.isLoading)
-              const SliverToBoxAdapter(child: ShimmerLoading())
-            else if (provider.notifications.isEmpty)
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: Center(
+              if (_searching || provider.searchQuery.isNotEmpty)
+                // Part of the field: a tap here must not close the keyboard, and
+                // with it what is being tapped.
+                SliverToBoxAdapter(
+                  child: TextFieldTapRegion(
+                    child: SearchTips(controller: _searchController, onChanged: (value) => _search(provider, value)),
+                  ),
+                ),
+              if (_showSearchHistory)
+                SliverToBoxAdapter(
+                  child: TextFieldTapRegion(
+                    child: _SearchHistory(
+                      onPick: (query) {
+                        _searchController.text = query;
+                        provider.search(query);
+                        _searchFocusNode.unfocus();
+                        setState(() => _showSearchHistory = false);
+                      },
+                    ),
+                  ),
+                ),
+              if (range != null)
+                SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.all(Space.xxl),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 88,
-                          height: 88,
-                          decoration: BoxDecoration(color: cs.secondaryContainer, shape: BoxShape.circle),
-                          child: Icon(Icons.notifications_none_rounded, size: 40, color: cs.onSecondaryContainer),
+                    padding: const EdgeInsets.fromLTRB(Space.page, Space.sm, Space.page, 0),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: InputChip(
+                        avatar: const Icon(Icons.date_range_rounded),
+                        label: Text(
+                          '${DateFormat.MMMd(locale).format(range.start)} – ${DateFormat.MMMd(locale).format(range.end)}',
                         ),
-                        const SizedBox(height: Space.xl),
-                        Text(l10n.noNotificationsFound, style: context.text.titleLarge, textAlign: TextAlign.center),
-                        const SizedBox(height: Space.sm),
-                        Text(
-                          provider.searchQuery.isNotEmpty
-                              ? l10n.tryDifferentSearchTerm
-                              : l10n.capturedNotificationsAppearHere,
-                          textAlign: TextAlign.center,
-                          style: context.text.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
-                        ),
-                      ],
+                        onDeleted: () => provider.setDateRange(null),
+                      ),
                     ),
                   ),
                 ),
-              )
-            else
-              _NotificationList(
-                items: _buildGroupedList(provider.notifications),
-                onOpen: (n) => NotificationDetailSheet.show(context, n),
-                onCopy: _copyNotification,
-                onDelete: (n) =>
-                    NotificationDetailSheet.deleteWithUndo(ScaffoldMessenger.of(context), provider, n.id, l10n),
+              SliverToBoxAdapter(child: _Filters(provider: provider)),
+              // Every recent code, whatever the filters below show: picking
+              // "Photos" or "Unread" used to make a fresh code disappear.
+              SliverToBoxAdapter(
+                child: RecentCodesWidget(
+                  notifications: provider.allNotifications,
+                  shredMinutes: context.select<SettingsProvider, int>((s) => s.otpShredMinutes),
+                ),
               ),
-            const SliverToBoxAdapter(child: SizedBox(height: Space.lg)),
-          ],
+              if (range == null &&
+                  provider.searchQuery.isEmpty &&
+                  provider.filterMode == 'all' &&
+                  provider.selectedApp == null &&
+                  context.select<SettingsProvider, bool>((s) => s.parcelsCard))
+                SliverToBoxAdapter(child: ParcelsCard(parcels: provider.parcels)),
+              if (provider.isLoading)
+                const SliverToBoxAdapter(child: ShimmerLoading())
+              else if (provider.notifications.isEmpty)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(Space.xxl),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 88,
+                            height: 88,
+                            decoration: BoxDecoration(color: cs.secondaryContainer, shape: BoxShape.circle),
+                            child: Icon(Icons.notifications_none_rounded, size: 40, color: cs.onSecondaryContainer),
+                          ),
+                          const SizedBox(height: Space.xl),
+                          Text(l10n.noNotificationsFound, style: context.text.titleLarge, textAlign: TextAlign.center),
+                          const SizedBox(height: Space.sm),
+                          Text(
+                            provider.searchQuery.isNotEmpty
+                                ? l10n.tryDifferentSearchTerm
+                                : l10n.capturedNotificationsAppearHere,
+                            textAlign: TextAlign.center,
+                            style: context.text.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                )
+              else
+                _NotificationList(
+                  items: _buildGroupedList(provider.notifications),
+                  picked: _picked,
+                  onOpen: (n) => picked.isEmpty ? NotificationDetailSheet.show(context, n) : _toggle(n),
+                  onPick: _toggle,
+                  onStar: (n) => provider.toggleStar(n.id),
+                  onDelete: (n) =>
+                      NotificationDetailSheet.deleteWithUndo(ScaffoldMessenger.of(context), provider, n.id, l10n),
+                ),
+              const SliverToBoxAdapter(child: SizedBox(height: Space.lg)),
+            ],
+          ),
         ),
       ),
     );
@@ -231,10 +275,19 @@ class _ArchiveScreenState extends State<ArchiveScreen> with AutomaticKeepAliveCl
 class _NotificationList extends StatelessWidget {
   final List<Object> items;
   final ValueChanged<NotificationModel> onOpen;
-  final ValueChanged<NotificationModel> onCopy;
+  final Set<int> picked;
+  final ValueChanged<NotificationModel> onPick;
+  final ValueChanged<NotificationModel> onStar;
   final ValueChanged<NotificationModel> onDelete;
 
-  const _NotificationList({required this.items, required this.onOpen, required this.onCopy, required this.onDelete});
+  const _NotificationList({
+    required this.items,
+    required this.picked,
+    required this.onOpen,
+    required this.onPick,
+    required this.onStar,
+    required this.onDelete,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -248,8 +301,10 @@ class _NotificationList extends StatelessWidget {
           notification: n,
           index: index,
           onTap: () => onOpen(n),
-          onLongPress: () => onCopy(n),
-          onDismissed: () => onDelete(n),
+          onLongPress: () => onPick(n),
+          picked: picked.contains(n.id),
+          onStarred: picked.isEmpty ? () => onStar(n) : null,
+          onDismissed: picked.isEmpty ? () => onDelete(n) : null,
         );
       },
     );
@@ -271,8 +326,10 @@ class _Filters extends StatelessWidget {
       ('all', l10n.filterAll, Icons.inbox_outlined),
       ('unread', l10n.statUnread, Icons.mark_email_unread_outlined),
       ('starred', l10n.statStarred, Icons.star_outline_rounded),
-      if (provider.allNotifications.any((n) => n.hasImage)) ('photos', l10n.filterPhotos, Icons.photo_outlined),
+      if (provider.allNotifications.any((n) => n.hasImage || n.hasFile)) ('photos', l10n.filterPhotos, Icons.photo_outlined),
       if (provider.allNotifications.any((n) => n.isRecalled)) ('recalled', l10n.filterRecalled, Icons.undo_rounded),
+      if (provider.allNotifications.any((n) => n.remindAt != null))
+        ('reminders', l10n.filterReminders, Icons.alarm_rounded),
       ('tagged', l10n.filterTagged, Icons.label_outline_rounded),
     ];
     final apps = provider.appsByActivity.take(5).toList();

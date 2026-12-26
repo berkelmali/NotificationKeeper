@@ -2,6 +2,62 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:app/domain/models/notification_model.dart';
 
 void main() {
+  NotificationModel message(String? content, {String? earlier, String? code, bool own = false, bool shredded = false}) =>
+      NotificationModel(
+        id: 1,
+        packageName: 'com.whatsapp',
+        title: 'Ayşe',
+        content: content,
+        timestamp: 0,
+        isGroupSummary: false,
+        isRead: false,
+        isStarred: false,
+        isOtp: code != null,
+        extractedCode: code,
+        codeShredded: shredded,
+        isOwn: own,
+        earlierText: earlier,
+      );
+
+  group('An edited message', () {
+    final edited = message('Saat dokuzda', earlier: 'Saat yedide\u001ESaat sekizde');
+
+    test('knows all it said before, the original first', () {
+      expect(edited.isEdited, isTrue);
+      expect(edited.earlierTexts, ['Saat yedide', 'Saat sekizde']);
+      expect(message('Saat dokuzda').isEdited, isFalse);
+      expect(message('Saat dokuzda').earlierTexts, isEmpty);
+    });
+
+    test('is found by what it said before', () {
+      expect(edited.foldedText, contains('sekizde'));
+      expect(edited.earlierTextSaying('yedi'), 'Saat yedide');
+      expect(edited.earlierTextSaying('saat'), isNull, reason: 'it still says that');
+      expect(edited.earlierTextSaying('onda'), isNull);
+      expect(edited.earlierTextSaying(''), isNull);
+    });
+
+    test('comes over from the listener, and stays when something else changes', () {
+      final read = NotificationModel.fromMap({
+        'id': 1,
+        'packageName': 'com.whatsapp',
+        'content': 'Yoldayım',
+        'timestamp': 0,
+        'isOwn': true,
+        'earlierText': 'Çıktım',
+      }).copyWith(isRead: true);
+      expect(read.isOwn, isTrue);
+      expect(read.earlierTexts, ['Çıktım']);
+    });
+  });
+
+  test('a code is there to copy unless it was shredded, or the owner sent it', () {
+    expect(message('Kodun 482913', code: '482913').codeToCopy, '482913');
+    expect(message('Kodun ••••••', code: '482913', shredded: true).codeToCopy, isNull);
+    expect(message('Kodum 482913', code: '482913', own: true).codeToCopy, isNull);
+    expect(message('Merhaba').codeToCopy, isNull);
+  });
+
   group('NotificationModel.fromMap', () {
     test('parses a fully-populated map, including merged fields', () {
       final map = <Object?, Object?>{
@@ -166,6 +222,41 @@ void main() {
       expect(copy.imagePath, original.imagePath);
       expect(copy.extractedCode, original.extractedCode);
     });
+  });
+
+  test('hasLink knows an address, and what only looks like one', () {
+    bool has(String text) => NotificationModel(
+          id: 1,
+          packageName: 'a',
+          content: text,
+          timestamp: 1,
+          isGroupSummary: false,
+        ).hasLink;
+    for (final text in [
+      'https://example.org',
+      'Bak: http://192.168.1.5/kapi',
+      'www.turkiye.gov.tr adresinden',
+      'Kargon: aras.link/a1B2',
+      't.me/kanal',
+      'trendyol.com',
+      'Ayrıntı e-devlet.gov.tr.',
+      'BANKA.COM.TR adresini aç',
+    ]) {
+      expect(has(text), isTrue, reason: text);
+    }
+    for (final text in [
+      'Merhaba',
+      'Saat 15.30 ya da 16.00',
+      'Tamam.Olur',
+      'ali@gmail.com',
+      'ali.veli@firma.com.tr yaz',
+      'Fiyat 1.250/ay',
+      'gel.net konuşalım',
+      'sonuc.computer',
+      '',
+    ]) {
+      expect(has(text), isFalse, reason: text);
+    }
   });
 }
 

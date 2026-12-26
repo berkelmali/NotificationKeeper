@@ -1,15 +1,16 @@
 package com.example.notification_keeper.widget
 
-import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
-import com.example.notification_keeper.app.MainActivity
 import com.example.notification_keeper.app.R
 import com.example.notification_keeper.data.database.AppDatabase
+import com.example.notification_keeper.service.HiddenApps
+import com.example.notification_keeper.service.OpenRequest
+import com.example.notification_keeper.service.TextClip
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -45,26 +46,20 @@ class NotificationWidgetProvider : AppWidgetProvider() {
     }
 
     private suspend fun updateWidget(context: Context, appWidgetManager: AppWidgetManager, widgetId: Int) {
-        // Tapping anywhere on the widget - the title or any row - opens the app
-        val launchIntent = Intent(context, MainActivity::class.java)
-        val pendingIntent = PendingIntent.getActivity(
-            context, 0, launchIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
+        // The title opens the app; a row opens the notification it shows (below).
+        val openApp = OpenRequest.pendingIntent(context, 0, null)
         val freshViews = RemoteViews(context.packageName, R.layout.widget_notification_keeper)
-        freshViews.setOnClickPendingIntent(R.id.widget_title, pendingIntent)
+        freshViews.setOnClickPendingIntent(R.id.widget_title, openApp)
+        freshViews.setOnClickPendingIntent(R.id.widget_empty_state, openApp)
 
         val rowIds = intArrayOf(R.id.widget_row_1, R.id.widget_row_2, R.id.widget_row_3, R.id.widget_row_4)
-        for (id in rowIds) freshViews.setOnClickPendingIntent(id, pendingIntent)
-        freshViews.setOnClickPendingIntent(R.id.widget_empty_state, pendingIntent)
 
         // While the vault is on, the home screen shows that the archive
         // is locked - not what is in it.
         val vaultOn = context.getSharedPreferences("notification_keeper_prefs", Context.MODE_PRIVATE)
             .getBoolean(PREF_VAULT_ON, false)
         val recent = if (vaultOn) emptyList() else
-            AppDatabase.getDatabase(context.applicationContext).notificationDao().getRecent(4)
+            AppDatabase.getDatabase(context.applicationContext).notificationDao().getRecent(4, HiddenApps.of(context))
 
         if (vaultOn) {
             freshViews.setViewVisibility(R.id.widget_empty_state, android.view.View.VISIBLE)
@@ -86,7 +81,8 @@ class NotificationWidgetProvider : AppWidgetProvider() {
                         if (t.isNotBlank()) "$t: ${n.content ?: ""}" else (n.content ?: "")
                     }
                     freshViews.setViewVisibility(rowIds[i], android.view.View.VISIBLE)
-                    freshViews.setTextViewText(rowIds[i], snippet.take(60))
+                    freshViews.setTextViewText(rowIds[i], TextClip.clip(snippet, MAX_ROW_LENGTH))
+                    freshViews.setOnClickPendingIntent(rowIds[i], OpenRequest.pendingIntent(context, i + 1, n.id))
                 } else {
                     freshViews.setViewVisibility(rowIds[i], android.view.View.GONE)
                 }
@@ -99,6 +95,9 @@ class NotificationWidgetProvider : AppWidgetProvider() {
     companion object {
         /** Set by MainActivity while the vault is on; the widget then hides its rows. */
         const val PREF_VAULT_ON = "vault_on"
+
+        /** Longer than a row is wide; what does not fit ends in "…" on its own. */
+        private const val MAX_ROW_LENGTH = 120
 
         /**
          * Called from NotificationListener.kt right after a new notification is
@@ -117,6 +116,7 @@ class NotificationWidgetProvider : AppWidgetProvider() {
                 }
                 context.sendBroadcast(intent)
             }
+            CodeWidgetProvider.requestUpdate(context)
         }
     }
 }

@@ -20,6 +20,14 @@ void main() {
     });
   });
 
+  test('the end of a pause names the day only when that is not today', () {
+    final today = DateTime.now();
+    final later = DateTime(today.year, today.month, today.day, 23, 59);
+    expect(pauseEnd(later, 'en'), '23:59');
+    final tomorrow = DateTime(today.year, today.month, today.day + 1, 9, 5);
+    expect(pauseEnd(tomorrow, 'en'), matches(r'^[A-Z][a-z]{2} 09:05$'));
+  });
+
   group('chatTime', () {
     test('today shows the clock', () {
       expect(chatTime(DateTime(2026, 11, 15, 9, 5), now, en, 'en'), '09:05');

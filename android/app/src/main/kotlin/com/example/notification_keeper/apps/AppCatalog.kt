@@ -41,6 +41,14 @@ class AppCatalog(context: Context) {
 
     fun label(info: ApplicationInfo): String = pm.getApplicationLabel(info).toString()
 
+    /** Null when the app is no longer installed. */
+    fun label(packageName: String): String? = try {
+        @Suppress("DEPRECATION")
+        label(pm.getApplicationInfo(packageName, 0))
+    } catch (e: PackageManager.NameNotFoundException) {
+        null
+    }
+
     fun isSystem(info: ApplicationInfo): Boolean =
         (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0 &&
             (info.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0

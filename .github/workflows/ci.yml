@@ -51,6 +51,12 @@ jobs:
       - run: flutter pub get
       # The Gradle wrapper and local.properties are generated, not committed.
       - run: flutter build apk --config-only
+      # The Android runtime the listener's tests run in, about 200 MB.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: test-runtime-${{ hashFiles('android/app/build.gradle.kts', 'android/app/src/test/resources/robolectric.properties') }}
+          restore-keys: test-runtime-
       - name: Kotlin unit tests
         working-directory: android
         run: ./gradlew :app:testDebugUnitTest --no-daemon

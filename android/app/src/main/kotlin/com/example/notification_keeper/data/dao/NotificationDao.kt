@@ -3,6 +3,7 @@ package com.example.notification_keeper.data.dao
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Transaction
 import com.example.notification_keeper.data.entity.NotificationEntity
 import com.example.notification_keeper.data.restore.NotificationKey
 
@@ -12,21 +13,95 @@ interface NotificationDao {
     suspend fun insert(notification: NotificationEntity): Long
 
     // Photo vault: the picture is attached after the row exists, so a slow or
-    // failing image read can never lose the message itself.
-    @Query("UPDATE notifications SET imagePath = :path WHERE id = :id")
-    suspend fun updateImagePath(id: Long, path: String)
+    // failing image read can never lose the message itself. Returns 0 when there
+    // is no such row (any more), or it has a picture already.
+    @Query("UPDATE notifications SET imagePath = :path WHERE id = :id AND imagePath IS NULL")
+    suspend fun attachImage(id: Long, path: String): Int
+
+    // The same for a video, a voice message or a document.
+    @Query(
+        "UPDATE notifications SET attachmentPath = :path, attachmentType = :type, attachmentName = :name " +
+        "WHERE id = :id AND attachmentPath IS NULL"
+    )
+    suspend fun attachFile(id: Long, path: String, type: String, name: String?): Int
+
+    /** What a photo taken from the chat app's folder is called there, so that it is not taken twice. */
+    @Query("UPDATE notifications SET attachmentName = :name WHERE id = :id")
+    suspend fun nameFile(id: Long, name: String)
+
+    @Query("SELECT attachmentName FROM notifications WHERE packageName = :packageName AND timestamp >= :since AND attachmentName IS NOT NULL")
+    suspend fun getFileNames(packageName: String, since: Long): List<String>
+
+    // Messages that may have brought something that is not kept (yet).
+    @Query(
+        "SELECT * FROM notifications WHERE packageName = :packageName AND timestamp >= :since AND isOwn = 0 " +
+        "AND imagePath IS NULL AND attachmentPath IS NULL ORDER BY timestamp"
+    )
+    suspend fun getWithoutFile(packageName: String, since: Long): List<NotificationEntity>
+
+    // What may go when room is short, oldest first (see KeptFiles.makeRoom).
+    @Query(
+        "SELECT * FROM notifications WHERE (imagePath IS NOT NULL OR attachmentPath IS NOT NULL) " +
+        "AND isStarred = 0 AND recalledAt IS NULL ORDER BY timestamp"
+    )
+    suspend fun getRemovableFiles(): List<NotificationEntity>
+
+    @Query("SELECT * FROM notifications WHERE id IN (:ids)")
+    suspend fun getPart(ids: List<Long>): List<NotificationEntity>
+
+    @Transaction
+    suspend fun getByIds(ids: List<Long>): List<NotificationEntity> = ids.chunked(500).flatMap { getPart(it) }
+
+    @Query("UPDATE notifications SET imagePath = NULL, attachmentPath = NULL, attachmentType = NULL WHERE id IN (:ids)")
+    suspend fun clearPart(ids: List<Long>)
+
+    /** The files are gone, the messages stay. The name stays too, or the file would be taken again. */
+    @Transaction
+    suspend fun clearFiles(ids: List<Long>) {
+        for (part in ids.chunked(500)) clearPart(part)
+    }
+
+    @Query("SELECT * FROM notifications WHERE extractedCode IS NOT NULL AND codeShredded = 0 AND timestamp >= :since AND packageName NOT IN (:hidden) ORDER BY timestamp DESC LIMIT 1")
+    suspend fun getLastCode(since: Long, hidden: Set<String> = emptySet()): NotificationEntity?
+
+    @Query("SELECT * FROM notifications WHERE packageName = :packageName AND (imagePath IS NOT NULL OR attachmentPath IS NOT NULL)")
+    suspend fun getFilesFrom(packageName: String): List<NotificationEntity>
+
+    @Query("DELETE FROM notifications WHERE packageName = :packageName")
+    suspend fun deleteFrom(packageName: String)
+
+    // Reminders and digests (see Planner).
+    @Query("UPDATE notifications SET remindAt = :at WHERE id = :id")
+    suspend fun setReminder(id: Long, at: Long?)
+
+    @Query("SELECT * FROM notifications WHERE remindAt <= :now ORDER BY remindAt")
+    suspend fun getDueReminders(now: Long): List<NotificationEntity>
+
+    @Query("SELECT MIN(remindAt) FROM notifications WHERE remindAt > :after")
+    suspend fun getNextReminder(after: Long): Long?
+
+    @Query("SELECT * FROM notifications WHERE digestAt = 0 ORDER BY timestamp")
+    suspend fun getHeld(): List<NotificationEntity>
+
+    @Query("UPDATE notifications SET digestAt = :now WHERE digestAt = 0")
+    suspend fun closeDigest(now: Long)
 
     // New feature: bulk insert, used when restoring from a backup file
     @Insert
     suspend fun insertAll(notifications: List<NotificationEntity>)
 
+    // For the automatic backup, which never has the whole archive in memory.
+    @Query("SELECT * FROM notifications WHERE id > :last ORDER BY id LIMIT :limit")
+    suspend fun getPageAfter(last: Long, limit: Int): List<NotificationEntity>
+
     @Query("SELECT * FROM notifications ORDER BY timestamp DESC")
     suspend fun getAll(): List<NotificationEntity>
 
     // Home screen widget only ever shows a handful of rows - fetching just those
-    // beats loading the whole archive into memory on every widget refresh.
-    @Query("SELECT * FROM notifications ORDER BY timestamp DESC LIMIT :limit")
-    suspend fun getRecent(limit: Int): List<NotificationEntity>
+    // beats loading the whole archive into memory on every widget refresh. It is
+    // about what arrived, so not about what the owner answered.
+    @Query("SELECT * FROM notifications WHERE isOwn = 0 AND packageName NOT IN (:hidden) ORDER BY timestamp DESC LIMIT :limit")
+    suspend fun getRecent(limit: Int, hidden: Set<String> = emptySet()): List<NotificationEntity>
 
     @Query("SELECT * FROM notifications WHERE packageName = :packageName ORDER BY timestamp DESC")
     suspend fun getByApp(packageName: String): List<NotificationEntity>
@@ -40,71 +115,120 @@ interface NotificationDao {
     @Query("SELECT * FROM notifications WHERE packageName = :packageName AND title IS :title AND content IS :content AND timestamp > :timestampLimit LIMIT 1")
     suspend fun findDuplicate(packageName: String, title: String?, content: String?, timestampLimit: Long): NotificationEntity?
 
-    // The same message is already kept: same app, same moment, and the same text -
-    // or a text shredded since (a used code must not come back). Ignores the title,
-    // which chat apps change as messages pile up ("Ayşe" -> "Ayşe (2 messages)").
-    @Query("SELECT id FROM notifications WHERE packageName = :packageName AND timestamp = :timestamp AND (content IS :content OR codeShredded = 1) LIMIT 1")
-    suspend fun findSameMoment(packageName: String, timestamp: Long, content: String?): Long?
+    // Everything an app said at one moment, in the order it was kept; two people
+    // can write in the same second, and chat apps keep time no finer than that.
+    @Query("SELECT * FROM notifications WHERE packageName = :packageName AND timestamp = :timestamp ORDER BY id")
+    suspend fun getAtMoment(packageName: String, timestamp: Long): List<NotificationEntity>
 
-    @Query("SELECT COUNT(*) FROM notifications")
-    suspend fun getCount(): Int
+    // The notification a picture that loaded late belongs to: the same title and
+    // text, posted a moment ago without one.
+    @Query(
+        "SELECT * FROM notifications WHERE packageName = :packageName AND title IS :title " +
+        "AND content IS :content AND timestamp > :since AND imagePath IS NULL ORDER BY timestamp DESC LIMIT 1"
+    )
+    suspend fun findWithoutPicture(packageName: String, title: String?, content: String?, since: Long): NotificationEntity?
 
-    @Query("SELECT COUNT(*) FROM notifications WHERE timestamp >= :startOfDay")
-    suspend fun getTodayCount(startOfDay: Long): Int
+    // The sender edited a message. Only what an edit changes, so that a star or a
+    // photo added meanwhile stays.
+    @Query(
+        "UPDATE notifications SET content = :content, earlierText = :earlierText, timestamp = :timestamp, " +
+        "isOtp = :isOtp, extractedCode = :extractedCode, codeShredded = :codeShredded, " +
+        "isPriorityFlagged = :isPriorityFlagged WHERE id = :id"
+    )
+    suspend fun updateEdited(
+        id: Long,
+        content: String?,
+        earlierText: String?,
+        timestamp: Long,
+        isOtp: Boolean,
+        extractedCode: String?,
+        codeShredded: Boolean,
+        isPriorityFlagged: Boolean,
+    )
 
-    @Query("SELECT COUNT(*) FROM notifications WHERE timestamp >= :startOfWeek")
-    suspend fun getWeekCount(startOfWeek: Long): Int
+    // Whether an app says who writes. Then a message without a name in it is the
+    // phone owner's own.
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM notifications WHERE packageName = :packageName " +
+        "AND messagingUser IS NOT NULL AND messagingUser IS NOT :owner)"
+    )
+    suspend fun namesSenders(packageName: String, owner: String?): Boolean
 
-    @Query("SELECT packageName, COUNT(*) as count FROM notifications GROUP BY packageName ORDER BY count DESC")
-    suspend fun getCountByApp(): List<AppNotificationCount>
+    // The numbers of Statistics leave out the apps the user hides (see HiddenApps).
+    @Query("SELECT COUNT(*) FROM notifications WHERE packageName NOT IN (:hidden)")
+    suspend fun getCount(hidden: Set<String> = emptySet()): Int
 
-    @Query("SELECT * FROM notifications WHERE timestamp BETWEEN :start AND :end ORDER BY timestamp DESC")
-    suspend fun getBetween(start: Long, end: Long): List<NotificationEntity>
+    @Query("SELECT COUNT(*) FROM notifications WHERE timestamp >= :startOfDay AND packageName NOT IN (:hidden)")
+    suspend fun getTodayCount(startOfDay: Long, hidden: Set<String> = emptySet()): Int
+
+    @Query("SELECT COUNT(*) FROM notifications WHERE timestamp >= :startOfWeek AND packageName NOT IN (:hidden)")
+    suspend fun getWeekCount(startOfWeek: Long, hidden: Set<String> = emptySet()): Int
+
+    @Query("SELECT packageName, COUNT(*) as count FROM notifications WHERE packageName NOT IN (:hidden) GROUP BY packageName ORDER BY count DESC")
+    suspend fun getCountByApp(hidden: Set<String> = emptySet()): List<AppNotificationCount>
+
+    @Query("SELECT COUNT(*) FROM notifications WHERE timestamp BETWEEN :start AND :end AND packageName NOT IN (:hidden)")
+    suspend fun countBetween(start: Long, end: Long, hidden: Set<String> = emptySet()): Int
 
     @Query("DELETE FROM notifications WHERE id = :id")
     suspend fun deleteById(id: Long)
 
     // Starred means "keep this": cleanup, automatic or by hand, leaves those
-    // rows alone. The image query below must match, or a starred notification
+    // rows alone, and what somebody is still to be reminded of. The query below
+    // for their photos and files must match, or a starred notification
     // would keep its text and lose its photo.
-    @Query("DELETE FROM notifications WHERE timestamp < :timestamp AND isStarred = 0")
-    suspend fun deleteOlderThan(timestamp: Long)
+    @Query("DELETE FROM notifications WHERE timestamp < :timestamp AND isStarred = 0 AND remindAt IS NULL")
+    suspend fun deleteOlderThan(timestamp: Long): Int
 
-    // New feature: needed so RetentionWorker can delete orphaned image files
-    // for notifications it's about to remove (see imagePath on NotificationEntity)
-    @Query("SELECT * FROM notifications WHERE timestamp < :timestamp AND isStarred = 0 AND imagePath IS NOT NULL")
-    suspend fun getOlderThanWithImages(timestamp: Long): List<NotificationEntity>
+    @Query(
+        "SELECT * FROM notifications WHERE timestamp < :timestamp AND isStarred = 0 AND remindAt IS NULL " +
+        "AND (imagePath IS NOT NULL OR attachmentPath IS NOT NULL)"
+    )
+    suspend fun getOlderThanWithFiles(timestamp: Long): List<NotificationEntity>
 
     // What a restore needs to recognise rows that are already here - only the
     // columns of the key, only in the backup's time span.
     @Query("SELECT packageName, timestamp, title, content FROM notifications WHERE timestamp BETWEEN :start AND :end")
     suspend fun getKeysBetween(start: Long, end: Long): List<NotificationKey>
 
+    @Query("SELECT * FROM notifications WHERE earlierText IS NOT NULL AND timestamp BETWEEN :start AND :end")
+    suspend fun getEditedBetween(start: Long, end: Long): List<NotificationEntity>
+
     @Query("DELETE FROM notifications")
     suspend fun deleteAll()
 
-    // Photo vault: "delete all photos" keeps every notification, only the pictures go.
-    @Query("UPDATE notifications SET imagePath = NULL WHERE imagePath IS NOT NULL")
-    suspend fun clearAllImagePaths()
+    // "Delete all photos and files" keeps every notification.
+    @Query(
+        "UPDATE notifications SET imagePath = NULL, attachmentPath = NULL, attachmentType = NULL " +
+        "WHERE imagePath IS NOT NULL OR attachmentPath IS NOT NULL"
+    )
+    suspend fun clearAllFiles()
 
     @Query("UPDATE notifications SET isStarred = :isStarred WHERE id = :id")
     suspend fun updateStarred(id: Long, isStarred: Boolean)
 
-    @Query("UPDATE notifications SET isRead = :isRead WHERE id = :id")
-    suspend fun updateRead(id: Long, isRead: Boolean)
+    @Query("UPDATE notifications SET isRead = :isRead WHERE id IN (:ids)")
+    suspend fun updateRead(ids: List<Long>, isRead: Boolean)
+
+    // One message, a whole chat or the whole archive, in one step. In parts,
+    // because SQLite takes at most 999 values in a statement before Android 12.
+    @Transaction
+    suspend fun setRead(ids: List<Long>, isRead: Boolean) {
+        for (part in ids.chunked(500)) updateRead(part, isRead)
+    }
 
     // Feature 3: Update tags
     @Query("UPDATE notifications SET tags = :tags WHERE id = :id")
     suspend fun updateTags(id: Long, tags: String?)
 
     // Feature 2: Get hourly distribution for today
-    @Query("SELECT * FROM notifications WHERE timestamp >= :startOfDay ORDER BY timestamp ASC")
-    suspend fun getTodayNotifications(startOfDay: Long): List<NotificationEntity>
+    @Query("SELECT * FROM notifications WHERE timestamp >= :startOfDay AND packageName NOT IN (:hidden) ORDER BY timestamp ASC")
+    suspend fun getTodayNotifications(startOfDay: Long, hidden: Set<String> = emptySet()): List<NotificationEntity>
 
     // --- Merged from base.apk (com.example.fluter) ---
 
     // Recent Codes widget: most recent notifications with a detected OTP/verification code
-    @Query("SELECT * FROM notifications WHERE isOtp = 1 ORDER BY timestamp DESC LIMIT :limit")
+    @Query("SELECT * FROM notifications WHERE isOtp = 1 AND isOwn = 0 ORDER BY timestamp DESC LIMIT :limit")
     suspend fun getRecentOtpCodes(limit: Int = 20): List<NotificationEntity>
 
     // Keyword Radar: notifications flagged as priority by the user's keyword list
@@ -133,8 +257,8 @@ interface NotificationDao {
     @Query("UPDATE notifications SET recalledAt = :recalledAt WHERE id = :id")
     suspend fun markRecalled(id: Long, recalledAt: Long)
 
-    @Query("SELECT COUNT(*) FROM notifications WHERE recalledAt >= :since")
-    suspend fun getRecalledCountSince(since: Long): Int
+    @Query("SELECT COUNT(*) FROM notifications WHERE recalledAt >= :since AND packageName NOT IN (:hidden)")
+    suspend fun getRecalledCountSince(since: Long, hidden: Set<String> = emptySet()): Int
 
     // --- New feature B: Code Shredder ---
 
@@ -147,9 +271,9 @@ interface NotificationDao {
     // "a code arrived from X at Y"), only the digits are destroyed.
     @Query(
         "UPDATE notifications SET extractedCode = NULL, title = :title, content = :content, " +
-        "codeShredded = 1 WHERE id = :id"
+        "earlierText = :earlierText, codeShredded = 1 WHERE id = :id"
     )
-    suspend fun shredCode(id: Long, title: String?, content: String?)
+    suspend fun shredCode(id: Long, title: String?, content: String?, earlierText: String?)
 }
 
 data class AppNotificationCount(

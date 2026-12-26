@@ -1280,3 +1280,576 @@ açıkken ise uyarılar hiçbir şey göstermiyor.
   yapıştırılınca doğru çıktı. Gerçek bir telefonda böyle bir eşitleme yok
 - Android 12 ve öncesindeki "Kod kopyalandı" yazısı denenmedi; emülatör
   Android 16
+
+# Faz 18 — Sürüm 2.0.6: Sohbetler, fotoğraflar ve silinen mesajlar
+
+Fotoğraf, emoji ve silinen mesaj yolunu baştan sona denetledim. Android'in ve
+açık kaynaklı mesajlaşma uygulamalarının (Telegram, Signal) bildirimi nasıl
+kurduğuna kaynak kodlarından baktım. En büyük hata grup sohbetlerindeydi:
+Gerçek bir telefonda tek bir grup, içinde yazan kişi sayısı kadar sohbete
+bölünüyordu.
+
+## A. Grup sohbetleri
+
+- Android bir grubun bildirimine son yazanın adını ekliyor: "Aile: Ayşe",
+  sonra "Aile: Mehmet". WhatsApp araya okunmamış sayısını da koyuyor: "Aile
+  (3 mesaj): Ayşe". Sohbetler başlığa göre gruplandığı için her kişi ve her
+  sayı ayrı bir sohbet oluyordu. Artık hepsi tek "Aile" sohbetinde; her
+  mesajın üstünde yazanın adı var. Önceden saklananlar da birleşiyor, veri
+  değişmiyor: Yalnızca başlıklar doğru okunuyor
+- Yalnızca mesaj sayan sayı başlıktan çıkarılıyor. "Mezunlar (2019)", "Satış
+  (2)" ya da "Veliler (2. sınıf)" ile "Veliler (3. sınıf)" birbirine karışmıyor
+- Açık duran sohbete gelen mesaj da okundu sayılıyor. Sohbeti açmak, mesaj
+  sayısı kadar değil, tek bir yazma yapıyor
+
+## B. Fotoğraf, çıkartma ve emoji
+
+- Geç yüklenen fotoğraf da saklanıyor. Mesajlaşma uygulamaları çoğu zaman önce
+  "📷 Fotoğraf" yazısını gönderiyor, fotoğraf inince bildirimi yeniliyor. Bu
+  yenileme tekrar sayıldığı için fotoğraf hiç alınmıyordu
+- Yazısız gelen fotoğraf ve çıkartma, arkasından başka mesaj gelince
+  kayboluyordu; artık kendi mesajı var
+- Birlikte gönderilen fotoğrafların hepsi saklanıyor. Mesajlaşma uygulamaları
+  zamanı saniyeyle tuttuğu için albümdeki fotoğrafların yazısı da saati de aynı
+  oluyor; ilki dışındakiler tekrar sanılıp atılıyordu. İki gruba aynı anda
+  iletilen bir mesaj da bu yüzden yalnızca birinde görünüyordu
+- Telegram fotoğrafın altındaki yazıyı iki kez gönderiyor; artık bir kez
+  saklanıyor. O an okunamayan bir fotoğraf sonraki bildirimde yeniden deneniyor
+- Saydam yeri olmayan PNG'ler artık JPEG olarak saklanıyor; fotoğraflar çok
+  daha az yer kaplıyor. PNG kalan her resim gerçekten bir çıkartma
+- Çıkartmalar kırpılmadan ve balonsuz görünüyor. Fotoğrafın altına yazılan
+  yazı her zaman gösteriliyor; yalnızca "📷 Fotoğraf" gibi hazır yazılar
+  tekrar edilmiyor
+- Tek başına gelen bir, iki ya da üç emoji büyük çiziliyor
+- Dosyası bulunamayan fotoğrafın yerinde kırık resim işareti var; önceden
+  mesaj boş görünüyordu
+- Ana ekran widget'ı bir emojiyi ortasından kesmiyor (aile, bayrak, ten rengi)
+
+## C. Silinen mesajlar
+
+- Yerine "Bu mesaj silindi" yazılan mesaj yakalanıyor (Signal; WhatsApp için
+  açık kaynaklı WhatsDeleted uygulamasının bulgusuna dayanıyor). Asıl mesaj
+  "Gönderen sildi" diye işaretleniyor, yerine gelen yazı saklanmıyor. Birinin
+  kendisi "Mesaj silindi" yazarsa bu, her mesaj gibi saklanıyor
+- Birkaç mesajdan biri silinince sohbet onsuz yeniden gönderiliyor (Telegram).
+  Eksilen mesaj artık işaretleniyor
+- Yanlış alarm azaldı. Sohbetin başından ya da topluca kaybolan mesajlar başka
+  yerde okunmuştur. SMS geri alınamaz, bu yüzden telefonun SMS uygulaması
+  sayılmıyor. Android, kalkan bir sohbet bildirimini mesajları çıkarılmış
+  olarak bildiriyor; kaç mesaj tuttuğu artık son gönderiminden hatırlanıyor
+- Aynı anda gelen iki bildirimden eskisi sonra işlenirse, yenisindeki mesaj
+  silinmiş gibi görünürdü. Artık hangi gönderimin daha yeni olduğu biliniyor
+- Uyarı yalnızca kanıt varken "sildi" diyor. Tek işaret bildirimin kaybolması
+  ise "silinmiş olabilir" diyor
+- Silinen mesajda ne kadar dayandığı yazıyor: "Gönderen 14 sn sonra sildi"
+
+## D. Android'in gizledikleri ve gürültü
+
+- Android 15 ve sonrası, doğrulama kodu içeren mesajları bizim gibi
+  uygulamalardan gizliyor ve yerine "Hassas bildirim içerikleri gizlendi"
+  yazıyor. Android 16 yalnızca SMS uygulamasına bakıyor, Android 15'in ilk
+  sürümü bütün sohbet uygulamalarına bakıyordu. Böyle bir bildirim artık bir
+  kez saklanıyor, ayrıntısında da nedeni ve çaresi yazıyor: Android'in
+  bildirim ayarlarında "Gelişmiş bildirimler"i kapatmak. Telefon yeniden
+  başlayınca SMS uygulaması bildirimlerini yeniden gönderiyor; bu da artık
+  yeni bir kayıt oluşturmuyor
+- Bu ayar kodları bildirim erişimi olan bütün uygulamalara açıyor. Yalnızca bu
+  uygulamaya izin veren adb komutu README'de, "Known limits" bölümünde
+- Duraklatılan müzik saklanmıyor. İndirme gibi ilerleme bildirimleri her yüzde
+  için değil, günde bir kez saklanıyor
+
+## E. Arama, hız ve küçük düzeltmeler
+
+- Silinen bir bildirim için çıkan "GERİ AL" düğmesi, süresi dolduktan sonra da
+  ekranda kalıyordu ve basınca hiçbir şey olmuyordu. Artık silme kesinleşmeden
+  kapanıyor; ekran okuyucu açıkken daha uzun kalıyor
+- Süresi dolan kod silinirken başlıktaki gönderen numarası da siliniyordu:
+  2273'ten ve 3636'dan gelen kodlar "••••" adlı tek bir sohbette toplanıyordu.
+  Artık yalnızca kod siliniyor, kimden geldiği kalıyor
+- Dışa aktarılan dosyalar, yedekler ve paylaşılan fotoğraflar uygulamanın
+  önbelleğinde şifresiz kalıyordu; "Tümünü sil" de onlara dokunmuyordu. Artık
+  bir saat sonra, "Tümünü sil" deyince hemen siliniyorlar
+- Uygulamalar sekmesindeki sayılar uygulama yeniden açılana kadar eski
+  kalıyordu; artık arşivle birlikte değişiyor. Kapatılan uygulama listede
+  hemen yer değiştirmiyor, yanlış dokunuş kolayca geri alınıyor. Arama
+  sonuçları da artık klavyenin arkasında kalmıyor
+- Aramalar Türkçe harf aramıyor: "isik" "IŞIK"ı, "hala" "hâlâ"yı buluyor
+  (Sohbetler, Bildirimler, Uygulamalar ve ilk kurulum)
+- Sohbet listesi, uygulama çipleri ve etiketler yalnızca arşiv değişince
+  hesaplanıyor; önceden aramaya yazılan her harfte baştan hesaplanıyordu
+- Haftalık sayılar bütün satırları belleğe almadan sayılıyor. Uygulamaların
+  hepsini açıp kapatmak tek adımda kaydediliyor, kaydedilemezse geri alınıyor
+- CSV Excel'de Türkçe harflerle ve emojilerle açılıyor
+- Açık temada durum çubuğu simgeleri koyu; önceden beyaz üstüne beyazdı
+- Otomatik temizlikten ve geri yüklemeden sonra widget yenileniyor
+- Test simülatörüne 16 yeni eylem eklendi: grup, geç gelen fotoğraf, albüm,
+  çıkartma, araya giren silme, başka yerde okuma, ilerleme çubuğu ve diğerleri
+
+## F. Doğrulama
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
+| `flutter test` | **296 geçti** (önce 246) |
+| Kotlin birim testleri | **109/109 geçti** (önce 46) |
+| `flutter build apk --release` | Başarılı, 59,1 MB; internet izni yok |
+| Android 16 emülatörü: art arda 40 mesaj | Hepsi saklandı, hiçbiri yanlışlıkla "silindi" olmadı. İncelemeden önceki derleme 8 mesajın 4'ünü silinmiş saymıştı |
+| Albüm, altyazılı fotoğraf, iki gruba iletilen mesaj | 3/3 fotoğraf, bir kez saklanan altyazı, 2/2 grup. Önceki derlemede 1/3, iki kez, 1/2 |
+| Geç gelen fotoğraf, çıkartma, büyük emoji | Fotoğraf mesajına eklendi, çıkartma kırpılmadı, emoji büyük |
+| Yerine "silindi" yazılan ve aradan silinen mesaj | İkisi de işaretlendi; başka yerde okunan sohbette hiçbir mesaj işaretlenmedi |
+| GERİ AL | 6. saniyede kapandı; 1,5. saniyede basınca mesaj kalıcı olarak döndü |
+| Telefonu yeniden başlatma | Yeniden gönderilen 22 bildirimden yeni kayıt oluşmadı; önceki derleme her seferinde bir "gizlendi" kaydı ekliyordu |
+| Uygulamalar sekmesi | Sayı yeni bildirimle 1'den 2'ye çıktı, kapatılan uygulama yerinde kaldı, arama sonucu klavyenin üstünde |
+| Kod imhası | 5 dakika sonra 2273 ve 3636'dan gelen kodlar "••••••" ve "••••" oldu, iki sohbet de adıyla ayrı kaldı. Kodu başlığında taşıyan bildirimin başlığı da silindi |
+| CSV dışa aktarma | Paylaşım ekranı `notifications_export.csv` ile açıldı |
+
+## G. Hâlâ açık bırakılanlar
+
+- WhatsApp kapalı kaynak: Silinen mesajda ne yaptığını açık kaynaklı bir
+  uygulamanın bulgusundan biliyorum, WhatsApp'ın kendisinde denemedim
+- Gerçek bir Xiaomi'de denenmedi. Bazı telefonlarda "Gelişmiş bildirimler"
+  ayarı olmayabilir; o zaman yalnızca README'deki adb komutu kalıyor
+- Android 15'in ilk sürümünün kodları nasıl gizlediği yalnızca kaynağından
+  biliniyor; emülatör Android 16
+- Bildirimden verdiğim yanıt, birebir sohbette karşı tarafın mesajı gibi
+  görünebiliyor. Ayırmak için veritabanına yeni bir sütun gerekiyor
+- Tepkiler (❤️ gibi) düz yazı olarak geliyor. Düzenlenen mesajın iki hâli de
+  saklanıyor ama birbirine bağlanmıyor
+- Albümdeki fotoğraflardan biri silinirse işaretlenmiyor: Hepsinin yazısı ve
+  saati aynı, hangisinin gittiği bilinemiyor
+- Başka yerde tek tek okunup bir dakika içinde kapanan bir sohbette son
+  mesaja "silinmiş olabilir" denebiliyor
+- Önbellek temizliği yalnızca birim testlerle sınandı. Widget satırlarına
+  dokunma ve Android 12 ile öncesi cihazda denenmedi
+
+---
+
+# Faz 19 — Sürüm 2.1.0: Düzenlenen mesajlar ve sohbetler
+
+Üç şey birden: Düzenlenen bir mesajın önceki hâli artık kaybolmuyor, sohbetler
+aranabiliyor ve istediğim gibi düzenlenebiliyor, bir uyarıya dokununca da
+arşivin başı değil, o mesajın kendisi açılıyor. Veritabanı 8. sürüme geçti;
+hiçbir kayıt kaybolmuyor. Yazdıklarımı üç kez gözden geçirdim; bulduğum hatalar
+da bu sürümde düzeldi.
+
+## A. Düzenlenen mesajlar ve kendi yanıtlarım
+
+- Bir mesaj düzenlenince arşivde iki mesaj oluşuyordu: eskisi ve yenisi. Artık
+  tek mesaj. Son hâlini gösteriyor, altında "Düzenlendi · Orijinali gör"
+  yazıyor; dokununca önceki bütün hâlleri açılıyor. Arama eski hâllerini de
+  buluyor
+- Düzenleme yeni bir uyarı çıkarmıyor, okunmuş mesajı okunmamış yapmıyor
+- Signal düzenlenen mesaja yeni bir saat veriyor. Üstünde daha eski bir mesaj
+  dururken düzenlenen mesaj "Gönderen sildi" diye işaretleniyordu; artık
+  işaretlenmiyor. Telefon çevrimdışıyken yazılıp geç gelen bir mesaj ise
+  düzenleme sanılmıyor
+- Düzenlemeden önce alınmış bir yedek geri yüklenince mesajın eski hâli ikinci
+  bir mesaj olarak eklenmiyor
+- Bildirimden verdiğim yanıt artık benim: sohbette sağda duruyor, uyarı
+  çıkarmıyor, silinmiş sayılmıyor ve birebir sohbeti grup gibi göstermiyor
+- 2.0.5'e kadar kodla birlikte silinen gönderen adları, kaydın içinde hâlâ
+  varsa geri geliyor
+
+## B. Sohbetler
+
+- Sohbetlerde arama bulunan mesajı gösteriyor ve sohbeti tam orada açıyor;
+  mesaj ne kadar eskide olursa olsun. Sohbetin içinde de arama var, sonuca
+  dokununca çevresindeki mesajlarla birlikte görünüyor
+- Bir sohbete uzun basınca: kendi verdiğim ad, en üste sabitleme, gizleme ve
+  aynı kişinin iki sohbetini birleştirme (WhatsApp ile Telegram, ya da iki
+  numara). Birleşen sohbette her mesaj hangi uygulamadan geldiğini söylüyor.
+  Hepsi geri alınabiliyor; arşivin kendisi değişmiyor. Yedek bunları da
+  taşıyor
+- Sohbetin menüsünden: silinen mesajlar, bağlantılar ve fotoğraflar ayrı ayrı;
+  sohbeti metin olarak paylaşma; mesajın geldiği uygulamayı açma
+- "Tümünü okundu işaretle" yalnızca ekranda duran listeyi işaretliyor ve geri
+  alınabiliyor
+- Bir mesaj ancak ekranda göründükten sonra okundu sayılıyor. Yukarıda eski
+  mesajları okurken yeni mesaj gelince yerim kaymıyor, sohbet kısa olsa da;
+  okunmamış sayısını taşıyan bir düğme en alta götürüyor
+
+## C. Uyarılar, widget ve kodlar
+
+- Uyarıya ya da widget'taki satıra dokununca o mesaj açılıyor. Kasa
+  kilitliyse önce PIN soruluyor, mesaj ondan sonra açılıyor
+- Arka arkaya iki uyarıya dokununca yalnızca sonuncusu açık kalıyor; Geri tuşu
+  hepsinin içinden geçirmiyor
+- Kod nereden kopyalanırsa kopyalansın "hassas" işaretiyle kopyalanıyor:
+  Android 13 ve sonrası onu pano önizlemesinde göstermiyor
+
+## D. Kasa
+
+- Uygulama arka planda ne kadar kalınca kilitleneceği seçilebiliyor: hemen,
+  30 saniye, 1 dakika ya da 5 dakika. "Şimdi kilitle" beklemiyor
+- Yanlış PIN'den sonraki bekleme telefonun saatine bakıyordu; saat ileri
+  alınınca bitiyordu. Artık telefonun açık kaldığı süreye bakıyor. Arka
+  plandan dönerken de öyle: saati geri almak kasayı açık tutmuyor
+- Kilit ekranında Geri tuşu alttaki ekranları tek tek kapatıyordu; artık
+  uygulamadan çıkıyor, PIN'den sonra her şey yerinde
+
+## E. Duraklatma
+
+- "Ertele" telefonu susturuyor sanılıyordu. Artık ne yaptığını söylüyor:
+  Saklama duraklatılıyor. Uygulamalar sekmesi ne zamana kadar olduğunu
+  yazıyor
+- Duraklatma bitince, o sırada gelip hâlâ bildirim gölgesinde duranlar yine de
+  saklanıyordu; artık saklanmıyor. Duraklatma sırasında yazılmış bir mesaj
+  ya da düzenlemenin metni, sonradan gelen bir bildirimin içinde olsa da
+  dışarıda kalıyor
+- Buradan açtığım bir sohbet uygulamasında mesajı okuyunca uygulama kendi
+  bildirimini kaldırıyor. Bu, gönderen silmiş gibi görünüyordu; açtıktan sonra
+  bir dakika boyunca sayılmıyor
+
+## F. Küçük düzeltmeler
+
+- Ekran okuyucu açıkken "Tümünü okundu işaretle" 20 saniye boyunca geri
+  alınabiliyor
+- Bir aramadan açılan ekran kapanınca klavye kendiliğinden geri geliyordu
+- Uygulama listesinden uçan uygulama simgesi yanlış yere konuyordu
+- Sohbetler sekmesindeki sayı, hiçbir sohbette olmayan bildirimleri de
+  sayıyor, bu yüzden hiç sıfırlanmayabiliyordu
+
+## G. Doğrulama
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
+| `flutter test` | **418 geçti** (önce 296) |
+| Kotlin birim testleri | **153/153 geçti** (önce 109) |
+| `flutter build apk --release` | Başarılı, 60,2 MB; internet izni yok |
+| 2.0.6'nın üstüne kurulum, Android 16 emülatörü | 212 kaydın hepsi yerinde |
+| Düzenlenen mesaj, Telegram'ın ve Signal'in yoluyla | İkisinde de tek mesaj, "Orijinali gör" ilk hâlini açıyor; hiçbir şey silinmiş sayılmadı |
+| Bildirimden verilen yanıt | Sağda, uyarısız |
+| Uyarıya ve widget satırına dokunma | O mesaj açıldı, iki uyarıdan sonuncusu açık kaldı |
+| Yukarıda okurken gelen mesajlar | 33 mesajlık ve 14 mesajlık sohbette yer kaymadı, düğme sayıyı gösterdi |
+| Ad verme, birleştirme, ayırma, sabitleme, gizleme | Yeniden başlatınca da yerinde |
+| Duraklatma | O sırada gelen mesaj hâlâ gölgede dururken duraklatma bitti: Saklanmadı. O sırada yapılan düzenleme de. Sonraki mesajlar saklandı |
+| Kasa: 35 saniye uzakta, bu arada saat 35 saniye geri | Kilitlendi; 5 saniyelik ayrılmada kilitlenmedi |
+| Kasa: kilitliyken gelen kod uyarısı | "Uygulamayı açıp gör" yazdı, dokununca PIN sordu, PIN'den sonra o mesajı açtı |
+| Kasa: Geri tuşu ve geri kaydırma, altta sohbet açıkken | Uygulamadan çıktı, dönünce kilit duruyordu, PIN'den sonra aynı sohbet açıktı |
+| Kasa: yanlış PIN beklemesi sürerken saat 1 saat ileri | 1:00'dan saymaya devam etti (0:56) |
+| Kasa: bekleme sürerken telefon yeniden başlatıldı | Bekleme baştan başladı, bitince doğru PIN açtı |
+| Metin olarak paylaşma, bağlantılar, silinenler, fotoğraflar, "Mesajlar'ı aç" | Hepsi açıldı; açılamayan uygulama için bunu söylüyor |
+| "Tümünü okundu işaretle" | Süzülmüş listede yalnızca oradakileri işaretledi, geri alma çalıştı |
+
+## H. Hâlâ açık bırakılanlar
+
+- Düzenleme ancak bildirim hâlâ duruyorken görülüyor: Okunduktan ya da
+  kaydırıldıktan sonra düzenlenen mesajı Android bana hiç söylemiyor. Aynı
+  anda düzenlenen iki mesajın hangisinin hangisi olduğu da bilinemiyor; o
+  zaman yeni metin ayrı bir mesaj olarak kalıyor
+- Tepkiler (❤️ gibi) hâlâ düz yazı olarak geliyor. Tepki verilen mesaj çoğu
+  zaman benimki, o da arşivde yok; bu yüzden mesajın üstünde rozet olarak
+  gösterilemiyor
+- Telegram'ın ve Signal'in düzenlemeyi nasıl gönderdiğini kaynaklarından
+  biliyorum, emülatörde de o biçimde denedim. WhatsApp kapalı kaynak; orada
+  ne olduğunu ancak gerçek kullanım gösterir
+- Gizlenen sohbetler gizli değil, yalnızca yoldan çekilmiş: Listenin sonunda
+  duruyorlar, arama da buluyor. Saklamak için kasa var
+- PIN beklemesi, bittiği görülmeden telefon yeniden başlatılırsa baştan
+  başlıyor. Saate güvenmek beklemeyi atlatmanın yolu olurdu
+- Gerçek bir Xiaomi'de ve Android 15 ile öncesinde denenmedi
+
+---
+
+# Faz 20 — Sürüm 2.2.0: Videolar, sesli mesajlar, belgeler
+
+Şimdiye kadar yalnızca fotoğraflar ve çıkartmalar saklanıyordu, çünkü
+bildirimin içinde yalnızca onlar var. Sohbet uygulaması videoyu, sesli mesajı
+ve belgeyi kendi klasörüne indiriyor; gönderen "herkesten sil" deyince oradan
+da siliyor. Bu sürüm onları da saklıyor.
+
+## A. Sohbet uygulamasının indirdikleri
+
+- Ayarlar > Fotoğraflar ve dosyalar > "Videolar, sesli mesajlar, belgeler":
+  WhatsApp, WhatsApp Business, Telegram ve Viber için klasör seçilebiliyor.
+  Android'in kendi klasör seçicisi doğru yerde açılıyor. Kapalı geliyor
+- İzin istemiyor: yalnızca seçilen klasör okunabiliyor, istenince geri
+  veriliyor. İnternet izni hâlâ yok
+- Mesaj gelince ilk 30 saniyede yedi kez, sonra seyrekleşerek 10 dakikaya kadar
+  klasöre bakılıyor; dosya inince kopyası alınıyor. Uygulama kapalıyken inenler, bildirim
+  erişimi geri gelince alınıyor
+- Dosya, türüne, adına ve saatine göre en yakın mesajla eşleştiriliyor,
+  ayrıntılarda bu yazıyor. Dosyası hiç inmeyen bir mesaj sonrakinin dosyasını
+  almıyor. Belge adıyla bulunuyor, adı tutmayan belge hiç alınmıyor
+- Kendi gönderdiklerim ("Sent"), durumlar ve profil fotoğrafları atlanıyor
+- On binlerce dosyalık klasör bir kez okunuyor, sonra yalnızca bir şey
+  eklenen alt klasörlere bakılıyor
+- Bir uygulama dosyayı bildirimin kendisine eklerse (fotoğraf olmasa da) o da
+  saklanıyor; bunun için klasör gerekmiyor
+
+## B. Galeri
+
+- Bütün uygulamalardan saklanan her şey tek ekranda, aylara göre. Süzgeçler:
+  Fotoğraflar, Videolar, Ses ve belgeler, Gönderenin sildikleri
+- Sesli mesaj yerinde çalıyor; video ve belge onu açabilen uygulamada açılıyor
+- Uzun basınca çoklu seçim: telefona kaydet, paylaş, sil. Silmek yalnızca
+  dosyayı siliyor, mesaj kalıyor
+- Sohbette ve ayrıntılarda da video resmiyle, ses oynatma düğmesiyle duruyor
+
+## C. Yer
+
+- İsteğe bağlı sınır (500 MB – 5 GB): dolunca en eski dosyalar gidiyor.
+  Yıldızlılar ve gönderenin sildikleri kalıyor
+- 200 MB'tan büyük dosya kopyalanmıyor
+- Otomatik temizlik, tek tek silme ve "Tümünü sil" dosyaları da siliyor
+
+## D. Doğrulama
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
+| `flutter test` | **427 geçti** (önce 418) |
+| Kotlin birim testleri | **169/169 geçti** (önce 153) |
+| `flutter build apk --release` | Başarılı, 60,4 MB; internet izni yok |
+| 2.1.0'ın üstüne kurulum, Android 16 emülatörü | Bütün sohbetler yerinde |
+| Klasör seçici | WhatsApp'ın klasöründe açıldı, izin tek onayla verildi |
+| İnen sesli mesaj, 5 saniye sonra herkesten silindi | Klasörden gitti, uygulamada duruyor ve çalıyor |
+| Aynısı fotoğrafla; silinmeyen belgeyle | İkisi de saklandı |
+| Bildirime eklenmiş ses | Klasör olmadan saklandı |
+| Galeriden telefona kaydetme | Müzik klasörüne yazıldı |
+| Telefon yeni açılmışken, işlemci tam yük altında | İlk sesli mesaj 5 saniyede yetişmedi. Bakma saatlerini mesajın gelişine bağladım; yine de çok yavaş bir telefonda hemen silinen dosya kaçabilir |
+
+## E. Bilinen sınırlar
+
+- Yalnızca inen dosya saklanabilir: Sohbet uygulamasında otomatik indirme
+  kapalıysa ve dosya açılmadan silinirse ortada kopyalanacak bir şey olmuyor
+- İki sohbete aynı anda aynı türden dosya gelirse karışabilirler; dosya adında
+  kimden geldiği yazmıyor
+- Tek seferlik görüntülenen fotoğraf ve videolarda bu yola güvenmiyorum:
+  WhatsApp'ın onları bu klasöre koyduğunu görmedim
+- Signal her şeyi kendine saklıyor, orada bu yol yok
+- WhatsApp kapalı kaynak: Klasörlerini ve dosya adlarını dışarıdan biliyorum.
+  Emülatörde aynı klasörlere yazan bir taklitle denedim
+- Yedek dosyasında hâlâ yalnızca metin var
+
+---
+
+# Faz 21 — Sürüm 2.3.0: Daha az gürültü
+
+## A. Kurallar
+
+- Ayarlar > Daha az gürültü > Kurallar. Bir kural uygulamaya, kelimelere ve
+  saate bakıyor; boş bırakılan koşul sayılmıyor. Yaptıkları: yıldızla, etiketle,
+  her zaman uyar, sakla ve telefonun bildirimlerinden temizle, özete kadar
+  beklet, hiç saklama
+- Kaydetmeden önce arşivdeki kaç bildirime uyduğunu söylüyor. Kargo, kampanya,
+  harcama ve gece için hazır olanlar var; hiçbiri kendiliğinden açık gelmiyor
+- "kargo" yazınca "kargonuz" ve "kargoya" da bulunuyor, "akarta" ise "kart" ile
+  bulunmuyor
+- Doğrulama kodu olan ya da takip ettiğim kelimelerden birini içeren bildirim
+  asla temizlenmiyor ve dışarıda bırakılmıyor, kural ne derse desin
+- Kurallar yedekle birlikte taşınıyor
+
+## B. Özet
+
+- Kuralların beklettikleri seçtiğim saatlerde (başta 13:00 ve 20:00) tek
+  bildirimde geliyor. Kasa açıkken yalnızca sayısını söylüyor
+
+## C. Hatırlat
+
+- Bir bildirimin ayrıntılarında: 30 dakika sonra, 2 saat sonra, bu akşam, yarın
+  ya da seçilen zaman. Gelince "1 saat sonra" düğmesi var
+- Kesin alarm izni istemiyor, o yüzden on dakika kadar gecikebilir; telefon uzun
+  süre dokunulmadan duruyorsa bir saate kadar. Telefon yeniden başlasa da kaçan
+  hatırlatma, dinleyici bağlanınca ya da uygulama açılınca geliyor
+
+## D. Neden saklanmadı?
+
+- Son 200 bildirime ne olduğu: saklandı, uygulaması kapalı, duraklatılmış, süren
+  bir iş, grup başlığı… Metinleri tutulmuyor ve kaydedilmiyor. Orada da
+  olmayan bir bildirim uygulamaya hiç ulaşmamış demek
+
+## E. Bilinen sınırlar
+
+- Telefonun bildirimlerinden temizlenen bir mesajı gönderen sonradan silerse bu
+  artık fark edilemiyor. Kural ekranı bunu söylüyor
+- Uygulama temizleyene kadar bildirim bir an görünüyor ve ses çıkarabiliyor;
+  Android buna engel olma imkânı vermiyor
+
+## F. Doğrulama
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
+| `flutter test` | **451 geçti** (önce 427) |
+| Kotlin birim testleri | **180/180 geçti** (önce 169) |
+
+---
+
+# Faz 22 — Sürüm 2.4.0: Araçlar
+
+## A. Arama ve toplu işlem
+
+- Aramada süzgeçler: `app:`, `from:`, `is:unread`, `is:starred`, `is:deleted`,
+  `has:photo`, `has:voice`, `has:link`, `has:code`, `before:`, `after:`. Türkçeleri
+  de oluyor (`uygulama:`, `kimden:`, `durum:okunmamış`). Arama alanının altında
+  hazır duruyorlar, ezberlemek gerekmiyor
+- Basılı tutunca birden çok bildirim seçiliyor: yıldızla, okundu yap, metnini
+  kopyala, sil. Silmenin tek bir geri alması var
+- Sağa kaydırmak yıldızlıyor; sola kaydırmak eskisi gibi siliyor
+- Uygulama ayrıntılarında arama ve "Bu uygulamadan hepsini sil"
+
+## B. Kodlar
+
+- Hızlı Ayarlar kutucuğu ve küçük bir ana ekran widget'ı son kodu kopyalıyor, 15
+  dakikadan eski değilse. İkisi de kodu göstermiyor; kasa açıkken kod vermiyorlar
+- "Bütün kodları şimdi yok et" ve her kodun yanında kalan dakikası
+- İstenirse kod kopyalandıktan bir dakika sonra pano boşaltılıyor. Başta kapalı,
+  çünkü Android arka plandaki bir uygulamaya panoda ne olduğunu göstermiyor:
+  arada başka bir şey kopyalandıysa o da gidiyor
+
+## C. Sohbetten yanıt
+
+- Mesajın bildirimi telefonda duruyorsa sohbetin altında yanıt alanı var. Yanıt o
+  bildirimin kendi yanıt düğmesinden gidiyor. Bildirim gitmişse alan bunu
+  söylüyor ve yazılanı silmiyor
+
+## D. Görünüm ve kısayollar
+
+- Tam siyah tema ve duvar kâğıdının rengi (Android 12 ve sonrası)
+- İstatistikte haftanın hangi günü, hangi saatte bildirim geldiği
+- Uygulama simgesine basılı tutunca: ara, silinen mesajlar, galeri
+- Uygulama listesinde basılı tutunca duraklatma
+
+## E. Düzeltmeler ve telefon üreticileri
+
+- Uygulama açıkken yeni kurulan bir uygulama, yeniden başlatmadan Uygulamalar
+  sekmesinde görünmüyordu. Artık sekme açılınca bakılıyor
+- Xiaomi'nin yanında Samsung, Huawei/Honor, Oppo/OnePlus/Realme ve Vivo için
+  arka planda açık tutma tarifi. Bu telefonlar bende yok, tarifler onlarda
+  denenmedi
+
+## F. Doğrulama
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
+| `flutter test` | **468 geçti** (önce 451) |
+| Kotlin birim testleri | **185/185 geçti** (önce 180) |
+
+---
+
+# Faz 23 — Sürüm 2.5.0: Yedek ve kasa
+
+## A. Otomatik yedek
+
+- Ayarlar > Otomatik yedek: her gün, haftada ya da ayda bir, seçtiğim klasöre
+  şifreli yedek yazıyor. Uygulamanın açık olması gerekmiyor. Son beşi kalıyor
+- Uygulamanın internet izni yine yok. Kopyanın başka yerde de durması için bulut
+  ya da bilgisayar uygulamasının eşitlediği bir klasör seçilebilir
+- Klasör silinir ya da izni geri alınırsa bildirimle söylüyor
+- Dosya elle alınan yedekle aynı biçimde, "Yedekten geri yükle" ile açılıyor
+
+## B. Yedeği bilgisayarda okumak
+
+- `tools/backup_viewer/index.html`: yedeği tarayıcıda açan tek sayfa. Sohbetler,
+  arama, silinen mesajlar, CSV ve yazdırma var. Sayfa ağa erişimi kendine
+  yasaklıyor, internet kapalıyken de çalışıyor
+
+## C. Kasa
+
+- Gizli uygulamalar: seçtiklerim PIN girilmeden sohbetlerde, bildirimlerde,
+  istatistikte, galeride, aramada, widget'larda ve dışa aktarmada görünmüyor.
+  Saklanmaya devam ediyorlar; uygulamadan çıkınca yeniden gizleniyorlar
+- Yanlış PIN denemeleri: kilidi açınca son girişimden beri kaç kez denendiğini
+  bir kere söylüyor, son yirmisi Ayarlar'da duruyor
+
+## D. Senin için derlenenler
+
+- Kargolar: firmaların yazdıkları Bildirimler'in başında tek satırda. Nerede
+  olduğu, takip numarası ve kurye kodu
+- Harcamalar: bankaların bildirimlerinden bu ayın toplamı, geçen ayla yan yana.
+  İade, reddedilen işlem ve kalan limit sayılmıyor
+- İkisi de başta kapalı ve yalnızca telefonda hesaplanıyor
+- Bildirim ayrıntılarında bağlantı, telefon, e-posta ve IBAN'a dokunulabiliyor
+
+## E. Kod denetiminde düzelttiklerim
+
+- "Saklama" kuralı, takip ettiğim kelimeyi içeren bildirimi de atıyordu. Artık
+  kelime ağır basıyor
+- Kural, duraklatma sırasında gelip saklanmamış mesajı ya da okunamamış fotoğrafı
+  olan bir sohbeti telefondan temizleyebiliyordu. Artık yerinde bırakıyor
+- Android bu uygulamanın bildirimlerini engelliyorsa hatırlatma ve özet sessizce
+  kayboluyordu. Artık izin istiyor ve izin gelene kadar bekliyorlar
+- Hatırlatma ve özet bir saate kadar gecikebiliyordu; on dakikaya indi
+- Android, uygulama aksini söylemedikçe her uygulamanın verisini Google hesabına
+  yedekliyor. Arşiv artık bunun dışında. Telefondan telefona taşırken (Android
+  12 ve sonrası) yine geliyor
+- Kasa açılınca ya da bir uygulama gizlenince, metni görünen eski uyarılar
+  telefonun bildirimlerinden kalkıyor
+- "Bütün kodları yok et" gizli uygulamaların kodlarına, görünmüyorlarsa dokunmuyor
+- "150,00TL" gibi bitişik yazılan tutarlar harcamalara, "ARASKARGO" gibi bitişik
+  yazılan firmalar kargolara girmiyordu
+- Kod imhası, kargonun teslimat kodunu da birkaç dakika sonra siliyordu; kurye
+  kapıda sorduğunda kod yoktu. Artık üç gün kalıyor
+- Kaçan bir hatırlatma, uygulama arka plandan öne geldiğinde de yetişiyor;
+  önceden baştan açılması ya da 15 dakikalık işin sırası gerekiyordu
+
+## F. Bilinen sınırlar
+
+- Fotoğraflar ve dosyalar yedekte yok
+- Gizli uygulamalar yedeğin içinde bulunuyor ve bildirimlerini telefonun kendisi
+  göstermeye devam ediyor
+- Kargo ve harcama metinden okunuyor: başka türlü yazan firma ya da banka
+  gözden kaçar
+
+## G. Doğrulama
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
+| `flutter test` | **508 geçti** (önce 468) |
+| Kotlin birim testleri | **198/198 geçti** (önce 185) |
+| Emülatör (Android 16) | 2.2.0'ın üstüne kuruldu, arşiv ve sohbet düzeni yerinde. Yanıt, kural, özet, hatırlatma, kod düğmesi, yedek alma ve geri yükleme, gizli uygulama, yanlış PIN, panonun boşalması, inen ses kaydı ve gönderenin sildiği belge denendi |
+| Yedek görüntüleyici | Android'in yazdığı şifreli dosyayı açtı; yanlış parolayı reddetti |
+
+---
+
+# Faz 24 — Sürüm 2.5.1: Ölçülen tanıma, iPhone'da okuma
+
+Kodları, kargoları ve harcamaları kurallar tanıyor. Ne kadar doğru tanıdıklarını
+ilk kez ölçtüm: gerçekçi 74 mesajın 53'ünü doğru okuyorlardı. Gerçek kodların
+26'sından 25'ini buluyorlardı, ama kod olmayan 14 sayının 10'unu da kod sanıyorlardı.
+Kod imhası açıksa bu, iade kodunun ya da müşteri numarasının silinmesi demekti.
+
+## A. Tanıma
+
+- İade, gönderi, posta, kampanya, referans, hata ve PNR kodları ile müşteri, üye,
+  poliçe ve sipariş numaraları artık tek kullanımlık kod sayılmıyor
+- "4821 rakamlarını girin" ve "onay numaranız" artık kod
+- "Çekilmiştir", "ödenmiştir", "harcadın", "nakit çekim" gibi yazılan harcamalar
+  görülüyor. Ödeme onayı için gelen şifre mesajı, puan kampanyası, taksitlendirme
+  ve maaş harcama sayılmıyor
+- "Kargoya teslim edildi" ve "kuryeye verildi" artık teslim edilmiş görünmüyor.
+  PTT tanınıyor
+
+## B. Nasıl ölçtüm
+
+Kurallara dokunmadan önce ikinci bir küme yazdım (45 mesaj) ve düzeltmeden sonra
+bir kez ölçtüm: **%58'den %82'ye**. Güvenilecek sayı bu; kalan yanlışları da
+düzelttiğim için bugünkü 119 mesajın hepsinin geçmesi bir başarı ölçüsü değil,
+bir daha bozulmasın diye duran bir sınav. Mesajları ben yazdım, gerçek telefondan
+toplanmadı.
+
+Bir model eğitmedim: uygun etiketli veri yok, mesajları toplamak uygulamanın
+sözüne ters, model de yanıldığında nedenini söyleyemiyor.
+
+## C. iPhone'da okuma
+
+- Yedek görüntüleyici telefona uydu: önce sohbetler, dokununca mesajlar
+- Bir siteden açılınca ana ekrana eklenebiliyor ve internetsiz çalışıyor
+- Başka uygulamaya geçince örtülüyor, beş dakika sonra kapanıyor
+- Sayfanın bir yere bağlanma izni yok; yedek cihazdan çıkmıyor
+
+Uygulamanın kendisinin iPhone sürümü yok: iOS bir uygulamaya yalnızca kendi
+bildirimlerini gösteriyor, saklanacak bir şey olmuyor.
+
+## D. Doğrulama
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
+| `flutter test` | **565 geçti** (önce 508) |
+| Kotlin birim testleri | **199/199 geçti** (önce 198) |
+| Görüntüleyici, telefon boyutunda (Chromium) | 306 kayıtlık yedeği açtı, sunucu kapalıyken de. Yanlış parolayı reddetti; dışarı bağlanma denemeleri engellendi. Gerçek iPhone'da ve Safari'de denenmedi |

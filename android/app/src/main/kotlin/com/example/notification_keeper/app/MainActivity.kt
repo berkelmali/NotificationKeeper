@@ -4,6 +4,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.view.WindowManager
 import android.os.Bundle
 import android.provider.Settings
@@ -15,6 +16,7 @@ import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.example.notification_keeper.apps.AppCatalog
@@ -23,13 +25,19 @@ import com.example.notification_keeper.data.entity.AppPreferenceEntity
 import com.example.notification_keeper.data.entity.NotificationEntity
 import com.example.notification_keeper.data.restore.NotificationKey
 import com.example.notification_keeper.data.restore.RestoreDedup
-import com.example.notification_keeper.service.NotificationImageStore
+import com.example.notification_keeper.media.KeptFiles
+import com.example.notification_keeper.rules.Planner
+import com.example.notification_keeper.service.EditHistory
+import com.example.notification_keeper.service.HiddenApps
 import com.example.notification_keeper.service.NotificationEvents
 import com.example.notification_keeper.service.NotificationListener
+import com.example.notification_keeper.service.OpenRequest
+import com.example.notification_keeper.service.SensitiveClipboard
 import com.example.notification_keeper.vault.BiometricGuard
 import com.example.notification_keeper.widget.NotificationWidgetProvider
 import com.example.notification_keeper.worker.CodeShredWorker
 import com.example.notification_keeper.worker.CodeShredder
+import com.example.notification_keeper.worker.ExportCleanup
 import com.example.notification_keeper.worker.RetentionWorker
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -45,12 +53,24 @@ import java.util.concurrent.TimeUnit
 // prompt would silently fail to appear at all under the old base class.
 class MainActivity: FlutterFragmentActivity() {
     private val CHANNEL = "com.example.notification_keeper/notifications"
-    private val scope = CoroutineScope(Dispatchers.Main)
+    // Supervised, so one call that fails cannot stop every later one.
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    /** Everything newer than 2.1, in a class of its own. */
+    private val tools = ToolsChannel(this, scope)
+
+    /** The notification an alert or a widget row was tapped for, until the app shows it. */
+    private var openRequest: Long? = null
 
     // Merged from base.apk: schedule the automatic retention/cleanup routine once per app start.
     // ExistingPeriodicWorkPolicy.KEEP means this is a no-op if it's already scheduled.
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Not when Android brings the app back to where it was left.
+        if (savedInstanceState == null) {
+            openRequest = OpenRequest.take(intent)
+            tools.openPlace = OpenRequest.takePlace(intent)
+        }
         NotificationListener.ensureEnabled(applicationContext)
 
         val retentionRequest = PeriodicWorkRequestBuilder<RetentionWorker>(24, TimeUnit.HOURS)
@@ -75,16 +95,23 @@ class MainActivity: FlutterFragmentActivity() {
             ExistingPeriodicWorkPolicy.KEEP,
             shredRequest
         )
+    }
 
-        // ...and run one pass right now, so a code that expired while the app
-        // was closed is already gone by the time the archive is drawn.
-        scope.launch(Dispatchers.IO) {
-            try {
-                CodeShredder.shredExpired(applicationContext)
-            } catch (e: Exception) {
-                // Non-fatal: the periodic worker will retry.
-            }
-        }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        OpenRequest.take(intent)?.let { openRequest = it }
+        OpenRequest.takePlace(intent)?.let { tools.openPlace = it }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        tools.stopPlaying()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // An export or a backup shared a while ago has been read by now.
+        scope.launch(Dispatchers.IO) { ExportCleanup.run(cacheDir, System.currentTimeMillis()) }
     }
 
     override fun onResume() {
@@ -94,6 +121,16 @@ class MainActivity: FlutterFragmentActivity() {
         // never reached the archive. (A listener that was dropped altogether
         // catches up as soon as it is bound again.)
         NotificationListener.catchUp()
+        // A code that expired meanwhile goes now, not with the next worker, and
+        // a reminder that waited for the notification permission comes now.
+        scope.launch(Dispatchers.IO) {
+            try {
+                CodeShredder.shredExpired(applicationContext)
+                Planner.run(applicationContext)
+            } catch (e: Exception) {
+                // Non-fatal: the periodic worker will retry.
+            }
+        }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -102,6 +139,10 @@ class MainActivity: FlutterFragmentActivity() {
         // Live updates: the listener service pushes "the archive changed" here.
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, NotificationEvents.CHANNEL)
             .setStreamHandler(NotificationEvents.streamHandler)
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, ToolsChannel.NAME)
+            .also { tools.channel = it }
+            .setMethodCallHandler(tools)
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
@@ -148,7 +189,8 @@ class MainActivity: FlutterFragmentActivity() {
                             val db = AppDatabase.getDatabase(applicationContext)
                             val dao = db.notificationDao()
                             
-                            val totalCount = dao.getCount()
+                            val hidden = HiddenApps.of(applicationContext)
+                            val totalCount = dao.getCount(hidden)
                             
                             val todayCal = Calendar.getInstance().apply {
                                 set(Calendar.HOUR_OF_DAY, 0)
@@ -156,7 +198,7 @@ class MainActivity: FlutterFragmentActivity() {
                                 set(Calendar.SECOND, 0)
                                 set(Calendar.MILLISECOND, 0)
                             }
-                            val todayCount = dao.getTodayCount(todayCal.timeInMillis)
+                            val todayCount = dao.getTodayCount(todayCal.timeInMillis, hidden)
                             
                             val weekCal = Calendar.getInstance().apply {
                                 add(Calendar.DAY_OF_YEAR, -7)
@@ -165,9 +207,9 @@ class MainActivity: FlutterFragmentActivity() {
                                 set(Calendar.SECOND, 0)
                                 set(Calendar.MILLISECOND, 0)
                             }
-                            val weekCount = dao.getWeekCount(weekCal.timeInMillis)
+                            val weekCount = dao.getWeekCount(weekCal.timeInMillis, hidden)
                             
-                            val appCounts = dao.getCountByApp()
+                            val appCounts = dao.getCountByApp(hidden)
                             val appCountMap = appCounts.associate { it.packageName to it.count }
                             
                             val dailyCounts = mutableListOf<Map<String, Any>>()
@@ -186,14 +228,14 @@ class MainActivity: FlutterFragmentActivity() {
                                     set(Calendar.SECOND, 59)
                                     set(Calendar.MILLISECOND, 999)
                                 }
-                                val count = dao.getBetween(dayStart.timeInMillis, dayEnd.timeInMillis).size
+                                val count = dao.countBetween(dayStart.timeInMillis, dayEnd.timeInMillis, hidden)
                                 dailyCounts.add(mapOf(
                                     "date" to dayStart.timeInMillis,
                                     "count" to count
                                 ))
                             }
 
-                            val todayNotifications = dao.getTodayNotifications(todayCal.timeInMillis)
+                            val todayNotifications = dao.getTodayNotifications(todayCal.timeInMillis, hidden)
                             val hourlyCounts = mutableMapOf<Int, Int>()
                             for (hour in 0..23) {
                                 hourlyCounts[hour] = 0
@@ -223,7 +265,7 @@ class MainActivity: FlutterFragmentActivity() {
                                 } else 0
 
                             // New feature A: how many messages were withdrawn today
-                            val recalledTodayCount = dao.getRecalledCountSince(todayCal.timeInMillis)
+                            val recalledTodayCount = dao.getRecalledCountSince(todayCal.timeInMillis, hidden)
 
                             val statsMap = mapOf(
                                 "totalCount" to totalCount,
@@ -256,8 +298,7 @@ class MainActivity: FlutterFragmentActivity() {
                                 val db = AppDatabase.getDatabase(applicationContext)
                                 // BUG FIX: deleting a single row left its cached image
                                 // file behind forever - only bulk deletes cleaned up.
-                                db.notificationDao().getById(id)?.imagePath
-                                    ?.let { path -> try { File(path).delete() } catch (e: Exception) {} }
+                                db.notificationDao().getById(id)?.let(KeptFiles::delete)
                                 db.notificationDao().deleteById(id)
                                 // The widget may be showing exactly this one.
                                 NotificationWidgetProvider.requestUpdate(applicationContext)
@@ -283,11 +324,7 @@ class MainActivity: FlutterFragmentActivity() {
                                 val cal = Calendar.getInstance().apply {
                                     add(Calendar.DAY_OF_YEAR, -days)
                                 }
-                                // New feature: clean up orphaned image files too (see imagePath)
-                                val withImages = db.notificationDao().getOlderThanWithImages(cal.timeInMillis)
-                                withImages.forEach { entity ->
-                                    entity.imagePath?.let { path -> try { File(path).delete() } catch (e: Exception) {} }
-                                }
+                                db.notificationDao().getOlderThanWithFiles(cal.timeInMillis).forEach(KeptFiles::delete)
                                 db.notificationDao().deleteOlderThan(cal.timeInMillis)
                                 com.example.notification_keeper.widget.NotificationWidgetProvider.requestUpdate(applicationContext)
                                 withContext(Dispatchers.Main) {
@@ -308,10 +345,9 @@ class MainActivity: FlutterFragmentActivity() {
                         try {
                             val db = AppDatabase.getDatabase(applicationContext)
                             db.notificationDao().deleteAll()
-                            // New feature: also clear the saved images folder
-                            try {
-                                File(applicationContext.filesDir, "notification_images").deleteRecursively()
-                            } catch (e: Exception) { /* non-fatal */ }
+                            KeptFiles.deleteAll(applicationContext)
+                            // All of it means the copies that were shared, too.
+                            ExportCleanup.run(cacheDir, System.currentTimeMillis(), olderThanMs = 0)
                             com.example.notification_keeper.widget.NotificationWidgetProvider.requestUpdate(applicationContext)
                             withContext(Dispatchers.Main) {
                                 result.success(true)
@@ -344,13 +380,14 @@ class MainActivity: FlutterFragmentActivity() {
                         result.error("INVALID_ARGUMENT", "id or isStarred is null", null)
                     }
                 }
-                "markAsRead" -> {
-                    val id = call.argument<Number>("id")?.toLong()
-                    if (id != null) {
+                "setRead" -> {
+                    val ids = call.argument<List<Number>>("ids")?.map { it.toLong() }
+                    val isRead = call.argument<Boolean>("isRead")
+                    if (ids != null && isRead != null) {
                         scope.launch(Dispatchers.IO) {
                             try {
                                 val db = AppDatabase.getDatabase(applicationContext)
-                                db.notificationDao().updateRead(id, true)
+                                db.notificationDao().setRead(ids, isRead)
                                 withContext(Dispatchers.Main) {
                                     result.success(true)
                                 }
@@ -361,7 +398,7 @@ class MainActivity: FlutterFragmentActivity() {
                             }
                         }
                     } else {
-                        result.error("INVALID_ARGUMENT", "id is null", null)
+                        result.error("INVALID_ARGUMENT", "ids or isRead is null", null)
                     }
                 }
                 "updateTags" -> {
@@ -409,19 +446,26 @@ class MainActivity: FlutterFragmentActivity() {
                     scope.launch(Dispatchers.IO) {
                         try {
                             val db = AppDatabase.getDatabase(applicationContext)
-                            val notifications = db.notificationDao().getAll()
+                            // An export can be read by anybody: what is hidden stays out.
+                            val hidden = HiddenApps.of(applicationContext)
+                            val notifications = db.notificationDao().getAll().filter { it.packageName !in hidden }
 
                             val file: File
                             if (format == "csv") {
                                 file = File(applicationContext.cacheDir, "notifications_export.csv")
                                 file.bufferedWriter().use { writer ->
-                                    writer.write("id,packageName,title,content,subText,timestamp,category,isOtp,extractedCode,isPriorityFlagged,tags,recalledAt,codeShredded\n")
+                                    // Excel takes a CSV for the system's old code page
+                                    // unless it starts with this mark, and turns every
+                                    // Turkish letter and emoji into garbage.
+                                    writer.write("\uFEFF")
+                                    writer.write("id,packageName,title,content,subText,timestamp,category,isOtp,extractedCode,isPriorityFlagged,tags,recalledAt,codeShredded,isOwn,earlierText\n")
                                     notifications.forEach { n ->
                                         writer.write(listOf(
                                             n.id, csvEscape(n.packageName), csvEscape(n.title), csvEscape(n.content),
                                             csvEscape(n.subText), n.timestamp, csvEscape(n.category),
                                             n.isOtp, csvEscape(n.extractedCode), n.isPriorityFlagged, csvEscape(n.tags),
-                                            n.recalledAt ?: "", n.codeShredded
+                                            n.recalledAt ?: "", n.codeShredded, n.isOwn,
+                                            csvEscape(n.earlierText?.replace(EditHistory.SEPARATOR, '\n'))
                                         ).joinToString(",") + "\n")
                                     }
                                 }
@@ -454,7 +498,7 @@ class MainActivity: FlutterFragmentActivity() {
                             val db = AppDatabase.getDatabase(applicationContext)
                             val catalog = AppCatalog(applicationContext)
                             val launchable = catalog.launchablePackages()
-                            val countMap = db.notificationDao().getCountByApp()
+                            val countMap = db.notificationDao().getCountByApp(HiddenApps.of(applicationContext))
                                 .associate { it.packageName to it.count }
                             val prefsMap = db.appPreferenceDao().getAll().associateBy { it.packageName }
 
@@ -520,6 +564,32 @@ class MainActivity: FlutterFragmentActivity() {
                         }
                     )
                 }
+                "takeOpenRequest" -> {
+                    result.success(openRequest)
+                    openRequest = null
+                }
+                // The app a notification came from, to answer there.
+                "openApp" -> {
+                    val app = call.argument<String>("packageName")
+                    val launch = app?.let { packageManager.getLaunchIntentForPackage(it) }
+                    result.success(
+                        try {
+                            launch?.let {
+                                NotificationListener.onAppOpened(app)
+                                startActivity(it)
+                            } != null
+                        } catch (e: Exception) {
+                            false
+                        }
+                    )
+                }
+                // Flutter's own clipboard has no way to mark a copy as sensitive.
+                "copySensitive" -> {
+                    val text = call.argument<String>("text")
+                    result.success(
+                        text != null && SensitiveClipboard.copy(this, getString(R.string.alert_code_title), text)
+                    )
+                }
                 // The phone's own SMS app, whatever its brand - suggested at
                 // first run, since that is where verification codes arrive.
                 // The installed version, for Settings > About.
@@ -535,17 +605,14 @@ class MainActivity: FlutterFragmentActivity() {
                 "getDefaultSmsPackage" -> {
                     result.success(Telephony.Sms.getDefaultSmsPackage(this))
                 }
-                "toggleAppMonitoring" -> {
-                    val packageName = call.argument<String>("packageName")
+                "setAppsMonitored" -> {
+                    val packages = call.argument<List<String>>("packages")
                     val isMonitored = call.argument<Boolean>("isMonitored")
-                    if (packageName != null && isMonitored != null) {
+                    if (packages != null && isMonitored != null) {
                         scope.launch(Dispatchers.IO) {
                             try {
-                                val dao = AppDatabase.getDatabase(applicationContext).appPreferenceDao()
-                                // Keep the app's snooze: only a new app gets a fresh row.
-                                if (dao.updateMonitored(packageName, isMonitored) == 0) {
-                                    dao.insert(AppPreferenceEntity(packageName, isMonitored))
-                                }
+                                AppDatabase.getDatabase(applicationContext).appPreferenceDao()
+                                    .setMonitored(packages, isMonitored)
                                 withContext(Dispatchers.Main) {
                                     result.success(true)
                                 }
@@ -556,7 +623,7 @@ class MainActivity: FlutterFragmentActivity() {
                             }
                         }
                     } else {
-                        result.error("INVALID_ARGUMENT", "packageName or isMonitored is null", null)
+                        result.error("INVALID_ARGUMENT", "packages or isMonitored is null", null)
                     }
                 }
                 // New feature: per-app temporary snooze (pause one app for N minutes without
@@ -567,17 +634,9 @@ class MainActivity: FlutterFragmentActivity() {
                     if (packageName != null && minutes != null) {
                         scope.launch(Dispatchers.IO) {
                             try {
-                                val db = AppDatabase.getDatabase(applicationContext)
-                                val until = System.currentTimeMillis() + (minutes * 60_000L)
-                                val existing = db.appPreferenceDao().isMonitored(packageName)
-                                if (existing == null) {
-                                    // No row yet for this app - create one, default to monitored=true
-                                    db.appPreferenceDao().insert(
-                                        AppPreferenceEntity(packageName, true, until)
-                                    )
-                                } else {
-                                    db.appPreferenceDao().setSnoozedUntil(packageName, until)
-                                }
+                                val now = System.currentTimeMillis()
+                                AppDatabase.getDatabase(applicationContext).appPreferenceDao()
+                                    .pause(packageName, now, until = now + minutes * 60_000L)
                                 withContext(Dispatchers.Main) { result.success(true) }
                             } catch (e: Exception) {
                                 withContext(Dispatchers.Main) { result.error("DB_ERROR", e.message, null) }
@@ -592,8 +651,8 @@ class MainActivity: FlutterFragmentActivity() {
                     if (packageName != null) {
                         scope.launch(Dispatchers.IO) {
                             try {
-                                val db = AppDatabase.getDatabase(applicationContext)
-                                db.appPreferenceDao().setSnoozedUntil(packageName, null)
+                                AppDatabase.getDatabase(applicationContext).appPreferenceDao()
+                                    .resume(packageName, System.currentTimeMillis())
                                 withContext(Dispatchers.Main) { result.success(true) }
                             } catch (e: Exception) {
                                 withContext(Dispatchers.Main) { result.error("DB_ERROR", e.message, null) }
@@ -667,6 +726,15 @@ class MainActivity: FlutterFragmentActivity() {
                         withContext(Dispatchers.Main) { result.success(ok) }
                     }
                 }
+                // How long the phone has been on, and which start of it this is.
+                "uptime" -> {
+                    result.success(
+                        mapOf(
+                            "start" to Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, 0),
+                            "on" to SystemClock.elapsedRealtime(),
+                        ),
+                    )
+                }
                 "biometricStatus" -> {
                     result.success(BiometricGuard.status(this))
                 }
@@ -695,6 +763,7 @@ class MainActivity: FlutterFragmentActivity() {
                     val prefs = getSharedPreferences("notification_keeper_prefs", MODE_PRIVATE)
                     if (prefs.getBoolean(NotificationWidgetProvider.PREF_VAULT_ON, false) != on) {
                         prefs.edit().putBoolean(NotificationWidgetProvider.PREF_VAULT_ON, on).apply()
+                        if (on) HiddenApps.takeBackAlerts(applicationContext)
                         NotificationWidgetProvider.requestUpdate(applicationContext)
                     }
                     result.success(true)
@@ -721,7 +790,7 @@ class MainActivity: FlutterFragmentActivity() {
                 }
                 "getPhotoStorageStats" -> {
                     scope.launch(Dispatchers.IO) {
-                        val (count, bytes) = NotificationImageStore(applicationContext).stats()
+                        val (count, bytes) = KeptFiles.stats(applicationContext)
                         withContext(Dispatchers.Main) {
                             result.success(mapOf("count" to count, "bytes" to bytes))
                         }
@@ -730,8 +799,8 @@ class MainActivity: FlutterFragmentActivity() {
                 "deleteAllPhotos" -> {
                     scope.launch(Dispatchers.IO) {
                         try {
-                            NotificationImageStore(applicationContext).deleteAll()
-                            AppDatabase.getDatabase(applicationContext).notificationDao().clearAllImagePaths()
+                            KeptFiles.deleteAll(applicationContext)
+                            AppDatabase.getDatabase(applicationContext).notificationDao().clearAllFiles()
                             withContext(Dispatchers.Main) { result.success(true) }
                         } catch (e: Exception) {
                             withContext(Dispatchers.Main) { result.error("DB_ERROR", e.message, null) }
@@ -824,21 +893,24 @@ class MainActivity: FlutterFragmentActivity() {
                                         // imagePath deliberately not restored - the actual
                                         // image files aren't part of the backup (see changelog)
                                         recalledAt = (m["recalledAt"] as? Number)?.toLong(),
-                                        codeShredded = m["codeShredded"] as? Boolean ?: false
+                                        codeShredded = m["codeShredded"] as? Boolean ?: false,
+                                        isOwn = m["isOwn"] as? Boolean ?: false,
+                                        earlierText = m["earlierText"] as? String
                                     )
                                 }
                                 // Rows already in the archive (the same backup restored
                                 // twice, or onto the phone it came from) are skipped.
                                 val fresh = if (entities.isEmpty()) entities else {
-                                    val existing = db.notificationDao().getKeysBetween(
-                                        entities.minOf { it.timestamp },
-                                        entities.maxOf { it.timestamp },
-                                    )
-                                    RestoreDedup.newOnly(entities, existing) {
-                                        NotificationKey(it.packageName, it.timestamp, it.title, it.content)
-                                    }
+                                    val first = entities.minOf { it.timestamp }
+                                    val last = entities.maxOf { it.timestamp }
+                                    val edited = db.notificationDao()
+                                        .getEditedBetween(first, last + RestoreDedup.MOVED_MS)
+                                    val existing = db.notificationDao().getKeysBetween(first, last) +
+                                        RestoreDedup.beforeEdits(edited, entities.map(NotificationKey::of))
+                                    RestoreDedup.newOnly(entities, existing, NotificationKey::of)
                                 }
                                 db.notificationDao().insertAll(fresh)
+                                NotificationWidgetProvider.requestUpdate(applicationContext)
                                 withContext(Dispatchers.Main) {
                                     result.success(mapOf("restored" to fresh.size, "skipped" to entities.size - fresh.size))
                                 }
@@ -890,7 +962,14 @@ class MainActivity: FlutterFragmentActivity() {
             "isPriorityFlagged" to isPriorityFlagged,
             "imagePath" to imagePath,
             "recalledAt" to recalledAt,
-            "codeShredded" to codeShredded
+            "codeShredded" to codeShredded,
+            "isOwn" to isOwn,
+            "earlierText" to earlierText,
+            "attachmentPath" to attachmentPath,
+            "attachmentType" to attachmentType,
+            "attachmentName" to attachmentName,
+            "remindAt" to remindAt,
+            "digestAt" to digestAt
         )
     }
 }

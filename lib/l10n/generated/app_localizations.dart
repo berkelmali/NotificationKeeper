@@ -368,40 +368,34 @@ abstract class AppLocalizations {
   /// **'Filter by date range'**
   String get filterByDateRange;
 
-  /// No description provided for @snoozedLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Snoozed'**
-  String get snoozedLabel;
-
   /// No description provided for @snoozeTooltip.
   ///
   /// In en, this message translates to:
-  /// **'Snooze this app'**
+  /// **'Pause saving'**
   String get snoozeTooltip;
 
   /// No description provided for @snooze1Hour.
   ///
   /// In en, this message translates to:
-  /// **'Snooze for 1 hour'**
+  /// **'Pause for 1 hour'**
   String get snooze1Hour;
 
   /// No description provided for @snooze8Hours.
   ///
   /// In en, this message translates to:
-  /// **'Snooze for 8 hours'**
+  /// **'Pause for 8 hours'**
   String get snooze8Hours;
 
   /// No description provided for @snooze24Hours.
   ///
   /// In en, this message translates to:
-  /// **'Snooze for 24 hours'**
+  /// **'Pause for 24 hours'**
   String get snooze24Hours;
 
   /// No description provided for @cancelSnooze.
   ///
   /// In en, this message translates to:
-  /// **'Cancel snooze'**
+  /// **'Resume saving'**
   String get cancelSnooze;
 
   /// No description provided for @statStarred.
@@ -419,13 +413,13 @@ abstract class AppLocalizations {
   /// No description provided for @appUnsnoozed.
   ///
   /// In en, this message translates to:
-  /// **'{appName} unsnoozed'**
+  /// **'{appName} is being saved again'**
   String appUnsnoozed(String appName);
 
   /// No description provided for @appSnoozed.
   ///
   /// In en, this message translates to:
-  /// **'{appName} snoozed'**
+  /// **'{appName} is paused. Nothing from it is saved meanwhile.'**
   String appSnoozed(String appName);
 
   /// No description provided for @settingsTitle.
@@ -743,7 +737,7 @@ abstract class AppLocalizations {
   /// No description provided for @deleteAllConfirmBody.
   ///
   /// In en, this message translates to:
-  /// **'This permanently removes every stored notification. This can\'t be undone.'**
+  /// **'This permanently removes every stored notification, and with them how you named, merged, pinned or hid your chats. This can\'t be undone.'**
   String get deleteAllConfirmBody;
 
   /// No description provided for @allNotificationsDeleted.
@@ -1259,7 +1253,7 @@ abstract class AppLocalizations {
   /// No description provided for @recalledExplanation.
   ///
   /// In en, this message translates to:
-  /// **'The sender withdrew this notification moments after it arrived, so the message may have been deleted. Your copy stays here.'**
+  /// **'This message disappeared from the app\'s notification after it arrived, so its sender most likely deleted it. Your copy stays here.'**
   String get recalledExplanation;
 
   /// No description provided for @recalledAtLabel.
@@ -1289,7 +1283,7 @@ abstract class AppLocalizations {
   /// No description provided for @codeShredExplainer.
   ///
   /// In en, this message translates to:
-  /// **'A one-time code is useless a minute after it arrives but stays dangerous forever. When the window passes, the digits are wiped from the archive, from exports and from any later backup. The notification itself is kept.'**
+  /// **'A one-time code is useless a minute after it arrives but stays dangerous forever. When the window passes, the digits are wiped from the archive, from exports and from any later backup. The notification itself is kept. Only a parcel\'s delivery code stays for three days: the courier asks for it at the door.'**
   String get codeShredExplainer;
 
   /// No description provided for @codeShredOff.
@@ -1337,7 +1331,7 @@ abstract class AppLocalizations {
   /// No description provided for @sectionPhotos.
   ///
   /// In en, this message translates to:
-  /// **'Photos'**
+  /// **'Photos and files'**
   String get sectionPhotos;
 
   /// No description provided for @capturePhotosTitle.
@@ -1355,31 +1349,31 @@ abstract class AppLocalizations {
   /// No description provided for @photoStorageUsage.
   ///
   /// In en, this message translates to:
-  /// **'{count} photos · {size}'**
+  /// **'{count} photos and files · {size}'**
   String photoStorageUsage(int count, String size);
 
   /// No description provided for @photoPrivacyNote.
   ///
   /// In en, this message translates to:
-  /// **'Saved copies are stored privately on this phone, resized, with location and other hidden data removed.'**
+  /// **'Copies are stored privately on this phone. Photos are made smaller, and their location and other hidden data removed.'**
   String get photoPrivacyNote;
 
   /// No description provided for @deleteAllPhotosTitle.
   ///
   /// In en, this message translates to:
-  /// **'Delete all photos'**
+  /// **'Delete all photos and files'**
   String get deleteAllPhotosTitle;
 
   /// No description provided for @deleteAllPhotosBody.
   ///
   /// In en, this message translates to:
-  /// **'Every stored photo will be removed. The notifications themselves stay in the archive.'**
+  /// **'Every stored photo, video, voice message and document will be removed. The notifications themselves stay in the archive.'**
   String get deleteAllPhotosBody;
 
   /// No description provided for @photosDeleted.
   ///
   /// In en, this message translates to:
-  /// **'Photos deleted'**
+  /// **'Photos and files deleted'**
   String get photosDeleted;
 
   /// No description provided for @photoKeptAfterRecall.
@@ -2041,6 +2035,1512 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Turn on Autostart and set Battery saver to No restrictions in app settings. Otherwise Xiaomi stops the app in the background and notifications stop being kept.'**
   String get keepRunningBody;
+
+  /// No description provided for @chatSticker.
+  ///
+  /// In en, this message translates to:
+  /// **'Sticker'**
+  String get chatSticker;
+
+  /// No description provided for @chatDeletedAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted by sender after {duration}'**
+  String chatDeletedAfter(String duration);
+
+  /// No description provided for @durationSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} s'**
+  String durationSeconds(int count);
+
+  /// No description provided for @durationMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} min'**
+  String durationMinutes(int count);
+
+  /// No description provided for @durationHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} h'**
+  String durationHours(int count);
+
+  /// No description provided for @chatSearchAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Search in this chat'**
+  String get chatSearchAction;
+
+  /// No description provided for @chatSearchCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 message found} other{{count} messages found}}'**
+  String chatSearchCount(int count);
+
+  /// No description provided for @chatSearchNone.
+  ///
+  /// In en, this message translates to:
+  /// **'\"{query}\" is not in this chat'**
+  String chatSearchNone(String query);
+
+  /// No description provided for @chatPhotoCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 photo} other{{count} photos}}'**
+  String chatPhotoCount(int count);
+
+  /// No description provided for @chatShareAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Share as text'**
+  String get chatShareAction;
+
+  /// No description provided for @chatShareFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The chat could not be shared'**
+  String get chatShareFailed;
+
+  /// No description provided for @showInChatAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Show in chat'**
+  String get showInChatAction;
+
+  /// No description provided for @openAppAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Open {app}'**
+  String openAppAction(String app);
+
+  /// No description provided for @appNotOpened.
+  ///
+  /// In en, this message translates to:
+  /// **'{app} could not be opened. It may no longer be on this phone.'**
+  String appNotOpened(String app);
+
+  /// No description provided for @markAllReadAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark all as read'**
+  String get markAllReadAction;
+
+  /// No description provided for @markedReadCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 marked as read} other{{count} marked as read}}'**
+  String markedReadCount(int count);
+
+  /// No description provided for @pausedUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused until {time}'**
+  String pausedUntil(String time);
+
+  /// No description provided for @pauseExplained.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing from it is saved while it is paused.'**
+  String get pauseExplained;
+
+  /// No description provided for @vaultRelockTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock after leaving the app'**
+  String get vaultRelockTitle;
+
+  /// No description provided for @vaultRelockAtOnce.
+  ///
+  /// In en, this message translates to:
+  /// **'At once'**
+  String get vaultRelockAtOnce;
+
+  /// No description provided for @vaultRelockSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'After {count} seconds'**
+  String vaultRelockSeconds(int count);
+
+  /// No description provided for @vaultRelockMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{After 1 minute} other{After {count} minutes}}'**
+  String vaultRelockMinutes(int count);
+
+  /// No description provided for @vaultLockNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock now'**
+  String get vaultLockNow;
+
+  /// No description provided for @chatYou.
+  ///
+  /// In en, this message translates to:
+  /// **'You: {message}'**
+  String chatYou(String message);
+
+  /// No description provided for @chatOwnTime.
+  ///
+  /// In en, this message translates to:
+  /// **'You, {time}'**
+  String chatOwnTime(String time);
+
+  /// No description provided for @chatEdited.
+  ///
+  /// In en, this message translates to:
+  /// **'Edited · See original'**
+  String get chatEdited;
+
+  /// No description provided for @chatEditedFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'edited, before: {text}'**
+  String chatEditedFrom(String text);
+
+  /// No description provided for @editedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Edited'**
+  String get editedBadge;
+
+  /// No description provided for @editedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edited by sender'**
+  String get editedTitle;
+
+  /// No description provided for @editedOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Original'**
+  String get editedOriginal;
+
+  /// No description provided for @editedVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit {number}'**
+  String editedVersion(int number);
+
+  /// No description provided for @editedBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'Before the edit'**
+  String get editedBefore;
+
+  /// No description provided for @ownReplyLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Your reply from the notification'**
+  String get ownReplyLabel;
+
+  /// No description provided for @chatToLatest.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to the latest message'**
+  String get chatToLatest;
+
+  /// No description provided for @chatArrangeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename, pin, merge…'**
+  String get chatArrangeAction;
+
+  /// No description provided for @chatRenameAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get chatRenameAction;
+
+  /// No description provided for @chatRenameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Name of this chat'**
+  String get chatRenameTitle;
+
+  /// No description provided for @chatRenameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave it empty to go back to “{title}”.'**
+  String chatRenameHint(String title);
+
+  /// No description provided for @chatPinAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin to the top'**
+  String get chatPinAction;
+
+  /// No description provided for @chatUnpinAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin'**
+  String get chatUnpinAction;
+
+  /// No description provided for @chatPinned.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned'**
+  String get chatPinned;
+
+  /// No description provided for @chatMergeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge with another chat'**
+  String get chatMergeAction;
+
+  /// No description provided for @chatMergeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'For one person who writes from several apps or numbers'**
+  String get chatMergeHint;
+
+  /// No description provided for @chatMergeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Which chat belongs to “{name}” as well?'**
+  String chatMergeTitle(String name);
+
+  /// No description provided for @chatMerged.
+  ///
+  /// In en, this message translates to:
+  /// **'“{other}” is part of “{name}” now'**
+  String chatMerged(String other, String name);
+
+  /// No description provided for @chatSeparateAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Separate again'**
+  String get chatSeparateAction;
+
+  /// No description provided for @chatSeparated.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” is separated again'**
+  String chatSeparated(String name);
+
+  /// No description provided for @chatHideAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide from the list'**
+  String get chatHideAction;
+
+  /// No description provided for @chatHideHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Its messages are still saved, and a search finds them. Hidden chats are at the end of the list.'**
+  String get chatHideHint;
+
+  /// No description provided for @chatUnhideAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Show in the list again'**
+  String get chatUnhideAction;
+
+  /// No description provided for @chatHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” is hidden now'**
+  String chatHidden(String name);
+
+  /// No description provided for @chatsHiddenCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 hidden chat} other{{count} hidden chats}}'**
+  String chatsHiddenCount(int count);
+
+  /// No description provided for @chatDeletedMessages.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted messages'**
+  String get chatDeletedMessages;
+
+  /// No description provided for @chatLinks.
+  ///
+  /// In en, this message translates to:
+  /// **'Links'**
+  String get chatLinks;
+
+  /// No description provided for @chatVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Video'**
+  String get chatVideo;
+
+  /// No description provided for @fileVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice message'**
+  String get fileVoice;
+
+  /// No description provided for @fileDocument.
+  ///
+  /// In en, this message translates to:
+  /// **'Document'**
+  String get fileDocument;
+
+  /// No description provided for @filePlaying.
+  ///
+  /// In en, this message translates to:
+  /// **'Playing'**
+  String get filePlaying;
+
+  /// No description provided for @fileNoApp.
+  ///
+  /// In en, this message translates to:
+  /// **'No app on this phone can open this file'**
+  String get fileNoApp;
+
+  /// No description provided for @fileNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not be saved. You can share it instead.'**
+  String get fileNotSaved;
+
+  /// No description provided for @filesSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Saved to the phone} other{{count} files saved to the phone}}'**
+  String filesSaved(int count);
+
+  /// No description provided for @fileSaveAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to phone'**
+  String get fileSaveAction;
+
+  /// No description provided for @fileMatchedByTime.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}. Taken from the chat app\'s folder and matched to this message by its time.'**
+  String fileMatchedByTime(String name);
+
+  /// No description provided for @galleryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Gallery'**
+  String get galleryTitle;
+
+  /// No description provided for @galleryVideos.
+  ///
+  /// In en, this message translates to:
+  /// **'Videos'**
+  String get galleryVideos;
+
+  /// No description provided for @galleryFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice and documents'**
+  String get galleryFiles;
+
+  /// No description provided for @galleryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing here yet. Photos, videos, voice messages and documents that are kept appear here.'**
+  String get galleryEmpty;
+
+  /// No description provided for @galleryDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Delete this file?} other{Delete {count} files?}}'**
+  String galleryDeleteTitle(int count);
+
+  /// No description provided for @galleryDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the photo or file is deleted. The message stays in the archive. This cannot be undone.'**
+  String get galleryDeleteBody;
+
+  /// No description provided for @galleryDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file deleted} other{{count} files deleted}}'**
+  String galleryDeleted(int count);
+
+  /// No description provided for @selectedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String selectedCount(int count);
+
+  /// No description provided for @downloadedMediaTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Videos, voice messages, documents'**
+  String get downloadedMediaTitle;
+
+  /// No description provided for @downloadedMediaSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Off. Keep a copy of what chat apps download'**
+  String get downloadedMediaSubtitle;
+
+  /// No description provided for @downloadedMediaApps.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{On for 1 app} other{On for {count} apps}}'**
+  String downloadedMediaApps(int count);
+
+  /// No description provided for @downloadedMediaIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat apps leave videos, voice messages and documents out of their notifications. They download them to a folder of their own. Choose that folder, and a copy is kept here as soon as something arrives, even if the sender deletes it for everyone.'**
+  String get downloadedMediaIntro;
+
+  /// No description provided for @downloadedMediaNoApps.
+  ///
+  /// In en, this message translates to:
+  /// **'No chat app was found that keeps its downloads where another app may read them.'**
+  String get downloadedMediaNoApps;
+
+  /// No description provided for @downloadedMediaOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get downloadedMediaOff;
+
+  /// No description provided for @downloadedMediaOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On. Everything it downloads is kept'**
+  String get downloadedMediaOn;
+
+  /// No description provided for @downloadedMediaLost.
+  ///
+  /// In en, this message translates to:
+  /// **'The folder can no longer be read. Turn this on again.'**
+  String get downloadedMediaLost;
+
+  /// No description provided for @downloadedMediaStepFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Android\'s folder picker opens at the app\'s own folder. Tap “Use this folder”, then “Allow”.'**
+  String get downloadedMediaStepFolder;
+
+  /// No description provided for @downloadedMediaStepAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Only what is downloaded can be kept. Turn on automatic download in the chat app. In WhatsApp it is under Settings > Storage and data.'**
+  String get downloadedMediaStepAuto;
+
+  /// No description provided for @downloadedMediaStepTime.
+  ///
+  /// In en, this message translates to:
+  /// **'A file is matched to its message by its time. If two chats get one at the same moment, they can be mixed up.'**
+  String get downloadedMediaStepTime;
+
+  /// No description provided for @downloadedMediaStepPrivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing else on the phone can be read, and nothing leaves it. What you send yourself is left out.'**
+  String get downloadedMediaStepPrivate;
+
+  /// No description provided for @mediaLimitTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage limit for photos and files'**
+  String get mediaLimitTitle;
+
+  /// No description provided for @mediaLimitBody.
+  ///
+  /// In en, this message translates to:
+  /// **'When it is reached, the oldest go first. What is starred or was deleted by its sender stays, and so do the messages.'**
+  String get mediaLimitBody;
+
+  /// No description provided for @mediaLimitNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No limit'**
+  String get mediaLimitNone;
+
+  /// No description provided for @deleteAllPhotosSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The messages stay'**
+  String get deleteAllPhotosSubtitle;
+
+  /// No description provided for @shareAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get shareAction;
+
+  /// No description provided for @sectionNoise.
+  ///
+  /// In en, this message translates to:
+  /// **'Less noise'**
+  String get sectionNoise;
+
+  /// No description provided for @rulesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rules'**
+  String get rulesTitle;
+
+  /// No description provided for @rulesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear, hold back, star or tag certain notifications'**
+  String get rulesSubtitle;
+
+  /// No description provided for @rulesIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'A rule does something with every notification it fits, as soon as it arrives. A notification with a verification code is never cleared or left out, and neither is one with a keyword you follow.'**
+  String get rulesIntro;
+
+  /// No description provided for @rulesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No rules yet. Start with one of these, or make your own.'**
+  String get rulesEmpty;
+
+  /// No description provided for @ruleNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New rule'**
+  String get ruleNew;
+
+  /// No description provided for @ruleEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit rule'**
+  String get ruleEdit;
+
+  /// No description provided for @ruleSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get ruleSave;
+
+  /// No description provided for @ruleName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name (optional)'**
+  String get ruleName;
+
+  /// No description provided for @ruleWhen.
+  ///
+  /// In en, this message translates to:
+  /// **'When a notification…'**
+  String get ruleWhen;
+
+  /// No description provided for @ruleThen.
+  ///
+  /// In en, this message translates to:
+  /// **'…then'**
+  String get ruleThen;
+
+  /// No description provided for @ruleApps.
+  ///
+  /// In en, this message translates to:
+  /// **'is from one of these apps'**
+  String get ruleApps;
+
+  /// No description provided for @ruleAnyApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Any app'**
+  String get ruleAnyApp;
+
+  /// No description provided for @ruleWords.
+  ///
+  /// In en, this message translates to:
+  /// **'says one of these words'**
+  String get ruleWords;
+
+  /// No description provided for @ruleWordsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a word'**
+  String get ruleWordsHint;
+
+  /// No description provided for @ruleWordsHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'“kargo” also finds “kargonuz” and “kargoya”'**
+  String get ruleWordsHelp;
+
+  /// No description provided for @ruleTime.
+  ///
+  /// In en, this message translates to:
+  /// **'arrives between'**
+  String get ruleTime;
+
+  /// No description provided for @ruleAnyTime.
+  ///
+  /// In en, this message translates to:
+  /// **'At any time'**
+  String get ruleAnyTime;
+
+  /// No description provided for @ruleTag.
+  ///
+  /// In en, this message translates to:
+  /// **'and add this tag (optional)'**
+  String get ruleTag;
+
+  /// No description provided for @ruleTagNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'and add this tag'**
+  String get ruleTagNeeded;
+
+  /// No description provided for @ruleActionTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Only add a tag'**
+  String get ruleActionTag;
+
+  /// No description provided for @ruleActionTagHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'It stays where it is.'**
+  String get ruleActionTagHelp;
+
+  /// No description provided for @ruleActionStar.
+  ///
+  /// In en, this message translates to:
+  /// **'Star it'**
+  String get ruleActionStar;
+
+  /// No description provided for @ruleActionStarHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Starred ones are never cleaned up.'**
+  String get ruleActionStarHelp;
+
+  /// No description provided for @ruleActionAlert.
+  ///
+  /// In en, this message translates to:
+  /// **'Always alert me'**
+  String get ruleActionAlert;
+
+  /// No description provided for @ruleActionAlertHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'In quiet hours too.'**
+  String get ruleActionAlertHelp;
+
+  /// No description provided for @ruleActionSweep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep it, and clear it from the phone\'s notifications'**
+  String get ruleActionSweep;
+
+  /// No description provided for @ruleActionSweepHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'It is only here then. If its sender deletes it later, that can no longer be noticed.'**
+  String get ruleActionSweepHelp;
+
+  /// No description provided for @ruleActionDigest.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold it back for the digest'**
+  String get ruleActionDigest;
+
+  /// No description provided for @ruleActionDigestHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Kept and cleared, then listed with the others at the times you choose.'**
+  String get ruleActionDigestHelp;
+
+  /// No description provided for @ruleActionDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Do not keep it'**
+  String get ruleActionDiscard;
+
+  /// No description provided for @ruleActionDiscardHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'It stays in the phone\'s notifications, but never gets into the archive. This cannot be undone.'**
+  String get ruleActionDiscardHelp;
+
+  /// No description provided for @ruleFits.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Fits none of what is in the archive} =1{Fits 1 notification in the archive} other{Fits {count} notifications in the archive}}'**
+  String ruleFits(int count);
+
+  /// No description provided for @ruleNeedsMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an app, a word or a time'**
+  String get ruleNeedsMore;
+
+  /// No description provided for @ruleNeedsTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Write the tag to add'**
+  String get ruleNeedsTag;
+
+  /// No description provided for @ruleDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete rule'**
+  String get ruleDelete;
+
+  /// No description provided for @ruleDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Rule deleted'**
+  String get ruleDeleted;
+
+  /// No description provided for @ruleTemplateCargo.
+  ///
+  /// In en, this message translates to:
+  /// **'Deliveries'**
+  String get ruleTemplateCargo;
+
+  /// No description provided for @ruleTemplateAds.
+  ///
+  /// In en, this message translates to:
+  /// **'Offers and ads'**
+  String get ruleTemplateAds;
+
+  /// No description provided for @ruleTemplateMoney.
+  ///
+  /// In en, this message translates to:
+  /// **'Spending'**
+  String get ruleTemplateMoney;
+
+  /// No description provided for @ruleTemplateNight.
+  ///
+  /// In en, this message translates to:
+  /// **'Nights'**
+  String get ruleTemplateNight;
+
+  /// No description provided for @ruleTemplateCargoWords.
+  ///
+  /// In en, this message translates to:
+  /// **'delivery,courier,shipment,parcel,package'**
+  String get ruleTemplateCargoWords;
+
+  /// No description provided for @ruleTemplateAdsWords.
+  ///
+  /// In en, this message translates to:
+  /// **'sale,discount,offer,deal,coupon'**
+  String get ruleTemplateAdsWords;
+
+  /// No description provided for @ruleTemplateMoneyWords.
+  ///
+  /// In en, this message translates to:
+  /// **'spent,purchase,payment,transaction'**
+  String get ruleTemplateMoneyWords;
+
+  /// No description provided for @ruleTemplateCargoTag.
+  ///
+  /// In en, this message translates to:
+  /// **'delivery'**
+  String get ruleTemplateCargoTag;
+
+  /// No description provided for @ruleTemplateMoneyTag.
+  ///
+  /// In en, this message translates to:
+  /// **'spending'**
+  String get ruleTemplateMoneyTag;
+
+  /// No description provided for @digestTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Digest'**
+  String get digestTitle;
+
+  /// No description provided for @digestSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What rules held back, a few times a day'**
+  String get digestSubtitle;
+
+  /// No description provided for @digestTimesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Given at'**
+  String get digestTimesTitle;
+
+  /// No description provided for @digestAddTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a time'**
+  String get digestAddTime;
+
+  /// No description provided for @digestWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the next digest'**
+  String get digestWaiting;
+
+  /// No description provided for @digestEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was held back. Make a rule that holds notifications back, and they are listed here a few times a day instead of ringing one by one.'**
+  String get digestEmpty;
+
+  /// No description provided for @digestMakeRule.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to the rules'**
+  String get digestMakeRule;
+
+  /// No description provided for @remindMeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Remind me'**
+  String get remindMeAction;
+
+  /// No description provided for @remindAtLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder: {time}'**
+  String remindAtLabel(String time);
+
+  /// No description provided for @remindCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel the reminder'**
+  String get remindCancel;
+
+  /// No description provided for @remindHalfHour.
+  ///
+  /// In en, this message translates to:
+  /// **'In 30 minutes'**
+  String get remindHalfHour;
+
+  /// No description provided for @remindTwoHours.
+  ///
+  /// In en, this message translates to:
+  /// **'In 2 hours'**
+  String get remindTwoHours;
+
+  /// No description provided for @remindTonight.
+  ///
+  /// In en, this message translates to:
+  /// **'Tonight at 20:00'**
+  String get remindTonight;
+
+  /// No description provided for @remindTomorrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Tomorrow at 09:00'**
+  String get remindTomorrow;
+
+  /// No description provided for @remindPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a time'**
+  String get remindPick;
+
+  /// No description provided for @filterReminders.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminders'**
+  String get filterReminders;
+
+  /// No description provided for @captureLogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Why was it not kept?'**
+  String get captureLogTitle;
+
+  /// No description provided for @captureLogSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What became of the last notifications'**
+  String get captureLogSubtitle;
+
+  /// No description provided for @captureLogIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'The last 200 notifications this app was told about, without their text. It is not stored: it starts over when the app does. One that is missing here never reached the app.'**
+  String get captureLogIntro;
+
+  /// No description provided for @captureLogEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing has arrived since the app started.'**
+  String get captureLogEmpty;
+
+  /// No description provided for @captureKept.
+  ///
+  /// In en, this message translates to:
+  /// **'Kept'**
+  String get captureKept;
+
+  /// No description provided for @captureKnown.
+  ///
+  /// In en, this message translates to:
+  /// **'Already in the archive'**
+  String get captureKnown;
+
+  /// No description provided for @captureNotMonitored.
+  ///
+  /// In en, this message translates to:
+  /// **'Not kept: this app is switched off under Apps'**
+  String get captureNotMonitored;
+
+  /// No description provided for @capturePaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Not kept: this app is paused'**
+  String get capturePaused;
+
+  /// No description provided for @captureOngoing.
+  ///
+  /// In en, this message translates to:
+  /// **'Not kept: something in progress, such as a call or a download'**
+  String get captureOngoing;
+
+  /// No description provided for @captureSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Not kept: only the heading of a group'**
+  String get captureSummary;
+
+  /// No description provided for @capturePlayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Not kept: a music player\'s controls'**
+  String get capturePlayer;
+
+  /// No description provided for @captureEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Not kept: it had no text'**
+  String get captureEmpty;
+
+  /// No description provided for @captureDiscarded.
+  ///
+  /// In en, this message translates to:
+  /// **'Not kept: one of your rules says so'**
+  String get captureDiscarded;
+
+  /// No description provided for @captureSwept.
+  ///
+  /// In en, this message translates to:
+  /// **'Cleared from the phone\'s notifications by a rule'**
+  String get captureSwept;
+
+  /// No description provided for @searchFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'app: from: is:unread is:starred is:deleted has:photo has:voice has:link has:code before: after:'**
+  String get searchFilters;
+
+  /// No description provided for @pickedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected'**
+  String get pickedLabel;
+
+  /// No description provided for @copyTextAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy text'**
+  String get copyTextAction;
+
+  /// No description provided for @markUnreadAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as unread'**
+  String get markUnreadAction;
+
+  /// No description provided for @selectionDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 notification deleted} other{{count} notifications deleted}}'**
+  String selectionDeleted(int count);
+
+  /// No description provided for @shredAllAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Destroy all codes now'**
+  String get shredAllAction;
+
+  /// No description provided for @shredAllTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Destroy 1 code?} other{Destroy {count} codes?}}'**
+  String shredAllTitle(int count);
+
+  /// No description provided for @shredAllBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The digits are removed from the archive for good. The messages stay.'**
+  String get shredAllBody;
+
+  /// No description provided for @shredAllDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Codes destroyed'**
+  String get shredAllDone;
+
+  /// No description provided for @codeMinutesLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min left'**
+  String codeMinutesLeft(int minutes);
+
+  /// No description provided for @replyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply'**
+  String get replyHint;
+
+  /// No description provided for @replySend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get replySend;
+
+  /// No description provided for @replyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent: the notification is gone. Open the chat to answer.'**
+  String get replyFailed;
+
+  /// No description provided for @weekHeatmapTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The week, over the last {days} days'**
+  String weekHeatmapTitle(int days);
+
+  /// No description provided for @weekHeatmapPeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Busiest: {day} at {hour}'**
+  String weekHeatmapPeak(String day, String hour);
+
+  /// No description provided for @weekHeatmapEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing in the last 30 days.'**
+  String get weekHeatmapEmpty;
+
+  /// No description provided for @blackThemeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'True black'**
+  String get blackThemeTitle;
+
+  /// No description provided for @blackThemeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'For the dark theme. Saves power on OLED screens.'**
+  String get blackThemeSubtitle;
+
+  /// No description provided for @wallpaperColorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Colours from the wallpaper'**
+  String get wallpaperColorTitle;
+
+  /// No description provided for @wallpaperColorSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Instead of the app\'s own indigo'**
+  String get wallpaperColorSubtitle;
+
+  /// No description provided for @clearClipboardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty the clipboard after a code'**
+  String get clearClipboardTitle;
+
+  /// No description provided for @clearClipboardSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A minute after a code was copied. Android does not let the app see what is on the clipboard by then, so something copied since goes too.'**
+  String get clearClipboardSubtitle;
+
+  /// No description provided for @keepRunningSamsung.
+  ///
+  /// In en, this message translates to:
+  /// **'In app settings, open Battery and choose Unrestricted. Then add the app to “Never sleeping apps” under Settings > Battery > Background usage limits. Otherwise the phone may put it to sleep and notifications stop being kept.'**
+  String get keepRunningSamsung;
+
+  /// No description provided for @keepRunningHuawei.
+  ///
+  /// In en, this message translates to:
+  /// **'In the phone\'s settings, open Apps > App launch, switch off automatic management for Notification Keeper, and allow Auto-launch and Run in background. Otherwise the phone may stop it and notifications stop being kept.'**
+  String get keepRunningHuawei;
+
+  /// No description provided for @keepRunningOppo.
+  ///
+  /// In en, this message translates to:
+  /// **'In app settings, open Battery usage and allow background activity and auto-launch. Otherwise the phone may stop the app and notifications stop being kept.'**
+  String get keepRunningOppo;
+
+  /// No description provided for @keepRunningVivo.
+  ///
+  /// In en, this message translates to:
+  /// **'In the phone\'s settings, allow Autostart for Notification Keeper, and high background power use under Battery. Otherwise the phone may stop it and notifications stop being kept.'**
+  String get keepRunningVivo;
+
+  /// No description provided for @listenerDownBodyMaker.
+  ///
+  /// In en, this message translates to:
+  /// **'The phone stopped Notification Keeper in the background, so nothing new is being kept.'**
+  String get listenerDownBodyMaker;
+
+  /// No description provided for @appDeleteAllAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete all from this app'**
+  String get appDeleteAllAction;
+
+  /// No description provided for @appDeleteAllTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete everything from {app}?'**
+  String appDeleteAllTitle(String app);
+
+  /// No description provided for @appDeleteAllBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 notification goes for good, with what it brought.} other{{count} notifications go for good, with their photos and files.}} New ones are still kept.'**
+  String appDeleteAllBody(int count);
+
+  /// No description provided for @linkNotOpened.
+  ///
+  /// In en, this message translates to:
+  /// **'No app for it here, so it was copied.'**
+  String get linkNotOpened;
+
+  /// No description provided for @sectionCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Put together for you'**
+  String get sectionCards;
+
+  /// No description provided for @parcelsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Parcels'**
+  String get parcelsTitle;
+
+  /// No description provided for @parcelsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What carriers write about a parcel, in one row at the top of Notifications'**
+  String get parcelsSubtitle;
+
+  /// No description provided for @parcelPreparing.
+  ///
+  /// In en, this message translates to:
+  /// **'Being prepared'**
+  String get parcelPreparing;
+
+  /// No description provided for @parcelShipped.
+  ///
+  /// In en, this message translates to:
+  /// **'On its way'**
+  String get parcelShipped;
+
+  /// No description provided for @parcelOutForDelivery.
+  ///
+  /// In en, this message translates to:
+  /// **'Out for delivery'**
+  String get parcelOutForDelivery;
+
+  /// No description provided for @parcelNotDelivered.
+  ///
+  /// In en, this message translates to:
+  /// **'Not delivered'**
+  String get parcelNotDelivered;
+
+  /// No description provided for @parcelDelivered.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivered'**
+  String get parcelDelivered;
+
+  /// No description provided for @parcelCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Code for the courier: {code}'**
+  String parcelCode(String code);
+
+  /// No description provided for @parcelCopyNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy the tracking number'**
+  String get parcelCopyNumber;
+
+  /// No description provided for @showAllCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all {count}'**
+  String showAllCount(int count);
+
+  /// No description provided for @showLessAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Show fewer'**
+  String get showLessAction;
+
+  /// No description provided for @spendingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Spending'**
+  String get spendingTitle;
+
+  /// No description provided for @spendingSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This month\'s total from your banks\' notifications, in Statistics'**
+  String get spendingSubtitle;
+
+  /// No description provided for @spendingNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No spending seen this month.'**
+  String get spendingNone;
+
+  /// No description provided for @spendingCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 payment this month} other{{count} payments this month}}'**
+  String spendingCount(int count);
+
+  /// No description provided for @spendingLastMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Last month: {sum}'**
+  String spendingLastMonth(String sum);
+
+  /// No description provided for @spendingNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Read from notifications, on this phone only. A payment your bank does not write about is missing here, so your statement is what counts.'**
+  String get spendingNote;
+
+  /// No description provided for @hiddenAppsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden apps'**
+  String get hiddenAppsTitle;
+
+  /// No description provided for @hiddenAppsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shown nowhere until you enter the PIN'**
+  String get hiddenAppsSubtitle;
+
+  /// No description provided for @hiddenAppsIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'What these apps send is kept, but it is not in Chats, Notifications, Statistics, the gallery, a search, the widgets or an export. Alerts say only that something came.'**
+  String get hiddenAppsIntro;
+
+  /// No description provided for @hiddenAppsShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show them for now'**
+  String get hiddenAppsShow;
+
+  /// No description provided for @hiddenAppsShowSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Until you leave the app or lock the vault'**
+  String get hiddenAppsShowSubtitle;
+
+  /// No description provided for @hiddenAppsLimits.
+  ///
+  /// In en, this message translates to:
+  /// **'The phone itself still shows their notifications; that is up to Android\'s settings. A backup has them in it. Turning the vault off shows them again.'**
+  String get hiddenAppsLimits;
+
+  /// No description provided for @vaultFailuresTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong PINs'**
+  String get vaultFailuresTitle;
+
+  /// No description provided for @vaultFailuresLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Last one: {time}'**
+  String vaultFailuresLast(String time);
+
+  /// No description provided for @vaultWrongPins.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{A wrong PIN was entered since you were last here: {time}} other{A wrong PIN was entered {count} times since you were last here, last on {time}}}'**
+  String vaultWrongPins(int count, String time);
+
+  /// No description provided for @autoBackupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic backup'**
+  String get autoBackupTitle;
+
+  /// No description provided for @autoBackupSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted, into a folder you choose'**
+  String get autoBackupSubtitle;
+
+  /// No description provided for @autoBackupIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Writes the whole archive into a folder you choose, without the app being open. The app has no internet access: to have a copy elsewhere, choose a folder that your cloud or computer app keeps in step.'**
+  String get autoBackupIntro;
+
+  /// No description provided for @autoBackupNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The last five are kept, older ones are deleted. Restore one with “Restore from backup”. Photos and files are not in it.'**
+  String get autoBackupNote;
+
+  /// No description provided for @autoBackupPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get autoBackupPassword;
+
+  /// No description provided for @autoBackupPasswordAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'The same again'**
+  String get autoBackupPasswordAgain;
+
+  /// No description provided for @autoBackupPasswordNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Write it down: without it nobody can open the backup, not even you.'**
+  String get autoBackupPasswordNote;
+
+  /// No description provided for @autoBackupPasswordShort.
+  ///
+  /// In en, this message translates to:
+  /// **'At least {count} characters'**
+  String autoBackupPasswordShort(int count);
+
+  /// No description provided for @autoBackupPasswordDiffers.
+  ///
+  /// In en, this message translates to:
+  /// **'The two are not the same'**
+  String get autoBackupPasswordDiffers;
+
+  /// No description provided for @showPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the password'**
+  String get showPassword;
+
+  /// No description provided for @hidePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide the password'**
+  String get hidePassword;
+
+  /// No description provided for @autoBackupDaily.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily'**
+  String get autoBackupDaily;
+
+  /// No description provided for @autoBackupWeekly.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly'**
+  String get autoBackupWeekly;
+
+  /// No description provided for @autoBackupMonthly.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly'**
+  String get autoBackupMonthly;
+
+  /// No description provided for @autoBackupStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a folder and start'**
+  String get autoBackupStart;
+
+  /// No description provided for @autoBackupDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup written'**
+  String get autoBackupDone;
+
+  /// No description provided for @autoBackupFolderFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The folder could not be written to. Choose another one.'**
+  String get autoBackupFolderFailed;
+
+  /// No description provided for @autoBackupOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get autoBackupOn;
+
+  /// No description provided for @autoBackupFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The last backup could not be written'**
+  String get autoBackupFailed;
+
+  /// No description provided for @autoBackupLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Last one: {time}, {size}'**
+  String autoBackupLast(String time, String size);
+
+  /// No description provided for @autoBackupFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder: {name}'**
+  String autoBackupFolder(String name);
+
+  /// No description provided for @autoBackupNowSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Into the same folder, with the same password'**
+  String get autoBackupNowSubtitle;
+
+  /// No description provided for @autoBackupChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the folder or the password'**
+  String get autoBackupChange;
+
+  /// No description provided for @autoBackupChangeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The backups there now keep the old password'**
+  String get autoBackupChangeSubtitle;
+
+  /// No description provided for @autoBackupStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop the automatic backup'**
+  String get autoBackupStop;
+
+  /// No description provided for @autoBackupStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Off. The backups in the folder stay there.'**
+  String get autoBackupStopped;
+
+  /// No description provided for @notificationsBlockedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are blocked'**
+  String get notificationsBlockedTitle;
+
+  /// No description provided for @notificationsBlockedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Android does not let this app show notifications, so reminders and the digest cannot appear. They wait until you allow it.'**
+  String get notificationsBlockedBody;
+
+  /// No description provided for @deleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not deleted: something went wrong'**
+  String get deleteFailed;
 }
 
 class _AppLocalizationsDelegate

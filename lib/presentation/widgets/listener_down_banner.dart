@@ -17,7 +17,7 @@ class ListenerDownBanner extends StatefulWidget {
 }
 
 class _ListenerDownBannerState extends State<ListenerDownBanner> {
-  late final Future<bool> _xiaomi = const DeviceQuirks().isXiaomiFamily();
+  late final Future<PhoneMaker?> _maker = const DeviceQuirks().maker();
   bool _retrying = false;
 
   Future<void> _retry() async {
@@ -39,10 +39,10 @@ class _ListenerDownBannerState extends State<ListenerDownBanner> {
         bottom: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.sm, Space.xs),
-          child: FutureBuilder<bool>(
-            future: _xiaomi,
+          child: FutureBuilder<PhoneMaker?>(
+            future: _maker,
             builder: (context, snapshot) {
-              final xiaomi = snapshot.data ?? false;
+              final maker = snapshot.data;
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -62,7 +62,11 @@ class _ListenerDownBannerState extends State<ListenerDownBanner> {
                   Padding(
                     padding: const EdgeInsets.only(right: Space.sm),
                     child: Text(
-                      xiaomi ? l10n.listenerDownBodyXiaomi : l10n.listenerDownBody,
+                      switch (maker) {
+                        null => l10n.listenerDownBody,
+                        PhoneMaker.xiaomi => l10n.listenerDownBodyXiaomi,
+                        _ => '${l10n.listenerDownBodyMaker} ${maker.whatToChange(l10n)}',
+                      },
                       style: context.text.bodySmall?.copyWith(color: onBanner),
                     ),
                   ),
@@ -73,10 +77,10 @@ class _ListenerDownBannerState extends State<ListenerDownBanner> {
                       children: [
                         TextButton(
                           style: buttonStyle,
-                          // On Xiaomi, Autostart and Battery saver both live on
-                          // the app's own settings page.
-                          onPressed: xiaomi ? openAppSettings : NotificationRepository().openNotificationSettings,
-                          child: Text(xiaomi ? l10n.appSettingsAction : l10n.notificationAccessTitle),
+                          // What the maker calls it differs, but it is on the
+                          // app's own settings page or one tap from there.
+                          onPressed: maker == null ? NotificationRepository().openNotificationSettings : openAppSettings,
+                          child: Text(maker == null ? l10n.notificationAccessTitle : l10n.appSettingsAction),
                         ),
                         TextButton(
                           style: buttonStyle,

@@ -8,7 +8,9 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.example.nksim"
+        // Some of what Notification Keeper does depends on which app it is:
+        // ../../android/gradlew assembleDebug -PsimId=com.whatsapp
+        applicationId = findProperty("simId")?.toString() ?: "com.example.nksim"
         minSdk = 26
         targetSdk = 36
         versionCode = 1

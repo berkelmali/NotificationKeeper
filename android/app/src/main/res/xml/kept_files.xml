@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What KeptFileProvider may hand to another app, one file at a time. -->
+<paths>
+    <files-path name="photos" path="notification_images/" />
+    <files-path name="files" path="notification_files/" />
+</paths>

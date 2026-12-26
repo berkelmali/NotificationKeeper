@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:app/presentation/providers/notification_provider.dart';
 
 /// Covers the archive filtering rules, with an emphasis on the Recall Radar
@@ -12,6 +13,7 @@ void main() {
 
   const channel = MethodChannel('com.example.notification_keeper/notifications');
   late List<String> calledMethods;
+  late List<Map<Object?, Object?>> readCalls;
 
   Map<String, Object?> row({
     required int id,
@@ -53,6 +55,7 @@ void main() {
 
   setUp(() {
     calledMethods = [];
+    readCalls = [];
     // Distinct timestamps so the "newest first" ordering the provider applies
     // is unambiguous and these expectations don't depend on sort stability.
     stored = [
@@ -72,6 +75,11 @@ void main() {
         case 'getAllNotifications':
           return stored;
         case 'deleteNotification':
+          return true;
+        case 'toggleStar':
+          return true;
+        case 'setRead':
+          readCalls.add(call.arguments as Map<Object?, Object?>);
           return true;
         default:
           throw MissingPluginException('Unmocked method: ${call.method}');
@@ -332,6 +340,108 @@ void main() {
       await provider.fetchNotifications();
 
       expect(provider.appsByActivity, ['com.b.busy', 'com.whatsapp', 'com.c.middle', 'com.a.quiet']);
+      provider.dispose();
+    });
+  });
+
+  group('Read and unread', () {
+    test('a whole chat is marked in one call, and only what changes', () async {
+      stored = [row(id: 1, isRead: false), row(id: 2), row(id: 3, isRead: false), row(id: 4, isRead: false)];
+      final provider = NotificationProvider();
+      await provider.fetchNotifications();
+      var updates = 0;
+      provider.addListener(() => updates++);
+
+      await provider.setRead([1, 2, 3], true);
+
+      expect(readCalls, [
+        {'ids': [1, 3], 'isRead': true},
+      ]);
+      expect(updates, 1);
+      expect(provider.allNotifications.where((n) => !n.isRead).map((n) => n.id), [4]);
+      provider.dispose();
+    });
+
+    test('nothing to change is nothing to save', () async {
+      final provider = NotificationProvider();
+      await provider.fetchNotifications();
+
+      await provider.setRead([1, 2], true);
+
+      expect(readCalls, isEmpty);
+      provider.dispose();
+    });
+  });
+
+  group('Search', () {
+    test('finds words however their Turkish letters were typed', () async {
+      stored = [
+        row(id: 1, title: 'Banka', content: 'ŞİFRENİZ: 482913', timestamp: 1700000003000),
+        row(id: 2, title: 'Ayşe', content: 'Işığı kapat', timestamp: 1700000002000),
+        row(id: 3, title: 'Kargo', content: 'Yola çıktı', tags: 'Alışveriş', timestamp: 1700000001000),
+      ];
+      final provider = NotificationProvider();
+      await provider.fetchNotifications();
+      List<int> found(String query) {
+        provider.search(query);
+        return provider.notifications.map((n) => n.id).toList();
+      }
+
+      expect(found('sifre'), [1]);
+      expect(found('şifre'), [1]);
+      expect(found('IŞIĞI'), [2]);
+      expect(found('isigi'), [2]);
+      expect(found('alisveris'), [3]);
+      expect(found('com.whatsapp'), [1, 2, 3]);
+      expect(found('  '), [1, 2, 3]);
+      provider.dispose();
+    });
+  });
+
+  group('Chats', () {
+    test('are worked out once, and again only when the archive changed', () async {
+      final provider = NotificationProvider();
+      await provider.fetchNotifications();
+      final chats = provider.conversations;
+      expect(chats, hasLength(5));
+
+      provider.search('withdrawn');
+      provider.setFilterMode('starred');
+      expect(identical(provider.conversations, chats), isTrue);
+
+      provider.deleteWithUndo(3);
+      expect(provider.conversations, hasLength(4));
+      provider.undoDelete(3);
+      expect(provider.conversations, hasLength(5));
+
+      await provider.toggleStar(1);
+      expect(identical(provider.conversations, chats), isFalse);
+      provider.dispose();
+    });
+
+    test('stay as they were arranged when the app starts again', () async {
+      SharedPreferences.setMockInitialValues({});
+      final provider = NotificationProvider();
+      await provider.fetchNotifications();
+      final [a, b, c, ...] = provider.conversations;
+      await provider.arrangeChats(provider.book.merged(a.key, b.key).named(a.key, 'Ablam').withPinned(c.key, true));
+      expect(provider.conversations.map((chat) => chat.name).take(2), [c.name, 'Ablam']);
+      expect(provider.chatCalled(b.packageName, b.title)!.name, 'Ablam', reason: 'it is part of that one now');
+      provider.dispose();
+
+      final again = NotificationProvider();
+      await again.loadBook();
+      await again.fetchNotifications();
+      expect(again.conversations.map((chat) => chat.name).take(2), [c.name, 'Ablam']);
+      again.dispose();
+    });
+
+    test('show in their usual order when that cannot be read', () async {
+      SharedPreferences.setMockInitialValues({'chatBook': '{"names": '});
+      final provider = NotificationProvider();
+      await provider.loadBook();
+      await provider.fetchNotifications();
+      expect(provider.conversations, hasLength(5));
       provider.dispose();
     });
   });

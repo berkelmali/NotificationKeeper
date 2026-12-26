@@ -60,6 +60,14 @@ android {
             signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")
         }
     }
+
+    testOptions.unitTests {
+        // The tests that run Android's own code need the app's texts and manifest.
+        isIncludeAndroidResources = true
+        // On a computer set to Turkish, "WINDOWS" in lower case is "wındows",
+        // and a library these tests load does not find its own files.
+        all { it.systemProperty("user.language", "en") }
+    }
 }
 
 flutter {
@@ -80,6 +88,9 @@ dependencies {
     // Vault: fingerprint unlock through a Keystore key (BiometricGuard)
     implementation("androidx.biometric:biometric:1.1.0")
 
-    // Plain JVM unit tests for the Kotlin layer (android/app/src/test)
+    // Unit tests for the Kotlin layer (android/app/src/test). Robolectric runs
+    // Android's own code on the computer: the real SQLite for the database
+    // upgrades, real notifications for the listener.
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.16.1")
 }

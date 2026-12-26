@@ -88,50 +88,61 @@ void main() {
   });
 
   group('RecentCodesWidget tap-to-copy / auto-mask', () {
-    testWidgets('tapping a code chip copies it to the clipboard', (tester) async {
-      final copied = <ClipboardData>[];
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
-        if (call.method == 'Clipboard.setData') {
-          copied.add(ClipboardData(text: call.arguments['text'] as String));
-        }
+    const app = MethodChannel('com.example.notification_keeper/notifications');
+
+    /// What reached the clipboard: marked as sensitive by the app itself, or
+    /// through Flutter, which cannot mark it.
+    late List<String> sensitive;
+    late List<String> plain;
+    late bool canMark;
+
+    setUp(() {
+      sensitive = [];
+      plain = [];
+      canMark = true;
+      final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(app, (call) async {
+        if (call.method != 'copySensitive' || !canMark) return null;
+        sensitive.add(call.arguments['text'] as String);
+        return true;
+      });
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') plain.add(call.arguments['text'] as String);
         return null;
       });
-      addTearDown(() {
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockMethodCallHandler(SystemChannels.platform, null);
-      });
+    });
 
-      final notifications = [_notif(id: 1, isOtp: true, extractedCode: '999000')];
+    tearDown(() {
+      final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(app, null);
+      messenger.setMockMethodCallHandler(SystemChannels.platform, null);
+    });
+
+    Future<void> tapCode(WidgetTester tester, String code) async {
+      final notifications = [_notif(id: 1, isOtp: true, extractedCode: code)];
       await tester.pumpWidget(_wrap(RecentCodesWidget(notifications: notifications)));
+      await tester.tap(find.text(code));
+      await tester.pumpAndSettle();
+    }
 
-      await tester.tap(find.text('999000'));
-      await tester.pump();
+    testWidgets('tapping a code copies it, out of sight of the clipboard preview', (tester) async {
+      await tapCode(tester, '999000');
+      expect(sensitive, ['999000']);
+      expect(plain, isEmpty);
+      // The tap also starts the timer that masks the code.
+      await tester.pump(const Duration(seconds: 4));
+    });
 
-      expect(copied.map((c) => c.text), contains('999000'));
-
-      // The tap also starts a 3-second auto-mask timer inside the widget;
-      // let it run to completion before the test tears the tree down, or
-      // flutter_test reports "A Timer is still pending" for this test.
+    testWidgets('a phone that cannot mark the copy still copies', (tester) async {
+      canMark = false;
+      await tapCode(tester, '999000');
+      expect(plain, ['999000']);
       await tester.pump(const Duration(seconds: 4));
     });
 
     testWidgets('the code auto-masks a few seconds after being copied',
         (tester) async {
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(SystemChannels.platform, (call) async => null);
-      addTearDown(() {
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockMethodCallHandler(SystemChannels.platform, null);
-      });
-
-      final notifications = [_notif(id: 1, isOtp: true, extractedCode: '555555')];
-      await tester.pumpWidget(_wrap(RecentCodesWidget(notifications: notifications)));
-
-      expect(find.text('555555'), findsOneWidget);
-
-      await tester.tap(find.text('555555'));
-      await tester.pump(); // process the tap + kick off the snackbar/mask timer
+      await tapCode(tester, '555555');
 
       // Not masked yet - the code masks itself a few seconds after copying,
       // not instantly.

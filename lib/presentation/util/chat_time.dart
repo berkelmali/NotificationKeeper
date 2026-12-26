@@ -28,3 +28,8 @@ String chatDay(DateTime t, DateTime now, AppLocalizations l10n, String locale) {
   if (t.year == now.year) return DateFormat.MMMMEEEEd(locale).format(t);
   return DateFormat.yMMMMd(locale).format(t);
 }
+
+/// When an app's pause ends: the clock, with the day when that is not today.
+String pauseEnd(DateTime until, String locale) => daysAgo(until, DateTime.now()) == 0
+    ? DateFormat.Hm(locale).format(until)
+    : DateFormat.E(locale).add_Hm().format(until);

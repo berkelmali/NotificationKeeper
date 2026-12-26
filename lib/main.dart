@@ -27,21 +27,18 @@ void main() async {
   // archive would flash on screen before the lock screen replaced it.
   final vaultProvider = VaultProvider();
   await vaultProvider.load();
+  WidgetsBinding.instance.addObserver(LockedBack(vaultProvider));
 
-  // Set system UI overlay style
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    statusBarColor: Colors.transparent,
-    statusBarIconBrightness: Brightness.light,
-    systemNavigationBarColor: Colors.transparent,
-    systemNavigationBarIconBrightness: Brightness.light,
-  ));
+  final notificationProvider = NotificationProvider();
+  await notificationProvider.loadBook();
+  await notificationProvider.loadHiddenApps();
 
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
   runApp(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => NotificationProvider()),
+        ChangeNotifierProvider.value(value: notificationProvider),
         ChangeNotifierProvider(create: (_) => AppListProvider()),
         ChangeNotifierProvider(create: (_) => StatsProvider()),
         ChangeNotifierProvider.value(value: settingsProvider),
@@ -62,6 +59,17 @@ final _navigatorKey = GlobalKey<NavigatorState>();
 class NotificationKeeperApp extends StatelessWidget {
   const NotificationKeeperApp({super.key});
 
+  /// See-through system bars whose icons stand out from the theme behind them.
+  static SystemUiOverlayStyle _systemBars(Brightness theme) {
+    final icons = theme == Brightness.dark ? Brightness.light : Brightness.dark;
+    return SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: icons,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarIconBrightness: icons,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Consumer<SettingsProvider>(
@@ -70,8 +78,12 @@ class NotificationKeeperApp extends StatelessWidget {
           navigatorKey: _navigatorKey,
           title: 'Notification Keeper',
           debugShowCheckedModeBanner: false,
-          theme: AppTheme.lightTheme,
-          darkTheme: AppTheme.darkTheme,
+          theme: AppTheme.themeFor(Brightness.light, seed: settings.wallpaperColor),
+          darkTheme: AppTheme.themeFor(
+            Brightness.dark,
+            seed: settings.wallpaperColor,
+            black: settings.blackTheme,
+          ),
           themeMode: settings.themeMode,
           // New feature: multi-language support. locale: null means "follow
           // the device's system language" (falls back to English if the
@@ -87,12 +99,13 @@ class NotificationKeeperApp extends StatelessWidget {
           // The vault (Settings > Security, off by default) locks the whole
           // app: it sits above the navigator, so it also covers any screen,
           // sheet or dialog left open, and unlocking returns to the same place.
-          builder: Platform.isIOS
-              ? null
-              : (context, navigator) => VaultLockScreen(
-                    navigatorKey: _navigatorKey,
-                    child: navigator ?? const SizedBox.shrink(),
-                  ),
+          builder: (context, navigator) {
+            final app = navigator ?? const SizedBox.shrink();
+            return AnnotatedRegion<SystemUiOverlayStyle>(
+              value: _systemBars(Theme.of(context).brightness),
+              child: Platform.isIOS ? app : VaultLockScreen(navigatorKey: _navigatorKey, child: app),
+            );
+          },
           home: Platform.isIOS ? const IOSFallbackScreen() : const MainScreen(),
         );
       },
