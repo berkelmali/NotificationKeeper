@@ -5,8 +5,9 @@
     <string name="widget_locked">Kilitli. Bildirimlerinizi görmek için uygulamayı açın.</string>
 
     <!-- NotificationListener tarafından gönderilen anlık uyarılar -->
+    <string name="alert_codes_channel">Doğrulama kodları</string>
     <string name="alert_channel_name">Anlık Uyarılar</string>
-    <string name="alert_channel_description">Bir doğrulama kodu veya öncelikli anahtar kelime yakalandığında anında uyarır</string>
+    <string name="alert_channel_description">Öncelikli bir anahtar kelime yakalandığında ya da bir mesaj geri alındığında anında uyarır</string>
     <string name="alert_code_title">Kod yakalandı</string>
     <string name="alert_code_body">%1$s — görüntülemek için dokunun</string>
     <string name="alert_priority_title">Öncelikli bildirim</string>
@@ -53,6 +54,8 @@
     <string name="backup_failed_title">Otomatik yedek alınamadı</string>
     <string name="backup_failed_body">Klasöre yazılamadı. Yeniden seçmek için dokun.</string>
     <!-- The Device Bridge: what a paired phone sent -->
+    <string name="bridge_codes_channel">Eşleşmiş telefondan: kodlar</string>
+    <string name="bridge_calls_channel">Eşleşmiş telefondan: aramalar</string>
     <string name="bridge_channel">Eşleşmiş telefondan</string>
     <string name="bridge_other_phone">Diğer telefon</string>
     <string name="bridge_code_title">Kod: %1$s</string>

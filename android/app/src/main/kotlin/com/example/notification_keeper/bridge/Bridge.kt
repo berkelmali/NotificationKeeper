@@ -8,6 +8,7 @@ import android.util.Log
 import com.example.notification_keeper.app.BuildConfig
 import com.example.notification_keeper.data.database.AppDatabase
 import com.example.notification_keeper.data.entity.NotificationEntity
+import com.example.notification_keeper.service.AlertChannel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -75,6 +76,9 @@ class Bridge(private val context: Context, server: BridgeServer, val store: Brid
         if (!paired && store.isWokenByPush) {
             store.isWokenByPush = false
             Push.forget(context)
+        }
+        if (paired && store.self.receives) {
+            for (channel in listOf(AlertChannel.BRIDGE_CODES, AlertChannel.BRIDGE_CALLS, AlertChannel.BRIDGE)) channel.prepare(context)
         }
         BridgeService.set(context, needsService)
     }

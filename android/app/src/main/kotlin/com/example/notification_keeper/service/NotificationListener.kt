@@ -3,7 +3,6 @@ package com.example.notification_keeper.service
 import android.annotation.SuppressLint
 import android.app.LocaleManager
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Person
@@ -62,7 +61,7 @@ class NotificationListener : NotificationListenerService() {
     override fun onCreate() {
         super.onCreate()
         database = AppDatabase.getDatabase(applicationContext)
-        createAlertChannelIfNeeded()
+        for (channel in listOf(AlertChannel.CODES, AlertChannel.ALERTS)) channel.prepare(this)
     }
 
     // Notification access being on is not the same as Android delivering:
@@ -1047,20 +1046,6 @@ class NotificationListener : NotificationListenerService() {
         applicationContext.getSharedPreferences("notification_keeper_prefs", MODE_PRIVATE)
             .getBoolean(PREF_CAPTURE_PHOTOS, true)
 
-    private fun createAlertChannelIfNeeded() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val manager = getSystemService(NotificationManager::class.java)
-            val channel = NotificationChannel(
-                ALERT_CHANNEL_ID,
-                getString(R.string.alert_channel_name),
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = getString(R.string.alert_channel_description)
-            }
-            manager?.createNotificationChannel(channel)
-        }
-    }
-
     /**
      * New feature: post a local notification immediately when a verification code or
      * a Keyword Radar match is captured, so the user doesn't have to open the app to
@@ -1087,8 +1072,7 @@ class NotificationListener : NotificationListenerService() {
         // Unique-ish ID per app so alerts from different apps don't overwrite each other
         val notificationId = row.packageName.hashCode()
 
-        val builder = NotificationCompat.Builder(applicationContext, ALERT_CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+        val builder = (if (row.isOtp) AlertChannel.CODES else AlertChannel.ALERTS).builder(applicationContext)
             .setContentTitle(alertTitle)
             .setContentText(alertText)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -1135,8 +1119,7 @@ class NotificationListener : NotificationListenerService() {
         if (!prefs.getBoolean("instant_alerts_enabled", true)) return
         val notificationId = "recall_${row.packageName}".hashCode()
 
-        val notification = NotificationCompat.Builder(applicationContext, ALERT_CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+        val notification = AlertChannel.ALERTS.builder(applicationContext)
             .setContentTitle(
                 getString(if (certain) R.string.recall_alert_title else R.string.recall_maybe_title)
             )
@@ -1165,8 +1148,6 @@ class NotificationListener : NotificationListenerService() {
     }
 
     companion object {
-        private const val ALERT_CHANNEL_ID = "instant_alerts"
-
         /** True while Android is delivering notifications to this listener. */
         @Volatile
         var connected = false

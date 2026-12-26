@@ -8,7 +8,7 @@
 *Built with Flutter, Kotlin, Room DB and Material 3.*
 
 [![CI](https://github.com/berkelmali/NotificationKeeper/actions/workflows/ci.yml/badge.svg)](https://github.com/berkelmali/NotificationKeeper/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-2.7.0-6366F1)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.7.1-6366F1)](CHANGELOG.md)
 [![GitHub License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Dart SDK](https://img.shields.io/badge/Dart%20SDK-%5E3.10.7-02569B?logo=dart)](https://dart.dev)
 [![Kotlin](https://img.shields.io/badge/Kotlin-Android-7F52FF?logo=kotlin)](https://kotlinlang.org)
@@ -75,6 +75,7 @@ Four tabs, each answering one question:
 - **Priority Keyword Engine**: Define custom keywords (e.g., `urgent`, `bank`, `security`, `code`, `transfer`). They are matched as whole words the way they are meant in Turkish and English: `iade` finds `İADE`, and `ödeme` also finds an SMS written without Turkish letters.
 - **Instant Local Alerts**: Receive prioritized heads-up notifications whenever high-priority keywords or OTP codes are intercepted.
 - **Copy Code from the Alert**: A code alert has a *Copy code* button. The code goes to the clipboard and the alert clears — no need to open the app.
+- **Sounds of Its Own**: You can hear what came before you look: a code, any other alert and a call on the paired phone each have their own short chime, made for this app by [`tools/chimes`](tools/chimes/make.py). Android's notification settings can give each of them another sound, or none.
 - **Straight to the Message**: Tapping an alert opens the message it is about, in its chat, between what was said before and after; anything that is not a message opens its details. A row of the home screen widget does the same. With the vault on, it opens once the vault does.
 - **Allowed, or Said So**: From Android 13 an app must ask before it may post notifications. The app asks once, after first-run setup (and again whenever alerts are switched on). If Android blocks them, Settings says so under the alerts switch, with an *Allow* button that opens Android's own notification settings once the system will no longer ask — alerts never fail silently.
 
@@ -181,6 +182,7 @@ Four tabs, each answering one question:
 ### 📱 10. Device Bridge (off unless you set it up)
 - **Two Phones, One Pocket**: Leave a phone at home and see its notifications, SMS and calls on the one you carry; or both ways. Codes come with *Copy code*, in the alert and in the list, and an alert says when the other phone's battery falls below 15%.
 - **A Server of Your Own, Which Cannot Read It**: It goes over your own free [Supabase project](supabase/README.md), encrypted on one phone and opened on the other. No account: a six digit code brings the phones together, a number on both screens shows that nobody is in between, and one tap unpairs them.
+- **A Call Sounds Like One**: While the other phone rings, this one does too, for a minute at most, and stops when somebody picks up. Quiet hours keep it silent.
 - **You Pick What Goes**: SMS, or only those with a code, calls, and only the apps you tick, or all but those. Nothing from before the pairing, and nothing that came from the other phone in the first place.
 - **Told Apart**: What came from the other phone carries its name, in the archive, in the chats and by its code, and the *Other phone* filter shows it alone.
 - **An iPhone Can Receive**: As [a page on its Home Screen](supabase/README.md#an-iphone-as-the-phone-you-carry), with notifications. It cannot send: Apple lets no app read SMS, calls or what other apps notify of.
@@ -404,6 +406,7 @@ NotificationKeeper/
 ├── tools/notification_simulator/                   # Test app that posts & unsends photo messages
 ├── assets/art/                                     # The 3D pictures: padlock, envelope and bell, boxes, glass
 ├── tools/art/                                      # Draws them: Blender 5.3 runs objects.py, then pack.py
+├── tools/chimes/                                   # Makes the alert sounds (Python, numpy)
 ├── tools/backup_viewer/                            # Reads a backup in a browser or on an iPhone, offline
 ├── tools/bridge_iphone/                            # Receives over the Device Bridge on an iPhone
 ├── supabase/                                       # The Device Bridge: server, setup, its tests

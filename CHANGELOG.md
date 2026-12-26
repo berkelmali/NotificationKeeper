@@ -2026,3 +2026,23 @@ ayarlanmamış bir derlemede köprü kapalı.
 | Sunucu ve iPhone sayfası testleri | **34/34 geçti** |
 | Emülatör (Android 16) | iPhone sayfasıyla (Chrome'da) eşleşti; gerçek SMS'in kodu, cevapsız arama ve mesaj oraya ulaştı, sayfa kapalıyken gelen kod bildirim oldu. Alıcı olarak rozet, filtre, kopyalama düğmeli kod bildirimi ve pil uyarısı görüldü |
 | Denenmeyen | Gerçek iki telefon, gerçek Supabase, FCM ve Apple üzerinden bildirim |
+
+# Faz 31 — Sürüm 2.7.1: Uygulamanın kendi sesi
+
+- Kodun, diğer uyarıların ve eşleşmiş telefonda çalan aramanın ayrı bir sesi var:
+  bir telefon ahşap bir tınıyla sesleniyor, öbürü camdan yanıt veriyor. Sesleri
+  [`tools/chimes/make.py`](tools/chimes/make.py) üretiyor, hazır kayıt yok
+- Diğer telefon çalarken bu da çalıyor ve titreşiyor: en fazla bir dakika, telefon
+  açılınca susuyor, sessiz saatlerde hiç çalmıyor
+- Her uyarı türü Android'in ayarlarında ayrı duruyor, sesi oradan değişiyor ya da
+  kapanıyor. Eski uyarılar için yaptığım ayar yenilerine geçiyor
+- Bu arada çıkan hata: Android 16'da panelde bir uyarı dururken gelen sonraki
+  uyarıların hiçbiri ses çıkarmıyordu; ikinci kod sessizce geliyordu
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
+| `flutter test` | **618 geçti** |
+| Kotlin birim testleri | **276 test, hata yok** (önce 270) |
+| Emülatör (Android 16) | 2.6.4'ün üstüne kuruldu. Gerçek Supabase üzerinden art arda gelen kod, mesaj ve aramanın üçü de ses çıkardı; arama yarım dakika çalıp cevapsız olunca sustu |
+| Denenmeyen | Gerçek telefon hoparlörü |

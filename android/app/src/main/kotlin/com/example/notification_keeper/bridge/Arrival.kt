@@ -1,17 +1,17 @@
 package com.example.notification_keeper.bridge
 
-import android.app.NotificationChannel
+import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.example.notification_keeper.app.R
 import com.example.notification_keeper.data.database.AppDatabase
 import com.example.notification_keeper.data.entity.NotificationEntity
 import com.example.notification_keeper.data.entity.SeenEvent
+import com.example.notification_keeper.service.AlertChannel
 import com.example.notification_keeper.service.CodeExtractor
 import com.example.notification_keeper.service.CopyCodeReceiver
 import com.example.notification_keeper.service.HiddenApps
@@ -73,11 +73,12 @@ class Arrival(private val context: Context, private val store: BridgeStore) {
         val quiet = HiddenApps.isQuiet(context, event.app)
         val shown = if (quiet) context.getString(R.string.alert_locked_body) else who
         if (event.state == RemoteEvent.Call.State.RINGING) {
-            // Only while it rings, as far as anybody can tell.
-            if (dao.note(SeenEvent(id, now)) == -1L || now - event.at > RINGING_MS) return
-            post(alertId, builder().setContentTitle(context.getString(R.string.bridge_call_ringing)).setContentText(shown)
-                .setCategory(NotificationCompat.CATEGORY_CALL).setTimeoutAfter(RINGING_MS)
-                .setContentIntent(OpenRequest.pendingIntent(context, alertId, null)))
+            // Only while it rings, as far as anybody can tell. The other phone's clock may be ahead.
+            val left = minOf(RINGING_MS - (now - event.at), RINGING_MS)
+            if (dao.note(SeenEvent(id, now)) == -1L || left <= 0) return
+            post(alertId, builder(AlertChannel.BRIDGE_CALLS).setContentTitle(context.getString(R.string.bridge_call_ringing)).setContentText(shown)
+                .setCategory(NotificationCompat.CATEGORY_CALL).setTimeoutAfter(left)
+                .setContentIntent(OpenRequest.pendingIntent(context, alertId, null)), again = !QuietHours.isNow(context))
             return
         }
         val missed = event.state == RemoteEvent.Call.State.MISSED
@@ -97,7 +98,7 @@ class Arrival(private val context: Context, private val store: BridgeStore) {
         // A code has an alert of its own; of a chat, the newest message is enough.
         val alertId = (if (row.isOtp) "bridge ${row.id}" else "bridge ${row.packageName} ${row.title}").hashCode()
         val from = listOfNotNull(label, row.title?.takeIf { it != label }).joinToString(": ")
-        val alert = builder().setWhen(row.timestamp).setContentIntent(OpenRequest.pendingIntent(context, alertId, row.id))
+        val alert = builder(if (row.isOtp) AlertChannel.BRIDGE_CODES else AlertChannel.BRIDGE).setWhen(row.timestamp).setContentIntent(OpenRequest.pendingIntent(context, alertId, row.id))
         when (val body = plan.body) {
             is InstantAlertPlan.Body.Locked -> alert.setContentTitle(context.getString(R.string.bridge_locked_title))
                 .setContentText(context.getString(R.string.alert_locked_body))
@@ -117,8 +118,7 @@ class Arrival(private val context: Context, private val store: BridgeStore) {
         post(alertId, alert)
     }
 
-    private fun builder() = NotificationCompat.Builder(context, CHANNEL)
-        .setSmallIcon(R.mipmap.ic_launcher)
+    private fun builder(channel: AlertChannel = AlertChannel.BRIDGE) = channel.builder(context)
         .setSubText(device)
         .setShowWhen(true)
         .setAutoCancel(true)
@@ -128,14 +128,12 @@ class Arrival(private val context: Context, private val store: BridgeStore) {
 
     private val manager get() = context.getSystemService(NotificationManager::class.java)
 
-    private fun post(id: Int, alert: NotificationCompat.Builder) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            manager?.createNotificationChannel(
-                NotificationChannel(CHANNEL, context.getString(R.string.bridge_channel), NotificationManager.IMPORTANCE_HIGH)
-            )
-        }
+    /** With [again] it sounds on and on, until it is seen to or the time is over. */
+    private fun post(id: Int, alert: NotificationCompat.Builder, again: Boolean = false) {
+        val notification = alert.build()
+        if (again) notification.flags = notification.flags or Notification.FLAG_INSISTENT
         try {
-            manager?.notify(id, alert.build())
+            manager?.notify(id, notification)
         } catch (e: SecurityException) {
             // It is in the archive all the same.
             Log.w("Arrival", "Could not post an alert: ${e.message}")
@@ -143,7 +141,6 @@ class Arrival(private val context: Context, private val store: BridgeStore) {
     }
 
     companion object {
-        const val CHANNEL = "bridge"
         private val BATTERY_ID = "bridge battery".hashCode()
 
         /** After this long a phone has stopped ringing. */

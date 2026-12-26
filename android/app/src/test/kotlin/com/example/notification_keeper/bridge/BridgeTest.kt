@@ -49,7 +49,7 @@ class BridgeTest {
     private val prefs = context.getSharedPreferences("notification_keeper_prefs", Context.MODE_PRIVATE)
     private val rows get() = runBlocking { AppDatabase.getDatabase(context).notificationDao().getAll() }.sortedBy { it.id }
     private val alerts: List<Notification>
-        get() = shadowOf(context.getSystemService(NotificationManager::class.java)).allNotifications.filter { it.channelId == Arrival.CHANNEL }
+        get() = shadowOf(context.getSystemService(NotificationManager::class.java)).allNotifications.filter { it.channelId.startsWith("bridge_") && it.channelId != "bridge_service" }
     private val now = System.currentTimeMillis()
 
     private fun Notification.title() = extras.getCharSequence(Notification.EXTRA_TITLE).toString()
@@ -115,6 +115,32 @@ class BridgeTest {
         assertEquals("Evdeki Cihaz", alert.extras.getCharSequence(Notification.EXTRA_SUB_TEXT).toString())
         val copy = shadowOf(alert.actions.single().actionIntent).savedIntent
         assertEquals("482913", copy.getStringExtra("code"))
+        assertEquals("bridge_codes", alert.channelId)
+        assertFalse(alert.goesOn)
+    }
+
+    private val Notification.goesOn get() = flags and Notification.FLAG_INSISTENT != 0
+
+    @Test
+    fun `a call rings on for as long as it can still be ringing, but not in quiet hours`() {
+        arrives(RemoteEvent.Call("com.phone", "Annem", State.RINGING, now - 40_000))
+        val ringing = alerts.single()
+        assertEquals("bridge_calls", ringing.channelId)
+        assertTrue(ringing.goesOn)
+        assertTrue("${ringing.timeoutAfter}", ringing.timeoutAfter in 1..20_000)
+        // Missed: said once, and no longer as a phone that rings.
+        arrives(RemoteEvent.Call("com.phone", "Annem", State.MISSED, now - 40_000))
+        assertEquals("bridge_other", alerts.single().channelId)
+        assertFalse(alerts.single().goesOn)
+        // The other phone's clock is an hour ahead.
+        arrives(RemoteEvent.Call("com.phone", "Can", State.RINGING, now + 3_600_000))
+        assertEquals(60_000, alerts.single { it.goesOn }.timeoutAfter)
+
+        context.getSystemService(NotificationManager::class.java).cancelAll()
+        prefs.edit().putBoolean("quiet_hours_enabled", true)
+            .putInt("quiet_hours_start_hour", 0).putInt("quiet_hours_end_hour", 23).putInt("quiet_hours_end_minute", 59).commit()
+        arrives(RemoteEvent.Call("com.phone", "Annem", State.RINGING, now))
+        assertFalse(alerts.single().goesOn)
     }
 
     @Test
