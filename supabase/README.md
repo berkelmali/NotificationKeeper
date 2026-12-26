@@ -27,6 +27,8 @@ users belong together, when something was sent, and roughly how long it was.
    goes into the app and is no secret. The secret key (`sb_secret_...`,
    `service_role`) must never be in it.
 5. Build the app. A build without that file has no bridge at all.
+6. On both phones: *Settings > Device Bridge*. Show the code on one, enter it on the
+   other, and compare the number.
 
 ### Push, so that the phone you carry can sleep
 
@@ -59,6 +61,38 @@ service. The push says only "something is waiting": Google sees neither what nor
 
 Do all four or none. A phone that has a push address no longer asks by itself, so
 with step 3 or 4 missing it would only look every 15 minutes.
+
+## An iPhone as the phone you carry
+
+An iPhone can receive, and only that: Apple lets no app read SMS, calls or what other apps
+notify of. The phone at home has to be an Android.
+
+It needs no app from a store. [`tools/bridge_iphone`](../tools/bridge_iphone) is a page that
+speaks the same protocol: it agrees on the keys itself, and what arrives is only opened on the
+iPhone. It needs iOS 16.4 or later.
+
+1. In `tools/bridge_iphone`, copy `config.example.js` to `config.js` and fill in the two
+   values of `bridge.properties`. It is gitignored, and nothing in it is secret.
+2. For notifications, which is what brings a code to a locked iPhone:
+
+   ```sh
+   node supabase/web-push-key.mjs
+   ```
+
+   The first line it prints goes into `config.js` as `push`. The second **is a secret**: in
+   Supabase, *Edge Functions > Secrets*, add it as `WEB_PUSH_KEY`. Then deploy `functions/wake`
+   as above. Firebase is not needed for this.
+3. Put the folder on any host with HTTPS: Cloudflare Pages and Netlify take it by drag and
+   drop, for free. Whoever can change the files there could read along, so keep it to an
+   account of yours.
+4. On the iPhone, open the address in Safari, *Share > Add to Home Screen*, and **open it from
+   there**. Safari keeps a separate storage, and gets no notifications.
+5. On the Android, *Settings > Device Bridge > Show a code*; enter it on the iPhone, compare
+   the number, and tap *Allow notifications*.
+
+A tap on the notification opens the page at the code, with a button to copy it: iOS offers no
+button in the notification itself. What has arrived stays on the iPhone, the latest 500, until
+it is deleted there.
 
 ## What the app asks Android for
 
@@ -108,11 +142,13 @@ leaves somebody in between a single try, with a chance of one in a million.
 ```sh
 cd supabase/tests
 npm install
-npm test          # the schema and its rules, in a real Postgres (PGlite)
+npm test          # the schema, its rules and the page for the iPhone, against a real Postgres (PGlite)
 npm run serve     # the same behind an HTTP server, for the app's own tests:
 cd ../../android
 BRIDGE_TEST_URL=http://localhost:54321 ./gradlew :app:testDebugUnitTest
 ```
+
+`npm run serve` also has the page for the iPhone, at http://localhost:54321/iphone/ in any browser.
 
 `BridgeOnPhoneTest` is the whole way on an emulator: with `supabase.url=http://10.0.2.2:54321`
 in `bridge.properties`, install the debug build and its test, grant the permissions and

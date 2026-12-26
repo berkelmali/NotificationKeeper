@@ -8,7 +8,7 @@
 *Built with Flutter, Kotlin, Room DB and Material 3.*
 
 [![CI](https://github.com/berkelmali/NotificationKeeper/actions/workflows/ci.yml/badge.svg)](https://github.com/berkelmali/NotificationKeeper/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-2.6.4-6366F1)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.7.0-6366F1)](CHANGELOG.md)
 [![GitHub License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Dart SDK](https://img.shields.io/badge/Dart%20SDK-%5E3.10.7-02569B?logo=dart)](https://dart.dev)
 [![Kotlin](https://img.shields.io/badge/Kotlin-Android-7F52FF?logo=kotlin)](https://kotlinlang.org)
@@ -107,7 +107,7 @@ Four tabs, each answering one question:
 - **Unread Means Unseen**: A message counts as read once it has been on the screen. Whoever reads further up keeps their place while new ones arrive, and a button with their number leads down to them.
 - **Mark All as Read**: One tap marks what is on show, and only that: with a search or a filter on, the rest stays unread. It can be undone.
 - **What a Chat Holds**: Its menu leads to every picture kept from it, to what was deleted in it and to its links, each on its own. *Share as text* writes the chat out day by day, with times, senders and what became of deleted and edited messages.
-- **Links, Numbers and Addresses**: The details of a notification offer what can be tapped in it: a link, a phone number, an e-mail address, an IBAN to copy. The other app opens it; this one never goes online.
+- **Links, Numbers and Addresses**: The details of a notification offer what can be tapped in it: a link, a phone number, an e-mail address, an IBAN to copy. The other app opens it; this one does not go there itself.
 - **Parcels** (off by default): What carriers write about a parcel, put together in one row at the top of Notifications: where it is, the tracking number and the courier's code.
 - **Date Range Picker**: Filter logs between specific start and end calendar dates.
 - **Multi-Tag System**: Add custom color-coded tags (`Important`, `Work`, `Personal`, `Finance`, `Social`, etc.).
@@ -133,7 +133,7 @@ Four tabs, each answering one question:
 - **Encrypted Round-Trip Backups**: Export your entire archive to a portable `.nkbackup` file, together with the kept apps and the settings: Keyword Radar, cleanup, quiet hours, code shredder, photo vault and alerts, how the chats are named, merged, pinned and hidden, and the rules. Restoring puts them all back, in Settings too; backups from earlier versions still restore what they carry.
 - **Automatic Backup**: Daily, weekly or monthly, into a folder you pick in Android's own folder picker, without the app being open. Always encrypted; the last five of this phone are kept. If that folder is one your cloud or computer app keeps in step, the copy leaves the phone, without this app sending it anywhere. A notification says so when it can no longer be written.
 - **Read It on a Computer or an iPhone**: [`tools/backup_viewer`](tools/backup_viewer/index.html) opens a backup in the browser: chats, search, deleted messages, CSV and print. Hidden chats are folded away at the end of the list, as in the app, and left out of the CSV until they are unfolded or searched for. Nothing to install: on a computer `index.html` is enough. Served from a site, *Add to Home Screen* keeps it on an iPhone, where it also opens without internet, is covered while another app is in front, and closes after five minutes away. The page forbids the browser any connection, so the backup stays on the device.
-- **No iPhone Version of the App**: iOS shows an app only its own notifications, so there is nothing there to keep. What an iPhone can do is read what an Android phone kept.
+- **No iPhone Version of the App**: iOS shows an app only its own notifications, so there is nothing there to keep. What an iPhone can do is read what an Android phone kept, and receive over the Device Bridge what arrives on one.
 - **AES-256-CBC Encryption, Authenticated**: Optional passphrase protection, with the keys stretched through PBKDF2-HMAC-SHA256 over a per-file random salt, and an HMAC-SHA256 over the whole file: a backup changed in any way is refused before anything is restored.
 - **No Duplicates**: Restoring the same backup twice — or onto the phone it came from — adds nothing; the message says how many were already there.
 - **Data Export**: Export notification records to **CSV** or **JSON** for external audits or spreadsheets. A cell that a spreadsheet would read as a formula (starting with `=`, `+`, `-` or `@`) is written as plain text, since notification text comes from other apps. Excel opens the CSV with Turkish letters and emoji intact.
@@ -177,6 +177,13 @@ Four tabs, each answering one question:
 - **Burst Them**: A tap pops a bubble with particles, a haptic thump and a `+count` that floats away while the score counts up.
 - **Then Do Something About It**: The summary names the loudest app and opens Android's own notification settings for it in one tap — and says plainly that notifications turned off there won't reach the archive either.
 - **Calm Mode**: With *Remove animations* on, the bubbles sit still in a grid and simply disappear when tapped.
+
+### 📱 10. Device Bridge (off unless you set it up)
+- **Two Phones, One Pocket**: Leave a phone at home and see its notifications, SMS and calls on the one you carry; or both ways. Codes come with *Copy code*, in the alert and in the list, and an alert says when the other phone's battery falls below 15%.
+- **A Server of Your Own, Which Cannot Read It**: It goes over your own free [Supabase project](supabase/README.md), encrypted on one phone and opened on the other. No account: a six digit code brings the phones together, a number on both screens shows that nobody is in between, and one tap unpairs them.
+- **You Pick What Goes**: SMS, or only those with a code, calls, and only the apps you tick, or all but those. Nothing from before the pairing, and nothing that came from the other phone in the first place.
+- **Told Apart**: What came from the other phone carries its name, in the archive, in the chats and by its code, and the *Other phone* filter shows it alone.
+- **An iPhone Can Receive**: As [a page on its Home Screen](supabase/README.md#an-iphone-as-the-phone-you-carry), with notifications. It cannot send: Apple lets no app read SMS, calls or what other apps notify of.
 
 ---
 
@@ -398,6 +405,8 @@ NotificationKeeper/
 ├── assets/art/                                     # The 3D pictures: padlock, envelope and bell, boxes, glass
 ├── tools/art/                                      # Draws them: Blender 5.3 runs objects.py, then pack.py
 ├── tools/backup_viewer/                            # Reads a backup in a browser or on an iPhone, offline
+├── tools/bridge_iphone/                            # Receives over the Device Bridge on an iPhone
+├── supabase/                                       # The Device Bridge: server, setup, its tests
 ├── .github/workflows/ci.yml                        # CI: analyze, tests, Kotlin unit tests
 ├── pubspec.yaml                                    # Dependencies & asset declarations
 ├── LICENSE                                         # MIT License

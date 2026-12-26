@@ -1990,3 +1990,39 @@ gerekenler bunlardı:
 | `flutter test` | **584 geçti** (önce 577) |
 | Kotlin birim testleri | **210/210 geçti** (önce 206) |
 | Emülatör (Android 16) | Kayıtlı parmak "PIN'imi unuttum"u geçemedi, telefonun PIN'i geçti. 60 MB'lık resim alınmadı, uygulama açık kaldı; 6 MB'lık fotoğraf doğru yönde geldi. 2.6.3'ten geçişte arşiv yerinde kaldı |
+
+---
+
+# Faz 30 — Sürüm 2.7.0: Cihaz Köprüsü
+
+Evde bıraktığım telefona gelen bildirimler, SMS kodları ve aramalar artık yanımdaki
+telefonda. Kurulumu [`supabase/README.md`](supabase/README.md) anlatıyor; sunucusu
+ayarlanmamış bir derlemede köprü kapalı.
+
+- Hesap yok: bir telefon 6 haneli kod gösteriyor, diğeri giriyor, iki ekranda aynı
+  sayı çıkınca onaylıyorum. Kod 5 dakika geçerli, eşleşme tek dokunuşla kalkıyor
+- Her şey telefonda AES-256-GCM ile şifreleniyor, anahtarlar Keystore'dan çıkmıyor.
+  Sunucu ne metni ne uygulamanın ne de telefonların adını görüyor
+- Neyin gideceğini ben seçiyorum: SMS ya da yalnızca kod içerenler, aramalar ve
+  yalnızca seçtiğim ya da seçtiklerim dışındaki uygulamalar. Diğer telefondan gelen
+  geri gönderilmiyor
+- Gelen kod bildirimde ve listede tek dokunuşla kopyalanıyor. Diğer telefonun pili
+  %15'in altına inince haber geliyor
+- Uzaktan gelenler cihazın adını taşıyor; "Uzak Cihaz" filtresi yalnızca onları
+  gösteriyor
+- iPhone alıcı olabiliyor: ana ekrana eklenen bir sayfa, mağaza gerekmiyor. Gönderici
+  olamıyor, çünkü Apple hiçbir uygulamaya SMS'leri ve başka uygulamaların
+  bildirimlerini okutmuyor
+- Bu arada çıkan hata: uygulamanın dili telefonunkinden farklıysa Android'in gizlediği
+  kod bildirimleri tanınmıyor, her okunuşta yeni bir mesaj gibi arşive giriyordu
+- Bu arada çıkan hata: anahtarların yanındaki tek satır, ekran okuyucuya bütün kart
+  olarak bildiriliyordu
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
+| `flutter test` | **618 geçti** (önce 584) |
+| Kotlin birim testleri | **270 geçti** (önce 210) |
+| Sunucu ve iPhone sayfası testleri | **34/34 geçti** |
+| Emülatör (Android 16) | iPhone sayfasıyla (Chrome'da) eşleşti; gerçek SMS'in kodu, cevapsız arama ve mesaj oraya ulaştı, sayfa kapalıyken gelen kod bildirim oldu. Alıcı olarak rozet, filtre, kopyalama düğmeli kod bildirimi ve pil uyarısı görüldü |
+| Denenmeyen | Gerçek iki telefon, gerçek Supabase, FCM ve Apple üzerinden bildirim |
