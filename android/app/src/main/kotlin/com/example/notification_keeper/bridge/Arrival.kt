@@ -86,7 +86,7 @@ class Arrival(private val context: Context, private val store: BridgeStore) {
     /** Null when it was here before: then nothing alerts a second time either. */
     private suspend fun keep(id: String, now: Long, row: NotificationEntity): NotificationEntity? {
         val rowId = dao.receive(id, row, now) ?: return null
-        NotificationEvents.emit(NotificationEvents.POSTED)
+        NotificationEvents.emit(NotificationEvents.POSTED, listOf(rowId))
         NotificationWidgetProvider.requestUpdate(context)
         return row.copy(id = rowId)
     }

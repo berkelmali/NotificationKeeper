@@ -80,6 +80,14 @@ android {
         }
     }
 
+    // Some plugins bring their x86_64 libraries even when the app itself is built
+    // for phones only (--target-platform). An x86_64 device would then take the
+    // APK for one of its own and find no Flutter in it.
+    val platforms = (project.findProperty("target-platform") as String?)?.split(",")
+    if (platforms != null && "android-x64" !in platforms) {
+        packaging { jniLibs { excludes += "lib/x86_64/**" } }
+    }
+
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")

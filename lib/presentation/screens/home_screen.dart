@@ -44,7 +44,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver, Si
   final NotificationRepository _repo = NotificationRepository();
   bool _hasPermission = false;
   bool _isLoading = true;
-  StreamSubscription<String>? _liveUpdates;
+  StreamSubscription<ArchiveEvent>? _liveUpdates;
   Timer? _refreshTimer;
   late final ValueNotifier<bool> _vaultInFront = context.read<VaultProvider>().inFront;
 
@@ -111,14 +111,16 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver, Si
     Navigator.of(context).popUntil((route) => route.isFirst);
   }
   
-  /// Quiet reload of everything the archive and dashboard show. Bursts (a chat
-  /// app re-posting several times a second) collapse into one reload.
-  void _refreshData() {
+  /// Quietly reads again what the archive and dashboard show: the [rows] that
+  /// changed, or all of it. Bursts (a chat app re-posting several times a
+  /// second) collapse into one read.
+  void _refreshData([Set<int>? rows]) {
     if (!_hasPermission || !mounted) return;
+    context.read<NotificationProvider>().changed(rows);
     _refreshTimer?.cancel();
     _refreshTimer = Timer(const Duration(milliseconds: 300), () {
       if (!mounted) return;
-      context.read<NotificationProvider>().fetchNotifications(silent: true);
+      context.read<NotificationProvider>().catchUp();
       context.read<StatsProvider>().fetchStats();
     });
   }
@@ -128,10 +130,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver, Si
   void _startLiveUpdates() {
     _liveUpdates ??= NotificationEvents.stream.listen(
       (event) {
-        if (event == NotificationEvents.listener) {
+        if (event.isListener) {
           if (mounted) context.read<ListenerStatusProvider>().refresh();
         } else {
-          _refreshData();
+          _refreshData(event.rows);
         }
       },
       onError: (Object e) => debugPrint('Live updates unavailable: $e'),

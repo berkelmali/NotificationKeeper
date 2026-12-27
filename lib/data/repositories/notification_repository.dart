@@ -18,6 +18,18 @@ class NotificationRepository {
     }
   }
 
+  /// Those of [ids] that are still there. Null when they could not be read,
+  /// which is not the same as gone.
+  Future<List<NotificationModel>?> getNotifications(Set<int> ids) async {
+    try {
+      final result = await platform.invokeListMethod<Object?>('getNotifications', {'ids': ids.toList()});
+      return result?.map((e) => NotificationModel.fromMap(e as Map<Object?, Object?>)).toList();
+    } on PlatformException catch (e) {
+      debugPrint("Failed to get the changed notifications: '${e.message}'.");
+      return null;
+    }
+  }
+
   Future<List<NotificationModel>> getNotificationsByApp(String packageName) async {
     try {
       final List<dynamic>? result = await platform.invokeListMethod('getNotificationsByApp', {

@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.example.notification_keeper.data.database.AppDatabase
 import com.example.notification_keeper.data.entity.NotificationEntity
+import com.example.notification_keeper.service.NotificationEvents
 import com.example.notification_keeper.service.NotificationImageStore
 import java.io.File
 import java.io.InputStream
@@ -104,7 +105,9 @@ object KeptFiles {
             delete(row)
             gone += row.id
         }
+        if (gone.isEmpty()) return 0
         dao.clearFiles(gone)
+        NotificationEvents.emit(NotificationEvents.UPDATED, gone)
         return gone.size
     }
 }

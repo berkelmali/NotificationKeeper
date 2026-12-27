@@ -223,7 +223,7 @@ class NotificationListener : NotificationListenerService() {
         val keepPhotos = photoCaptureEnabled()
         val saved = mutableListOf<Saved>()
         val latePhotos = mutableListOf<Saved>()
-        var edited = 0
+        val edited = mutableListOf<Long>()
         val deleted: Deleted
         captureLock.withLock {
             // 3. Only what the last post of this notification did not have yet.
@@ -258,7 +258,7 @@ class NotificationListener : NotificationListenerService() {
                 val before = editedFrom[item.id]?.let { rowBeforeEdit(sbn, it, item) }
                 if (before != null) {
                     keepEdit(before, item, keywords)
-                    edited++
+                    edited += before.id
                 }
                 val kept = before ?: keptRow(packageName, key, item, keepPhotos)
                 if (kept != null) {
@@ -328,9 +328,9 @@ class NotificationListener : NotificationListenerService() {
                 certain = deleted.rows.isNotEmpty(), alert = live && !quietNow && !paused
             )
         }
-        if (edited > 0) {
-            Log.d(TAG, "$edited message(s) edited in $packageName")
-            NotificationEvents.emit(NotificationEvents.UPDATED)
+        if (edited.isNotEmpty()) {
+            Log.d(TAG, "${edited.size} message(s) edited in $packageName")
+            NotificationEvents.emit(NotificationEvents.UPDATED, edited)
             NotificationWidgetProvider.requestUpdate(applicationContext)
         }
         CaptureLog.add(
@@ -350,7 +350,7 @@ class NotificationListener : NotificationListenerService() {
         }
 
         if (saved.isNotEmpty()) {
-            NotificationEvents.emit(NotificationEvents.POSTED)
+            NotificationEvents.emit(NotificationEvents.POSTED, saved.map { it.id })
             // To the paired phone, if there is one. Before the photos: a code is waited for.
             Bridge.of(applicationContext)?.captured(saved.filter { !it.item.isHidden }.map { it.entity.copy(id = it.id) })
         }
@@ -383,7 +383,7 @@ class NotificationListener : NotificationListenerService() {
                     continue
                 }
                 if (database.notificationDao().attachImage(row.id, path) > 0) {
-                    NotificationEvents.emit(NotificationEvents.UPDATED)
+                    NotificationEvents.emit(NotificationEvents.UPDATED, listOf(row.id))
                 } else {
                     // Deleted from the archive while the photo was being read.
                     imageStore.delete(path)
@@ -501,7 +501,7 @@ class NotificationListener : NotificationListenerService() {
             null
         } ?: return
         if (DownloadedMedia.attach(applicationContext, row.id, path, type, null)) {
-            NotificationEvents.emit(NotificationEvents.UPDATED)
+            NotificationEvents.emit(NotificationEvents.UPDATED, listOf(row.id))
         }
     }
 
@@ -620,7 +620,7 @@ class NotificationListener : NotificationListenerService() {
         alert: Boolean,
     ) {
         Log.d(TAG, "Recall detected for $packageName (${rows.joinToString { "id=${it.id}" }})")
-        NotificationEvents.emit(NotificationEvents.RECALLED)
+        NotificationEvents.emit(NotificationEvents.RECALLED, rows.map { it.id })
         NotificationWidgetProvider.requestUpdate(applicationContext)
         if (alert) postRecallAlert(rows.last(), certain)
     }

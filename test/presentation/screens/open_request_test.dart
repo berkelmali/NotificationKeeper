@@ -62,6 +62,8 @@ void main() {
         case 'getAllNotifications':
           loads++;
           return stored;
+        case 'getNotifications':
+          return [for (final row in stored) if ((call.arguments['ids'] as List).contains(row['id'])) row];
         case 'getMonitoredApps':
           return <Object?>[];
         case 'takeOpenRequest':
@@ -302,6 +304,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Choose a new PIN'), findsNothing);
     expect(find.text('Mesaj 20'), findsOneWidget);
+  });
+
+  testWidgets('what arrives while the app is open is read alone, and shown', (tester) async {
+    const events = EventChannel('com.example.notification_keeper/events');
+    late MockStreamHandlerEventSink told;
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockStreamHandler(events, MockStreamHandler.inline(onListen: (_, sink) {
+      told = sink;
+    }));
+    addTearDown(() => messenger.setMockStreamHandler(events, null));
+    await pumpApp(tester);
+    loads = 0;
+
+    stored.add(row(62, 'Mehmet', 'Yoldayım'));
+    told.success({'event': 'posted', 'ids': [62]});
+    await tester.pumpAndSettle(const Duration(milliseconds: 400));
+    expect(find.text('Mehmet'), findsWidgets);
+    expect(loads, 0);
+
+    stored.removeLast();
+    told.success({'event': 'updated', 'ids': null});
+    await tester.pumpAndSettle(const Duration(milliseconds: 400));
+    expect(find.text('Mehmet'), findsNothing);
+    expect(loads, 1);
   });
 
   testWidgets('with the vault locked it waits for the PIN, unread', (tester) async {

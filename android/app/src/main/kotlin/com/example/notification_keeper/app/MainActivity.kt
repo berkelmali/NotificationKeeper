@@ -171,6 +171,18 @@ class MainActivity: FlutterFragmentActivity() {
                         }
                     }
                 }
+                // The rows a live update named (see NotificationEvents). One that is gone is not among them.
+                "getNotifications" -> {
+                    val ids = call.argument<List<Number>>("ids").orEmpty().map { it.toLong() }
+                    scope.launch(Dispatchers.IO) {
+                        try {
+                            val list = AppDatabase.getDatabase(applicationContext).notificationDao().getByIds(ids).map { it.toMap() }
+                            withContext(Dispatchers.Main) { result.success(list) }
+                        } catch (e: Exception) {
+                            withContext(Dispatchers.Main) { result.error("DB_ERROR", e.message, null) }
+                        }
+                    }
+                }
                 "getNotificationsByApp" -> {
                     val packageName = call.argument<String>("packageName")
                     if (packageName != null) {

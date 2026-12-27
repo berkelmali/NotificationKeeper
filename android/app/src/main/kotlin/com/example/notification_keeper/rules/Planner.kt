@@ -92,14 +92,14 @@ object Planner {
                 if (held.isNotEmpty()) {
                     dao.closeDigest(now)
                     postDigest(app, held)
-                    NotificationEvents.emit(NotificationEvents.UPDATED)
+                    NotificationEvents.emit(NotificationEvents.UPDATED, held.map { it.id })
                 }
                 prefs(app).edit().putLong(PREF_DIGEST_LAST, now).apply()
             }
             for (row in dao.getDueReminders(now)) {
                 postReminder(app, row)
                 dao.setReminder(row.id, null)
-                NotificationEvents.emit(NotificationEvents.UPDATED)
+                NotificationEvents.emit(NotificationEvents.UPDATED, listOf(row.id))
             }
         } catch (e: Exception) {
             Log.e(TAG, "Not done", e)
@@ -191,7 +191,7 @@ class PlanReceiver : BroadcastReceiver() {
                     AppDatabase.getDatabase(context.applicationContext).notificationDao()
                         .setReminder(row, System.currentTimeMillis() + 60 * 60_000L)
                     context.getSystemService(NotificationManager::class.java)?.cancel("reminder_$row".hashCode())
-                    NotificationEvents.emit(NotificationEvents.UPDATED)
+                    NotificationEvents.emit(NotificationEvents.UPDATED, listOf(row))
                 }
                 Planner.run(context)
             } finally {

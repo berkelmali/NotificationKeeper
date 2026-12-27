@@ -34,10 +34,6 @@ class NotificationProvider extends ChangeNotifier {
   // database, and Undo simply cancels them.
   final Map<int, _PendingDelete> _pendingDeletes = {};
 
-  // Live updates arrive in bursts (a chat app can re-post several times a
-  // second); they are coalesced into one quiet reload.
-  Timer? _refreshDebounce;
-
   List<NotificationModel> get notifications => _filteredNotifications;
   List<NotificationModel> get allNotifications => _allNotifications;
   bool get isLoading => _isLoading;
@@ -206,6 +202,12 @@ class NotificationProvider extends ChangeNotifier {
   /// False when a newer reload overtook this one, and has yet to fill the list.
   Future<bool> fetchNotifications({bool silent = false}) async {
     final generation = ++_fetchGeneration;
+    // It sees every change there was up to now, and until it is through nothing
+    // less will do.
+    _allChanged = false;
+    _readingAll = true;
+    _changedRows.clear();
+    _readingRows = const {};
     if (!silent) {
       _isLoading = true;
       notifyListeners();
@@ -227,13 +229,84 @@ class NotificationProvider extends ChangeNotifier {
       _archiveChanged();
     } catch (e) {
       debugPrint("Error fetching notifications: $e");
+      _allChanged = true;
     } finally {
       if (generation == _fetchGeneration) {
+        _readingAll = false;
         _isLoading = false;
         notifyListeners();
       }
     }
     return generation == _fetchGeneration;
+  }
+
+  // --- Live updates ---
+
+  /// What changed since it was last read: all of it, before the first time.
+  bool _allChanged = true;
+  final Set<int> _changedRows = {};
+
+  /// What is being read right now. Kept apart: a row can change again meanwhile.
+  bool _readingAll = false;
+  Set<int> _readingRows = const {};
+
+  /// The [rows] with these ids changed, or are gone; null when it could be any
+  /// of them. The next [catchUp] reads them.
+  void changed(Set<int>? rows) => rows == null ? _allChanged = true : _changedRows.addAll(rows);
+
+  /// Quietly reads what changed: a new message is one row, however many there
+  /// are. The whole archive took most of a second of the screen's time once it
+  /// had grown large, for each of them.
+  Future<void> catchUp() async {
+    if (_allChanged || _readingAll || _allNotifications.isEmpty) {
+      await fetchNotifications(silent: true);
+      return;
+    }
+    if (_changedRows.isEmpty) return;
+    // Of two that overlap only the newer counts, as with the reloads; it reads
+    // what the older one was after as well.
+    final generation = ++_fetchGeneration;
+    final ids = _readingRows = {..._readingRows, ..._changedRows};
+    _changedRows.clear();
+    var expired = 0;
+    try {
+      expired = await _repository.shredExpiredCodesNow();
+    } catch (e) {
+      debugPrint("Shred pass skipped: $e");
+    }
+    // A code that is no more must not stay on the screen, wherever it is.
+    final rows = expired > 0 ? null : await _repository.getNotifications(ids);
+    if (generation != _fetchGeneration) return;
+    if (rows == null) {
+      await fetchNotifications(silent: true);
+      return;
+    }
+    _readingRows = const {};
+    _putRows(ids, rows);
+    _archiveChanged();
+    notifyListeners();
+  }
+
+  /// The rows with these [ids] are now [rows], or gone. The list stays in the
+  /// order it is read in, newest first.
+  void _putRows(Set<int> ids, List<NotificationModel> rows) {
+    final now = {
+      for (final n in rows)
+        if (!_pendingDeletes.containsKey(n.id) && !isHidden(n.packageName)) n.id: n,
+    };
+    final list = <NotificationModel>[];
+    for (final n in _allNotifications) {
+      if (!ids.contains(n.id)) {
+        list.add(n);
+      } else if (now[n.id]?.timestamp == n.timestamp) {
+        list.add(now.remove(n.id)!);
+      }
+    }
+    for (final n in now.values.toList()..sort((a, b) => a.id.compareTo(b.id))) {
+      final at = list.indexWhere((other) => other.timestamp <= n.timestamp);
+      list.insert(at < 0 ? list.length : at, n);
+    }
+    _allNotifications = list;
   }
 
   /// What an app is called, for "app:" in a search. The archive knows better
@@ -265,14 +338,6 @@ class NotificationProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Asks for a quiet reload soon; repeated calls within the window merge.
-  void scheduleRefresh() {
-    _refreshDebounce?.cancel();
-    _refreshDebounce = Timer(const Duration(milliseconds: 350), () {
-      fetchNotifications(silent: true);
-    });
-  }
-
   /// Removes a notification from the list now and from the database after
   /// [window], unless [undoDelete] is called first.
   void deleteWithUndo(int id, {Duration window = undoWindow}) {
@@ -297,6 +362,8 @@ class NotificationProvider extends ChangeNotifier {
     pending.timer.cancel();
     if (isHidden(pending.item.packageName)) return true; // Not deleted, and not to be seen.
     _allNotifications.insert(pending.index.clamp(0, _allNotifications.length), pending.item);
+    // Its photo may have come since.
+    changed({id});
     _archiveChanged();
     notifyListeners();
     return true;
@@ -322,7 +389,6 @@ class NotificationProvider extends ChangeNotifier {
 
   @override
   void dispose() {
-    _refreshDebounce?.cancel();
     for (final pending in _pendingDeletes.values) {
       pending.timer.cancel();
     }

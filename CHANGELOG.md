@@ -2085,3 +2085,24 @@ ayarlanmamış bir derlemede köprü kapalı.
 | `flutter test` | **620 geçti** |
 | Kotlin birim testleri | **285 test, hata yok** (önce 284) |
 | Emülatör (Android 16), gerçek Supabase | Kod, deneme ve köprü hizmetinin bildirimlerinde simge ve logo göründü. Birden çok bildirim tek satırda toplanınca Android sağdaki logoyu göstermiyor |
+
+# Faz 34 — Sürüm 2.8.2: Büyük arşivde donma yok, APK üçte bir küçük
+
+- Uygulama açıkken gelen her bildirimde arşivin tamamı baştan okunuyordu; arşiv
+  büyüdükçe ekran her seferinde daha uzun donuyordu. Artık yalnızca gelen, düzenlenen,
+  silinen ya da fotoğrafı inen satır okunuyor
+- Uygulama açılınca ve öne gelince arşiv yine baştan okunuyor. Süresi dolan bir kod
+  silinince de öyle: ekranda unutulmuyor
+- Dosyalara yer açmak için silinen fotoğraflar, açık duran listede de hemen kalkıyor
+- APK 66 MB'tan 44 MB'a indi: içinde yalnızca emülatörlerin kullandığı bir sürüm vardı.
+  Eski 32 bit telefonlar için olan duruyor. Derleme komutu README'de
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
+| `flutter test` | **636 geçti** (önce 620) |
+| Kotlin birim testleri | **291 test, hata yok** (önce 285) |
+| Sunucu ve iPhone sayfası testleri | **43/43 geçti** |
+| Emülatör (Android 16), bildirim başına ana iş parçacığı | 20.000 kayıtta 2,8 sn yerine 0,8 sn; 500 kayıtta 1,0 yerine 0,8. Yani artık arşivin büyüklüğüne bağlı değil. Kalan, ekranın yeniden çizilmesi. Bilgisayar o sırada yüklüydü: süreler değil, oran anlamlı |
+| Verilen APK | Emülatörde 2.8.1'in üstüne kuruldu, açıldı; ekran açıkken gelen bildirim listeye kendiliğinden düştü |
+| Denenmeyen | Gerçek telefon |

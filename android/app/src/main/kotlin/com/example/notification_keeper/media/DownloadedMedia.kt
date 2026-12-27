@@ -220,20 +220,20 @@ object DownloadedMedia {
         val known = dao.getFileNames(packageName, now - OPENED_LOOK_BACK_MS * 2).toSet()
         val candidates = fresh.filter { it.name !in known && it.modified <= now - SETTLE_MS && it.size > 0 }
             .map { MediaMatcher.Found(it.id, it.name, it.modified, it.size) }
-        var kept = 0
+        val kept = mutableListOf<Long>()
         for ((id, file) in MediaMatcher.match(waiting + served.map(::waitingFor), candidates)) {
             if (served.any { it.id == id }) dao.nameFile(id, file.name)
-            else if (keep(context, tree, rows.first { it.id == id }, file)) kept++
+            else if (keep(context, tree, rows.first { it.id == id }, file)) kept += id
         }
-        if (kept > 0) {
-            Log.d(TAG, "Kept $kept file(s) $packageName downloaded")
+        if (kept.isNotEmpty()) {
+            Log.d(TAG, "Kept ${kept.size} file(s) $packageName downloaded")
             KeptFiles.makeRoom(context)
-            NotificationEvents.emit(NotificationEvents.UPDATED)
+            NotificationEvents.emit(NotificationEvents.UPDATED, kept)
         }
         // Those whose time is up, or whose sender deleted them, are not waited for.
         return maxOf(0, waiting.count {
             it.arrived + MediaMatcher.AFTER_MS > now && it.deleted > now || (it.opened ?: 0) + MediaMatcher.OPENED_MS > now
-        } - kept)
+        } - kept.size)
     }
 
     // --- Looking together with the user ---
@@ -274,7 +274,7 @@ object DownloadedMedia {
     }
 
     internal suspend fun choose(context: Context, tree: MediaTree, row: NotificationEntity, file: String, name: String): Boolean =
-        lock.withLock { keep(context, tree, row, MediaMatcher.Found(file, name, 0)) }.also { if (it) changed(context) }
+        lock.withLock { keep(context, tree, row, MediaMatcher.Found(file, name, 0)) }.also { if (it) changed(context, row.id) }
 
     /** Keeps a file the user picked anywhere on the phone. */
     suspend fun choose(context: Context, row: NotificationEntity, file: Uri): Boolean {
@@ -291,13 +291,13 @@ object DownloadedMedia {
                 attach(context, row.id, path, type, null)
             }
         }
-        if (done) changed(context)
+        if (done) changed(context, row.id)
         return done
     }
 
-    private suspend fun changed(context: Context) {
+    private suspend fun changed(context: Context, rowId: Long) {
         KeptFiles.makeRoom(context)
-        NotificationEvents.emit(NotificationEvents.UPDATED)
+        NotificationEvents.emit(NotificationEvents.UPDATED, listOf(rowId))
     }
 
     /** Android's own picker for one file of the kind [row] speaks of. */

@@ -40,9 +40,17 @@ object NotificationEvents {
         }
     }
 
-    /** Safe from any thread; EventSink must be used on the main thread. */
-    fun emit(event: String) {
+    /**
+     * Safe from any thread; EventSink must be used on the main thread.
+     *
+     * [rows] are the ids of what changed, or is gone: the app then reads those and
+     * not the whole archive, which can be tens of thousands of rows. Null when
+     * they cannot be named. A row that changed and is in no event stays as it was
+     * on the screen until the app is opened again.
+     */
+    fun emit(event: String, rows: Collection<Long>? = null) {
         if (sink == null) return
-        main.post { sink?.success(event) }
+        val message = mapOf("event" to event, "ids" to rows?.toList())
+        main.post { sink?.success(message) }
     }
 }
