@@ -3,6 +3,7 @@ package com.example.notification_keeper.data.database
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import com.example.notification_keeper.data.entity.NotificationEntity
+import com.example.notification_keeper.data.entity.OutgoingEvent
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -112,6 +113,43 @@ class AppDatabaseUpgradeTest {
             listOf("2273", "+90 532 123 45 67", "••••", "•••• kodunuz", "Oda ••••", "••••"),
             rows().sortedBy { it.id }.map { it.title }
         )
+    }
+
+    @Test
+    fun `what the paired phone sent is kept once, and apart from this phone's own`() = runBlocking {
+        older(7, *VERSION_7, FULL_ROW)
+        val db = open()
+        val dao = db.notificationDao()
+        val own = dao.getAll().single()
+        assertNull(own.sourceDevice)
+        // The same chat on both phones: the same app, moment and words.
+        val remote = own.copy(id = 0, sourceDevice = "Evdeki Cihaz", imagePath = null)
+        val id = db.bridgeDao().receive("event", remote, now = 5)!!
+        assertNull(db.bridgeDao().receive("event", remote, now = 6))
+        dao.deleteById(id)
+        assertNull("not back once it was deleted", db.bridgeDao().receive("event", remote, now = 7))
+        db.bridgeDao().receive("another", remote, now = 8)
+
+        assertEquals(listOf(own.id), dao.getAtMoment(own.packageName, own.timestamp).map { it.id })
+        assertEquals(own.id, dao.findDuplicate(own.packageName, own.title, own.content, 0)?.id)
+        assertEquals(own.id, dao.findLatestMatch(own.packageName, own.title, own.content)?.id)
+        assertNull(dao.findWithoutPicture(own.packageName, own.title, own.content, 0))
+        assertTrue(dao.getWithoutFile(own.packageName, 0).isEmpty())
+        dao.deleteById(own.id)
+        assertNull(dao.findDuplicate(own.packageName, own.title, own.content, 0))
+        assertNull(dao.findLatestMatch(own.packageName, own.title, own.content))
+        assertFalse(dao.namesSenders(own.packageName, null))
+    }
+
+    @Test
+    fun `what waits for the paired phone goes in order, and not after a day`() = runBlocking {
+        val dao = open().bridgeDao()
+        for (at in listOf(3L, 1L, 2L)) dao.enqueue(OutgoingEvent("e$at", "sealed", at))
+        dao.enqueue(OutgoingEvent("e1", "again", 9))
+        assertEquals(listOf("e1", "e2"), dao.waiting(2).map { it.id })
+        dao.sent("e1")
+        dao.dropOlderThan(3)
+        assertEquals(listOf("e3"), dao.waiting(9).map { it.id })
     }
 
     private companion object {

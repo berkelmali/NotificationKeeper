@@ -16,6 +16,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.FileNotFoundException
+import java.io.IOException
 import java.io.InputStream
 
 /** Files in a chat app's folder in, copies next to their messages out. */
@@ -33,6 +35,9 @@ class DownloadedMediaTest {
         val folders = LinkedHashMap<String, Long>().apply { put("", T0 - DAY) }
         val read = mutableListOf<String>()
 
+        /** What a file is when it is opened, if not its own name. */
+        val content = HashMap<String, () -> InputStream>()
+
         fun put(path: String, at: Long) {
             files[path] = at
             var folder = path
@@ -48,7 +53,8 @@ class DownloadedMediaTest {
 
         override val root = ""
         override fun modified(folder: String) = folders[folder]
-        override fun open(file: String): InputStream = ByteArrayInputStream("content of $file".toByteArray())
+        override fun open(file: String): InputStream =
+            content[file]?.invoke() ?: ByteArrayInputStream("content of $file".toByteArray())
         override fun children(folder: String): List<MediaTree.Node> {
             read += folder
             fun isIn(path: String) = path.isNotEmpty() && path.substringBeforeLast('/', "") == folder
@@ -100,6 +106,60 @@ class DownloadedMediaTest {
         DownloadedMedia.take(context, APP, folder, files, T0 + 10_000)
         assertNull(row(first).attachmentPath)
         assertNull(row(second).attachmentPath)
+    }
+
+    @Test
+    fun `the file of a sticker that came with its notification is not the next one's`() = runBlocking {
+        val folder = Folder()
+        val files = NewFiles(folder)
+        val first = message("💟 Bir çıkartma gönderdi", 0)
+        dao.attachImage(first, "/kept.png")
+        val second = message("💟 Bir çıkartma gönderdi", 5_000)
+        folder.put("Stickers/STK-1.webp", T0 + 500)
+        folder.put("Stickers/STK-2.webp", T0 + 5_500)
+        DownloadedMedia.take(context, APP, folder, files, T0 + 9_000)
+        assertEquals("/kept.png", row(first).imagePath)
+        assertEquals("STK-1.webp", row(first).attachmentName)
+        // Robolectric makes a picture of anything, so the name is what tells.
+        assertEquals("STK-2.webp", row(second).attachmentName)
+    }
+
+    @Test
+    fun `a photo of days ago is kept when its chat is opened`() = runBlocking {
+        val folder = Folder()
+        val files = NewFiles(folder)
+        val photo = message("📷 Bir fotoğraf gönderdi", 0)
+        val opened = T0 + 2 * DAY
+        folder.put("Images/IMG-0.jpg", opened - 3_600_000)
+        DownloadedMedia.take(context, APP, folder, files, opened - 1_000)
+        assertNull(row(photo).imagePath)
+        DownloadedMedia.noteOpened(context, listOf(photo), opened)
+        assertEquals("not there yet", 1, DownloadedMedia.take(context, APP, folder, files, opened + 1_500))
+        folder.put("Images/IMG-1.jpg", opened + 3_000)
+        assertEquals(0, DownloadedMedia.take(context, APP, folder, files, opened + 5_000))
+        assertEquals("IMG-1.jpg", row(photo).attachmentName)
+        val next = message("📷 Bir fotoğraf gönderdi", 1_000)
+        DownloadedMedia.noteOpened(context, listOf(next), opened + 1_000)
+        DownloadedMedia.take(context, APP, folder, files, opened + 9_000)
+        assertNull("one file is one message's", row(next).imagePath)
+    }
+
+    @Test
+    fun `a photo that was downloaded hours later is for the user to point at`() = runBlocking {
+        val folder = Folder()
+        folder.put("Images/IMG-0.jpg", T0 - 60_000)
+        val photo = message("📷 Bir fotoğraf gönderdi", 0)
+        folder.put("Images/Private/IMG-2.jpg", T0 + 3 * 3_600_000)
+        folder.put("Images/IMG-1.jpg", T0 + 2 * 3_600_000)
+        folder.put("Video/VID-1.mp4", T0 + 2 * 3_600_000)
+        DownloadedMedia.take(context, APP, folder, NewFiles(folder), T0 + 4 * 3_600_000)
+        assertNull(row(photo).imagePath)
+        val found = DownloadedMedia.candidates(context, folder, row(photo))
+        assertEquals(listOf("IMG-1.jpg", "IMG-2.jpg"), found.map { it.name })
+        assertTrue(DownloadedMedia.choose(context, folder, row(photo), found[0].id, found[0].name))
+        assertNotNull(row(photo).imagePath)
+        val next = message("📷 Bir fotoğraf gönderdi", 1_000)
+        assertEquals("one file is one message's", listOf("IMG-2.jpg"), DownloadedMedia.candidates(context, folder, row(next)).map { it.name })
     }
 
     @Test
@@ -158,6 +218,49 @@ class DownloadedMediaTest {
         assertNull(row(old).attachmentPath)
         for (id in listOf(starred, deleted, new)) assertTrue(File(row(id).attachmentPath!!).exists())
         assertEquals("the message itself stays", 4, dao.getCount())
+    }
+
+    @Test
+    fun `a file that is gone when it is opened is one message's loss`() = runBlocking {
+        val folder = Folder()
+        val photo = message("📷 Bir fotoğraf gönderdi", 0)
+        val voice = message("🎤 Sesli mesaj (0:05)", 100)
+        val video = message("🎥 Video", 200)
+        folder.put("Images/IMG-1.jpg", T0 + 1_000)
+        folder.put("Voice Notes/202652/PTT-1.opus", T0 + 1_100)
+        folder.put("Video/VID-1.mp4", T0 + 1_200)
+        folder.content["Images/IMG-1.jpg"] = { throw FileNotFoundException("deleted by its sender") }
+        folder.content["Voice Notes/202652/PTT-1.opus"] = {
+            object : InputStream() {
+                override fun read(): Int = throw IOException("deleted half way")
+            }
+        }
+        DownloadedMedia.take(context, APP, folder, NewFiles(folder), T0 + 5_000)
+        assertNull(row(photo).imagePath)
+        assertNull(row(voice).attachmentPath)
+        assertNotNull(row(video).attachmentPath)
+        assertFalse(DownloadedMedia.choose(context, folder, row(photo), "Images/IMG-1.jpg", "IMG-1.jpg"))
+    }
+
+    @Test
+    fun `a picture larger than any photo is not read to its end`() = runBlocking {
+        val folder = Folder()
+        val photo = message("📷 Bir fotoğraf gönderdi", 0)
+        folder.put("Images/IMG-1.jpg", T0 + 1_000)
+        folder.content["Images/IMG-1.jpg"] = {
+            object : InputStream() {
+                private var left = 100 * 1024 * 1024
+                override fun read() = throw UnsupportedOperationException()
+                override fun read(b: ByteArray, off: Int, len: Int): Int {
+                    left -= len
+                    if (left < 0) throw AssertionError("still reading")
+                    return len
+                }
+            }
+        }
+        DownloadedMedia.take(context, APP, folder, NewFiles(folder), T0 + 5_000)
+        assertNull(row(photo).imagePath)
+        assertEquals("nothing is left of it", emptyList<String>(), context.cacheDir.list().orEmpty().filter { it.startsWith("picture") })
     }
 
     @Test

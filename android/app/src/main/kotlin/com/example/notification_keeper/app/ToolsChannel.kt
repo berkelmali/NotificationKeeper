@@ -61,6 +61,29 @@ class ToolsChannel(private val activity: MainActivity, private val scope: Corout
                 DownloadedMedia.unlink(context, call.argument<String>("packageName")!!)
                 true
             }
+            "findMedia" -> answer(result) {
+                dao.getById(call.argument<Number>("id")!!.toLong())?.let { row ->
+                    val search = DownloadedMedia.search(context, row)
+                    mapOf(
+                        "state" to search.state,
+                        "folder" to search.folder,
+                        "files" to search.files.map { mapOf("id" to it.id, "name" to it.name, "at" to it.modified) },
+                    )
+                }
+            }
+            "mediaPreview" -> answer(result) {
+                DownloadedMedia.preview(context, call.argument<String>("packageName")!!, call.argument<String>("file")!!)
+            }
+            "chooseMedia" -> answer(result) {
+                dao.getById(call.argument<Number>("id")!!.toLong())?.let {
+                    DownloadedMedia.choose(context, it, call.argument<String>("file")!!, call.argument<String>("name")!!)
+                }
+            }
+            "pickMedia" -> scope.launch {
+                val row = withContext(Dispatchers.IO) { dao.getById(call.argument<Number>("id")!!.toLong()) }
+                if (row == null) result.success(false)
+                else pickFolder(DownloadedMedia.pickFileIntent(row), result) { DownloadedMedia.choose(context, row, it) }
+            }
             "mediaLimit" -> result.success(prefs.getInt(KeptFiles.PREF_LIMIT_MB, 0))
             "setMediaLimit" -> answer(result) {
                 prefs.edit().putInt(KeptFiles.PREF_LIMIT_MB, call.argument<Int>("megabytes") ?: 0).apply()

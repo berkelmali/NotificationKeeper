@@ -55,5 +55,8 @@ data class NotificationEntity(
     // When the user wants to be reminded of it.
     val remindAt: Long? = null,
     // When the digest it was held back for was given; 0 while it still waits.
-    val digestAt: Long? = null
+    val digestAt: Long? = null,
+    // What the owner calls the paired phone it arrived on. Null for this phone's
+    // own, which is all that the listener ever looks at (see NotificationDao).
+    val sourceDevice: String? = null
 )

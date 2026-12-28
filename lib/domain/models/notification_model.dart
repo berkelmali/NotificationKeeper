@@ -49,6 +49,9 @@ class NotificationModel {
   /// When the digest it was held back for was given; 0 while it still waits.
   final int? digestAt;
 
+  /// What the owner calls the paired phone it arrived on; null for this phone's own.
+  final String? sourceDevice;
+
   NotificationModel({
     required this.id,
     required this.packageName,
@@ -76,6 +79,7 @@ class NotificationModel {
     this.attachmentName,
     this.remindAt,
     this.digestAt,
+    this.sourceDevice,
   });
 
   /// New feature A: whether this notification was withdrawn by the app that
@@ -115,7 +119,7 @@ class NotificationModel {
   /// Whether the kept picture is see-through, which stickers are. The listener
   /// says so in the file's name (NotificationImageStore.SEE_THROUGH); before
   /// 2.0.6 it kept some photos as PNG as well.
-  bool get hasSeeThroughImage => hasImage && imagePath!.endsWith('-cutout.png');
+  bool get hasSeeThroughImage => hasImage && imagePath!.contains('-cutout.');
 
   /// Whether a video, a voice message or a document was kept with it.
   bool get hasFile => attachmentPath != null;
@@ -128,7 +132,13 @@ class NotificationModel {
   String? get keptPath => attachmentPath ?? imagePath;
 
   String get keptType =>
-      attachmentType ?? (imagePath?.endsWith('.png') ?? false ? 'image/png' : 'image/jpeg');
+      attachmentType ??
+      switch (imagePath?.split('.').last) {
+        'png' => 'image/png',
+        'webp' => 'image/webp',
+        'gif' => 'image/gif',
+        _ => 'image/jpeg',
+      };
 
   /// A photo is kept in a type of its own, so its old name may not fit it.
   String? get keptName => hasFile ? attachmentName : null;
@@ -175,6 +185,7 @@ class NotificationModel {
       attachmentName: map['attachmentName'] as String?,
       remindAt: (map['remindAt'] as num?)?.toInt(),
       digestAt: (map['digestAt'] as num?)?.toInt(),
+      sourceDevice: map['sourceDevice'] as String?,
     );
   }
 
@@ -205,6 +216,7 @@ class NotificationModel {
     String? attachmentName,
     int? Function()? remindAt,
     int? digestAt,
+    String? sourceDevice,
   }) {
     return NotificationModel(
       id: id ?? this.id,
@@ -233,6 +245,7 @@ class NotificationModel {
       attachmentName: attachmentName ?? this.attachmentName,
       remindAt: remindAt == null ? this.remindAt : remindAt(),
       digestAt: digestAt ?? this.digestAt,
+      sourceDevice: sourceDevice ?? this.sourceDevice,
     );
   }
 }

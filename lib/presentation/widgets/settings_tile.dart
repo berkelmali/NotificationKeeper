@@ -42,12 +42,16 @@ class SettingsTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      leading: TileIcon(icon, tone: destructive ? TileTone.danger : TileTone.neutral),
-      title: Text(title, style: destructive ? TextStyle(color: context.colors.error) : null),
-      subtitle: Text(subtitle),
-      trailing: Icon(Icons.chevron_right_rounded, color: context.colors.onSurfaceVariant),
-      onTap: onTap,
+    // A node of its own: the only such row in a card of switches would
+    // otherwise be told to a screen reader as the whole card.
+    return MergeSemantics(
+      child: ListTile(
+        leading: TileIcon(icon, tone: destructive ? TileTone.danger : TileTone.neutral),
+        title: Text(title, style: destructive ? TextStyle(color: context.colors.error) : null),
+        subtitle: Text(subtitle),
+        trailing: Icon(Icons.chevron_right_rounded, color: context.colors.onSurfaceVariant),
+        onTap: onTap,
+      ),
     );
   }
 }

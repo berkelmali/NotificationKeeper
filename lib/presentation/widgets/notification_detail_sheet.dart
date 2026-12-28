@@ -12,7 +12,9 @@ import '../util/open_app.dart';
 import '../util/allow_notifications.dart';
 import '../util/reminder.dart';
 import '../util/undo_message.dart';
+import '../../domain/text/message_text.dart';
 import 'app_icon_widget.dart';
+import 'find_media_sheet.dart';
 import 'kept_file_tile.dart';
 import 'kept_picture.dart';
 import 'link_chips.dart';
@@ -236,6 +238,17 @@ class NotificationDetailSheet extends StatelessWidget {
                       KeptPictureButton(picture: KeptPicture(notification: n, height: 220, cacheWidth: 1080)),
                       const SizedBox(height: Space.md),
                     ],
+                    if (n.sourceDevice == null && !n.hasImage && !n.hasFile && !n.isOwn && announcesMedia(n.content ?? '')) ...[
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          onPressed: () => FindMediaSheet.show(context, n),
+                          icon: const Icon(Icons.image_search_rounded),
+                          label: Text(l10n.findMediaAction),
+                        ),
+                      ),
+                      const SizedBox(height: Space.md),
+                    ],
                     if (n.hasFile && !(n.isVideo && n.hasImage)) ...[
                       KeptFileTile(notification: n),
                       const SizedBox(height: Space.md),
@@ -261,6 +274,10 @@ class NotificationDetailSheet extends StatelessWidget {
                     // Only a file from the chat app's folder has its name.
                     if (n.attachmentName != null && (n.hasFile || n.hasImage)) ...[
                       infoRow(Icons.folder_open_rounded, l10n.fileMatchedByTime(n.attachmentName!)),
+                      const SizedBox(height: Space.sm),
+                    ],
+                    if (n.sourceDevice case final device?) ...[
+                      infoRow(Icons.phonelink_rounded, l10n.fromDevice(device)),
                       const SizedBox(height: Space.sm),
                     ],
                     if (n.isOwn) ...[

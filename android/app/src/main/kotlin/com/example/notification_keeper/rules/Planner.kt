@@ -2,19 +2,18 @@ package com.example.notification_keeper.rules
 
 import android.app.AlarmManager
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.example.notification_keeper.app.R
 import com.example.notification_keeper.data.database.AppDatabase
 import com.example.notification_keeper.data.entity.NotificationEntity
+import com.example.notification_keeper.service.AlertChannel
 import com.example.notification_keeper.service.HiddenApps
 import com.example.notification_keeper.service.NotificationEvents
 import com.example.notification_keeper.service.OpenRequest
@@ -45,8 +44,6 @@ object Planner {
     private const val PREF_DIGEST_LAST = "digest_last_at"
     const val DEFAULT_DIGEST_TIMES = "780,1200"
 
-    private const val REMINDER_CHANNEL = "reminders"
-    private const val DIGEST_CHANNEL = "digest"
     private val DIGEST_ID = "digest".hashCode()
 
     private val lock = Mutex()
@@ -95,14 +92,14 @@ object Planner {
                 if (held.isNotEmpty()) {
                     dao.closeDigest(now)
                     postDigest(app, held)
-                    NotificationEvents.emit(NotificationEvents.UPDATED)
+                    NotificationEvents.emit(NotificationEvents.UPDATED, held.map { it.id })
                 }
                 prefs(app).edit().putLong(PREF_DIGEST_LAST, now).apply()
             }
             for (row in dao.getDueReminders(now)) {
                 postReminder(app, row)
                 dao.setReminder(row.id, null)
-                NotificationEvents.emit(NotificationEvents.UPDATED)
+                NotificationEvents.emit(NotificationEvents.UPDATED, listOf(row.id))
             }
         } catch (e: Exception) {
             Log.e(TAG, "Not done", e)
@@ -138,7 +135,7 @@ object Planner {
     private fun postDigest(context: Context, held: List<NotificationEntity>) {
         val vaultOn = prefs(context).getBoolean(NotificationWidgetProvider.PREF_VAULT_ON, false)
         val title = context.resources.getQuantityString(R.plurals.digest_title, held.size, held.size)
-        val builder = builder(context, DIGEST_CHANNEL)
+        val builder = AlertChannel.DIGEST.builder(context).setAutoCancel(true)
             .setContentTitle(title)
             .setContentText(context.getString(R.string.digest_body))
             .setContentIntent(OpenRequest.placeIntent(context, OpenRequest.DIGEST))
@@ -163,7 +160,7 @@ object Planner {
         val title = row.title?.takeIf { it.isNotBlank() }
         post(
             context, id,
-            builder(context, REMINDER_CHANNEL)
+            AlertChannel.REMINDERS.builder(context).setAutoCancel(true)
                 .setContentTitle(if (quiet || title == null) context.getString(R.string.reminder_title) else title)
                 .setContentText(if (quiet) context.getString(R.string.alert_locked_body) else row.content)
                 .setSubText(if (quiet || title == null) null else context.getString(R.string.reminder_title))
@@ -172,20 +169,6 @@ object Planner {
                 .addAction(0, context.getString(R.string.reminder_later), later)
                 .build()
         )
-    }
-
-    private fun builder(context: Context, channel: String): NotificationCompat.Builder {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val reminder = channel == REMINDER_CHANNEL
-            context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
-                NotificationChannel(
-                    channel,
-                    context.getString(if (reminder) R.string.reminder_channel else R.string.digest_channel),
-                    if (reminder) NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_DEFAULT
-                )
-            )
-        }
-        return NotificationCompat.Builder(context, channel).setSmallIcon(R.mipmap.ic_launcher).setAutoCancel(true)
     }
 
     private fun post(context: Context, id: Int, notification: Notification) {
@@ -208,7 +191,7 @@ class PlanReceiver : BroadcastReceiver() {
                     AppDatabase.getDatabase(context.applicationContext).notificationDao()
                         .setReminder(row, System.currentTimeMillis() + 60 * 60_000L)
                     context.getSystemService(NotificationManager::class.java)?.cancel("reminder_$row".hashCode())
-                    NotificationEvents.emit(NotificationEvents.UPDATED)
+                    NotificationEvents.emit(NotificationEvents.UPDATED, listOf(row))
                 }
                 Planner.run(context)
             } finally {

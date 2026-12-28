@@ -18,6 +18,14 @@ val keystoreProperties = Properties().apply {
 }
 val hasReleaseKey = keystoreProperties.getProperty("storeFile") != null
 
+// The Device Bridge's server comes from android/bridge.properties when it exists
+// (see supabase/README.md). It is gitignored; a build without it has no bridge.
+val bridgeProperties = Properties().apply {
+    val file = rootProject.file("bridge.properties")
+    if (file.exists()) FileInputStream(file).use { load(it) }
+}
+fun bridge(name: String): String = "\"" + bridgeProperties.getProperty(name).orEmpty().filter { it !in "\"\\\n " } + "\""
+
 android {
     namespace = "com.example.notification_keeper.app"
     compileSdk = flutter.compileSdkVersion
@@ -42,6 +50,23 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField("String", "BRIDGE_URL", bridge("supabase.url"))
+        buildConfigField("String", "BRIDGE_KEY", bridge("supabase.key"))
+        // What google-services.json would say, for the push that wakes a paired
+        // phone. Without these Firebase stays switched off.
+        for ((name, property) in listOf(
+            "google_app_id" to "firebase.app", "google_api_key" to "firebase.key",
+            "gcm_defaultSenderId" to "firebase.sender", "project_id" to "firebase.project",
+        )) {
+            bridgeProperties.getProperty(property)?.trim()?.ifEmpty { null }?.let { resValue("string", name, it) }
+        }
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     signingConfigs {
@@ -55,6 +80,14 @@ android {
         }
     }
 
+    // Some plugins bring their x86_64 libraries even when the app itself is built
+    // for phones only (--target-platform). An x86_64 device would then take the
+    // APK for one of its own and find no Flutter in it.
+    val platforms = (project.findProperty("target-platform") as String?)?.split(",")
+    if (platforms != null && "android-x64" !in platforms) {
+        packaging { jniLibs { excludes += "lib/x86_64/**" } }
+    }
+
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")
@@ -66,7 +99,10 @@ android {
         isIncludeAndroidResources = true
         // On a computer set to Turkish, "WINDOWS" in lower case is "wındows",
         // and a library these tests load does not find its own files.
-        all { it.systemProperty("user.language", "en") }
+        all {
+            it.systemProperty("user.language", "en")
+            it.maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
+        }
     }
 }
 
@@ -88,9 +124,16 @@ dependencies {
     // Vault: fingerprint unlock through a Keystore key (BiometricGuard)
     implementation("androidx.biometric:biometric:1.1.0")
 
+    // Device Bridge: only to wake the phone that receives (Push.kt)
+    implementation("com.google.firebase:firebase-messaging:25.0.1")
+
     // Unit tests for the Kotlin layer (android/app/src/test). Robolectric runs
     // Android's own code on the computer: the real SQLite for the database
     // upgrades, real notifications for the listener.
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.16.1")
+
+    // The few things only a phone has, such as its Keystore (android/app/src/androidTest)
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }

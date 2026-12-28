@@ -171,6 +171,7 @@ class BackupService {
                 'codeShredded': n.codeShredded,
                 'isOwn': n.isOwn,
                 'earlierText': n.earlierText,
+                'sourceDevice': n.sourceDevice,
                 // imagePath intentionally omitted - the underlying image files
                 // aren't bundled into the backup to keep it a portable single file.
               })

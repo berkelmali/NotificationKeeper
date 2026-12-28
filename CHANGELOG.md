@@ -1853,3 +1853,282 @@ bildirimlerini gösteriyor, saklanacak bir şey olmuyor.
 | `flutter test` | **565 geçti** (önce 508) |
 | Kotlin birim testleri | **199/199 geçti** (önce 198) |
 | Görüntüleyici, telefon boyutunda (Chromium) | 306 kayıtlık yedeği açtı, sunucu kapalıyken de. Yanlış parolayı reddetti; dışarı bağlanma denemeleri engellendi. Gerçek iPhone'da ve Safari'de denenmedi |
+
+---
+
+# Faz 25 — Sürüm 2.6.0: 3D objeler
+
+Logo metal, mavi ışıklı ve üç boyutluydu; uygulamanın içi ise düz simgelerden
+oluşuyordu. Artık aynı ürün gibi duruyorlar.
+
+## A. Nerede
+
+- **Kasa:** metal bir asma kilit. Doğru PIN'de açılıyor ve yarım saniyede
+  soluyor. Bekletmiyor: arşiv o sırada açılmış ve dokunulabilir oluyor
+- **İlk açılış:** zarf ve zil, mektup dolu kutu, kilit
+- **Henüz sohbet yokken:** boş kutu
+- **Gürültüyü patlat:** baloncukların yüzeyi cam oldu
+
+Sohbetlere, bildirim listesine ve ayarlara koymadım. Oralara okumak için
+giriliyor.
+
+## B. Nasıl
+
+- Objeleri Blender'da kodla modelledim (`tools/art`). Uygulamaya hazır resim
+  olarak giriyorlar: beşi toplam 194 KB. 3D motoru yok
+- Animasyonlar kapalıysa hareket etmiyorlar; ekran okuyucu onları atlıyor
+- Kısa ekranda kilit küçülüyor, "Aç" düğmesi yerinde kalıyor
+
+## C. Doğrulama
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
+| `flutter test` | **570 geçti** (önce 565) |
+| Kotlin birim testleri | **199/199 geçti** |
+| Emülatör (Android 16) | 2.5.1'in üstüne kuruldu; kilit, açılışı, tanıtım sayfaları ve baloncuklar denendi |
+
+---
+
+# Faz 26 — Sürüm 2.6.1: Hareketli çıkartmalar
+
+Gerçek WhatsApp sohbetinde denerken çıktı: hareketli çıkartma duruyordu, bazı
+resimlerin ise yalnızca adı vardı.
+
+- Hareketli çıkartmalar ve GIF'ler artık oynuyor. Önceden yalnızca ilk kareleri
+  saklanıyordu; eskiler öyle kalıyor. Telefonda animasyonlar kapalıysa duruyorlar
+- WhatsApp bir resmi bildirimine koymamışsa sohbetin üstünde bir öneri çıkıyor:
+  klasörünü seçersen indirdiği dosya saklanıyor, o gün gelenler de aranıyor
+- "Bir çıkartma gönderdi" yazısı resmin altında tekrar etmiyor
+- Klasör seçiliyken art arda gelen iki çıkartmadan ikincisi, birincinin dosyasını
+  alabiliyordu
+- Sınır: gönderenin sildiği, ancak mesajın bildirimi hâlâ ekrandayken
+  anlaşılabiliyor. Sohbeti açınca bildirim kapanıyor ve sonrasını Android
+  bildirmiyor. Sohbetin menüsündeki "Silinen mesajlar" boşken bunu artık söylüyor
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
+| `flutter test` | **574 geçti** (önce 570) |
+| Kotlin birim testleri | **203/203 geçti** (önce 199) |
+| Emülatör (Android 16) | Hareketli çıkartma oynadı; bildirimde olmayan fotoğraf, klasör seçilince geriye dönük geldi |
+
+---
+
+# Faz 27 — Sürüm 2.6.2: Eksik resmi bul
+
+2.6.1'i telefonumda denedim: iki fotoğraf hâlâ yalnızca yazıydı ve uygulama
+nedenini söylemiyordu.
+
+- Resmi gelmemiş bir mesajın ayrıntısında ve sohbetin üstünde artık "Resmi veya
+  dosyayı bul" var. Klasöre yeniden bakıyor, mesajdan sonra inen dosyaları küçük
+  resimleriyle gösteriyor, doğru olana dokununca mesaja ekliyor
+- Klasörde bir şey yoksa bunu ve hangi klasöre baktığını söylüyor. Yanlış klasör
+  seçildiyse oradan değiştiriliyor
+- Son çare olarak telefondaki herhangi bir resim seçilebiliyor; bunun için izin
+  gerekmiyor
+- Eksik: dosya mesajdan 15 dakikadan geç inerse kendiliğinden eşleşmiyor, çünkü
+  yanlış resim takılabilir. Elle seçmek bunun için
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
+| `flutter test` | **577 geçti** (önce 574) |
+| Kotlin birim testleri | **204/204 geçti** (önce 203) |
+| Emülatör (Android 16) | Geç inen fotoğraf listeden, bir başkası telefondan seçildi; ikisi de sohbete geldi |
+
+---
+
+# Faz 28 — Sürüm 2.6.3: Geç inen fotoğraf kendiliğinden geliyor
+
+2.6.2'de eksik resmi elle buluyordum. Çoğu zaman gerek yok: WhatsApp fotoğrafı
+sohbeti açınca indiriyor ve o anda bildirimini kaldırıyor.
+
+- Uygulama bu anı yakalıyor, klasöre bakıyor ve inen fotoğrafı o sohbetin
+  mesajına ekliyor. Mesaj bir haftaya kadar eski olabilir
+- İnen dosya sayısı bekleyen mesaj sayısını tutmuyorsa tahmin etmiyor; elle bulma
+  bunun için duruyor
+- Fotoğraf gelir gelmez sohbet açılınca mesaj "silinmiş olabilir" sayılıyor ve
+  dosyası aranmıyordu
+- Sınır: klasörü bir kez seçmek gerekiyor. Bildirimi kaydırarak atarsam uygulama
+  sohbetin açıldığını göremiyor
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
+| `flutter test` | **577 geçti** |
+| Kotlin birim testleri | **206/206 geçti** (önce 204) |
+| Emülatör (Android 16) | İki sohbette fotoğraf beklerken biri açıldı; inen fotoğraf kendiliğinden ona gitti |
+
+---
+
+# Faz 29 — Sürüm 2.6.4: Denetimden çıkan hatalar
+
+iPhone okuyucusunu ve Android tarafını baştan sona denetledim. Önce düzelmesi
+gerekenler bunlardı:
+
+- "PIN'imi unuttum" telefondaki her parmak izini kabul ediyordu, kasanın
+  reddettiği sonradan eklenenleri bile. Artık yalnızca telefonun PIN'i, deseni ya
+  da parolası geçiyor. Android 10 ve öncesi bunu tek başına soramıyor; orada önce
+  parmak izlerini kaldırmak gerekiyor
+- Bildirimlerini sakladığım bir uygulama, ek diye bu uygulamanın kendi dosyasını
+  gösterebiliyordu; dosya arşive kopyalanıyordu. Artık yalnızca başka bir
+  uygulamanın verdiği dosyalar alınıyor
+- İndirilen dosya tam kopyalanırken silinirse uygulama kapanıyordu. Artık yalnızca
+  o dosya eksik kalıyor
+- Çok büyük bir resim belleği doldurup uygulamayı kapatabiliyordu. 50 MB'tan
+  büyükler artık alınmıyor
+- "Bütün kodları imha et" gösterilen gizli uygulamaların kodlarını atlıyor, yine de
+  "imha edildi" diyordu
+- Uygulamada gizlediğim sohbetler okuyucuda açıkça görünüyordu. Artık orada da
+  listenin sonunda kapalı duruyorlar, açılmadan CSV'ye de girmiyorlar
+- Okuyucunun artık kendi testleri var
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
+| `flutter test` | **584 geçti** (önce 577) |
+| Kotlin birim testleri | **210/210 geçti** (önce 206) |
+| Emülatör (Android 16) | Kayıtlı parmak "PIN'imi unuttum"u geçemedi, telefonun PIN'i geçti. 60 MB'lık resim alınmadı, uygulama açık kaldı; 6 MB'lık fotoğraf doğru yönde geldi. 2.6.3'ten geçişte arşiv yerinde kaldı |
+
+---
+
+# Faz 30 — Sürüm 2.7.0: Cihaz Köprüsü
+
+Evde bıraktığım telefona gelen bildirimler, SMS kodları ve aramalar artık yanımdaki
+telefonda. Kurulumu [`supabase/README.md`](supabase/README.md) anlatıyor; sunucusu
+ayarlanmamış bir derlemede köprü kapalı.
+
+- Hesap yok: bir telefon 6 haneli kod gösteriyor, diğeri giriyor, iki ekranda aynı
+  sayı çıkınca onaylıyorum. Kod 5 dakika geçerli, eşleşme tek dokunuşla kalkıyor
+- Her şey telefonda AES-256-GCM ile şifreleniyor, anahtarlar Keystore'dan çıkmıyor.
+  Sunucu ne metni ne uygulamanın ne de telefonların adını görüyor
+- Neyin gideceğini ben seçiyorum: SMS ya da yalnızca kod içerenler, aramalar ve
+  yalnızca seçtiğim ya da seçtiklerim dışındaki uygulamalar. Diğer telefondan gelen
+  geri gönderilmiyor
+- Gelen kod bildirimde ve listede tek dokunuşla kopyalanıyor. Diğer telefonun pili
+  %15'in altına inince haber geliyor
+- Uzaktan gelenler cihazın adını taşıyor; "Uzak Cihaz" filtresi yalnızca onları
+  gösteriyor
+- iPhone alıcı olabiliyor: ana ekrana eklenen bir sayfa, mağaza gerekmiyor. Gönderici
+  olamıyor, çünkü Apple hiçbir uygulamaya SMS'leri ve başka uygulamaların
+  bildirimlerini okutmuyor
+- Bu arada çıkan hata: uygulamanın dili telefonunkinden farklıysa Android'in gizlediği
+  kod bildirimleri tanınmıyor, her okunuşta yeni bir mesaj gibi arşive giriyordu
+- Bu arada çıkan hata: anahtarların yanındaki tek satır, ekran okuyucuya bütün kart
+  olarak bildiriliyordu
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
+| `flutter test` | **618 geçti** (önce 584) |
+| Kotlin birim testleri | **270 geçti** (önce 210) |
+| Sunucu ve iPhone sayfası testleri | **34/34 geçti** |
+| Emülatör (Android 16) | iPhone sayfasıyla (Chrome'da) eşleşti; gerçek SMS'in kodu, cevapsız arama ve mesaj oraya ulaştı, sayfa kapalıyken gelen kod bildirim oldu. Alıcı olarak rozet, filtre, kopyalama düğmeli kod bildirimi ve pil uyarısı görüldü |
+| Denenmeyen | Gerçek iki telefon, gerçek Supabase, FCM ve Apple üzerinden bildirim |
+
+# Faz 31 — Sürüm 2.7.1: Uygulamanın kendi sesi
+
+- Kodun, diğer uyarıların ve eşleşmiş telefonda çalan aramanın ayrı bir sesi var:
+  bir telefon ahşap bir tınıyla sesleniyor, öbürü camdan yanıt veriyor. Sesleri
+  [`tools/chimes/make.py`](tools/chimes/make.py) üretiyor, hazır kayıt yok
+- Diğer telefon çalarken bu da çalıyor ve titreşiyor: en fazla bir dakika, telefon
+  açılınca susuyor, sessiz saatlerde hiç çalmıyor
+- Her uyarı türü Android'in ayarlarında ayrı duruyor, sesi oradan değişiyor ya da
+  kapanıyor. Eski uyarılar için yaptığım ayar yenilerine geçiyor
+- Bu arada çıkan hata: Android 16'da panelde bir uyarı dururken gelen sonraki
+  uyarıların hiçbiri ses çıkarmıyordu; ikinci kod sessizce geliyordu
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
+| `flutter test` | **618 geçti** |
+| Kotlin birim testleri | **276 test, hata yok** (önce 270) |
+| Emülatör (Android 16) | 2.6.4'ün üstüne kuruldu. Gerçek Supabase üzerinden art arda gelen kod, mesaj ve aramanın üçü de ses çıkardı; arama yarım dakika çalıp cevapsız olunca sustu |
+| Denenmeyen | Gerçek telefon hoparlörü |
+
+# Faz 32 — Sürüm 2.8.0: Köprü çalışmadığında haberim oluyor
+
+- "Deneme gönder" düğmesi, gerçek bir SMS beklemeden köprüyü deniyor: diğer
+  telefonda bir kodun geleceği gibi görünüyor, burada da ulaşıp ulaşmadığı yazıyor
+- Diğer telefondan bir saatten uzun süre ses çıkmazsa bir kez uyarı geliyor; yeniden
+  duyulunca uyarı kalkıyor
+- Kod daha hızlı: ekran açılınca hemen, açık kaldıkça 5 saniyede bir soruluyor
+  (önce hep 30 saniyede bir). Ekran kapalıyken 30 saniye, telefon derin uykudaysa
+  dakikalar sürebiliyor
+- Diğer telefon eşleşmeyi kaldırırsa bir dakika içinde haber geliyor ve arka plandaki
+  hizmet duruyor. Önce 15 dakikayı buluyordu, hizmet de çalışmaya devam ediyordu
+- Prizde olmayan, kıpırdamadan duran telefon uykudayken de yoklama gönderiyor;
+  yoksa sağlam bir telefon sessiz sanılırdı
+- Sunucuda değişiklik yok. iPhone sayfası denemeyi gösterebilsin diye yeniden
+  yüklenmeli
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
+| `flutter test` | **620 geçti** (önce 618) |
+| Kotlin birim testleri | **284 test, hata yok** (önce 276) |
+| Sunucu ve iPhone sayfası testleri | **43/43 geçti** (önce 41) |
+| Emülatör (Android 16), gerçek Supabase | Ekran açıkken kod 3-4 saniyede geldi (önce 20-27). Ekran kapalıyken gönderilen kod, ekran açılınca bir saniye içinde kilit ekranındaydı. Deneme iki yönde de ulaştı. Biten eşleşme 47 saniyede haber verildi, hizmet durdu |
+| Denenmeyen | Gerçek iki telefon. Bir saatlik sessizlik yalnızca birim testiyle denendi |
+
+# Faz 33 — Sürüm 2.8.1: Bildirimlerde kendi logom
+
+- Bildirimlerin simgesi düz beyaz bir kareydi: Android orada yalnızca şekli alıyor,
+  logo da kenarlarına kadar dolu. Artık durum çubuğunda logonun şekli var: zarf, A'lı
+  kalkan ve eller
+- Bildirimin sağında renkli logo duruyor. Uygulamanın kendi simgesi değişmedi
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
+| `flutter test` | **620 geçti** |
+| Kotlin birim testleri | **285 test, hata yok** (önce 284) |
+| Emülatör (Android 16), gerçek Supabase | Kod, deneme ve köprü hizmetinin bildirimlerinde simge ve logo göründü. Birden çok bildirim tek satırda toplanınca Android sağdaki logoyu göstermiyor |
+
+# Faz 34 — Sürüm 2.8.2: Büyük arşivde donma yok, APK üçte bir küçük
+
+- Uygulama açıkken gelen her bildirimde arşivin tamamı baştan okunuyordu; arşiv
+  büyüdükçe ekran her seferinde daha uzun donuyordu. Artık yalnızca gelen, düzenlenen,
+  silinen ya da fotoğrafı inen satır okunuyor
+- Uygulama açılınca ve öne gelince arşiv yine baştan okunuyor. Süresi dolan bir kod
+  silinince de öyle: ekranda unutulmuyor
+- Dosyalara yer açmak için silinen fotoğraflar, açık duran listede de hemen kalkıyor
+- APK 66 MB'tan 44 MB'a indi: içinde yalnızca emülatörlerin kullandığı bir sürüm vardı.
+  Eski 32 bit telefonlar için olan duruyor. Derleme komutu README'de
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
+| `flutter test` | **636 geçti** (önce 620) |
+| Kotlin birim testleri | **291 test, hata yok** (önce 285) |
+| Sunucu ve iPhone sayfası testleri | **43/43 geçti** |
+| Emülatör (Android 16), bildirim başına ana iş parçacığı | 20.000 kayıtta 2,8 sn yerine 0,8 sn; 500 kayıtta 1,0 yerine 0,8. Yani artık arşivin büyüklüğüne bağlı değil. Kalan, ekranın yeniden çizilmesi. Bilgisayar o sırada yüklüydü: süreler değil, oran anlamlı |
+| Verilen APK | Emülatörde 2.8.1'in üstüne kuruldu, açıldı; ekran açıkken gelen bildirim listeye kendiliğinden düştü |
+| Denenmeyen | Gerçek telefon |
+
+# Faz 35 — Sürüm 2.8.3: Yeni verdiğin yıldız geri gitmesin
+
+2.8.2'yi yeniden inceledim. Artık her bildirimde arşivin tamamı okunmadığı için, eskiden
+bir sonraki okumanın düzelttiği dört yanlış uygulama yeniden açılana kadar ekranda
+kalabiliyordu:
+
+- Yıldız, okundu işareti, etiket ya da hatırlatma tam o satır okunurken verilirse geri
+  gidiyordu. Okuma artık yazmanın bitmesini bekliyor, araya giren olursa yeniden okuyor
+- Geri alma süresi dolan bir silme o sırada okunursa satır geri geliyordu
+- Silinen satır, ondan yeni bir bildirim geldikten sonra geri alınırsa onun üstüne
+  çıkıyordu. Artık zamanına göre yerine dönüyor
+- Bildirim erişimi kapatılıp yeniden açılınca, uygulamaya dönene kadar alınanlar listede
+  yoktu
+
+Hiçbiri kayıt kaybı değildi: arşivde doğrusu duruyordu, yanlış olan ekrandı.
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
+| `flutter test` | **643 geçti** (önce 636); yeni testler düzeltmeden önce başarısız oldu |
+| Kotlin birim testleri | **291 test, hata yok** (Kotlin kodu değişmedi) |
+| Sunucu ve iPhone sayfası testleri | **43/43 geçti** |
+| Verilen APK | Emülatörde (Android 16) 2.8.2'nin üstüne kuruldu, 500 kayıt yerinde. Ekran açıkken gelen bildirim ve erişim yeniden açılırken gelen, listede göründü |
+| Hız, 20.000 kayıt | 2.8.2 ile aynı aralıkta (bildirim başına 0,9–2,6 sn; 2.8.2: 1,1–3,8). Ölçümler dalgalı, yavaşlama görünmüyor |
+| Denenmeyen | Gerçek telefon |

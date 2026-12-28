@@ -18,6 +18,7 @@ import 'downloaded_media_screen.dart';
 import 'gallery_screen.dart';
 import 'hidden_apps_screen.dart';
 import 'auto_backup_screen.dart';
+import 'bridge_screen.dart';
 import 'capture_log_screen.dart';
 import 'digest_screen.dart';
 import 'rules_screen.dart';
@@ -106,6 +107,16 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 const _KeepRunningCard(),
                 SectionHeader(title: l10n.sectionAlerts),
+                AppCard(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: SettingsTile(
+                    icon: Icons.phonelink_rounded,
+                    title: l10n.bridgeTitle,
+                    subtitle: l10n.bridgeSubtitle,
+                    onTap: () => BridgeScreen.open(context),
+                  ),
+                ),
+                const SizedBox(height: Space.md),
                 _KeywordRadarCard(repo: repo),
                 const SizedBox(height: 12),
 

@@ -25,6 +25,14 @@ class AutoBackup {
   const AutoBackup({this.on = false, this.days = 7, this.folder, this.last, this.size = 0, this.failed = false});
 }
 
+/// A file in a chat app's folder that a message may have brought.
+typedef MediaCandidate = ({String id, String name, DateTime at});
+
+/// Whether a chat app's folder can be looked into, and what came of looking.
+enum MediaSearchState { off, lost, on, found }
+
+typedef MediaSearch = ({MediaSearchState state, String? folder, List<MediaCandidate> files});
+
 /// What the app asks of Android beyond the archive itself: the folders chat apps
 /// download to, playing and opening what is kept, rules and reminders. A call that fails, or that
 /// this phone does not know, answers with nothing rather than an error.
@@ -55,6 +63,34 @@ class ToolsRepository {
       await _ask<bool>('linkMediaFolder', {'packageName': packageName}) ?? false;
 
   Future<void> unlinkMediaFolder(String packageName) => _ask<bool>('unlinkMediaFolder', {'packageName': packageName});
+
+  /// Looks for the file of a message once more. Null when that cannot be done.
+  Future<MediaSearch?> findMedia(int id) async {
+    final found = await _ask<Map<Object?, Object?>>('findMedia', {'id': id});
+    if (found == null) return null;
+    return (
+      state: MediaSearchState.values.byName(found['state'] as String),
+      folder: found['folder'] as String?,
+      files: [
+        for (final file in (found['files'] as List<Object?>).cast<Map<Object?, Object?>>())
+          (
+            id: file['id'] as String,
+            name: file['name'] as String,
+            at: DateTime.fromMillisecondsSinceEpoch(file['at'] as int),
+          ),
+      ],
+    );
+  }
+
+  Future<Uint8List?> mediaPreview(String packageName, String file) =>
+      _ask<Uint8List>('mediaPreview', {'packageName': packageName, 'file': file});
+
+  /// Keeps [file] as what this message brought.
+  Future<bool> chooseMedia(int id, MediaCandidate file) async =>
+      await _ask<bool>('chooseMedia', {'id': id, 'file': file.id, 'name': file.name}) ?? false;
+
+  /// The same with any file on the phone, from Android's own picker. Null when none was picked.
+  Future<bool?> pickMedia(int id) => _ask<bool>('pickMedia', {'id': id});
 
   /// How much room photos and files may take, in MB; 0 for as much as they need.
   Future<int> mediaLimit() async => await _ask<int>('mediaLimit') ?? 0;
@@ -91,7 +127,8 @@ class ToolsRepository {
   // --- Codes, answers, colours ---
 
   /// Destroys every code there is now, whatever their age.
-  Future<void> shredAllCodes({required bool withHidden}) => _ask<bool>('shredAllCodes');
+  Future<void> shredAllCodes({required bool withHidden}) =>
+      _ask<bool>('shredAllCodes', {'withHidden': withHidden});
 
   /// Whether the clipboard is emptied a minute after a code was copied.
   Future<bool> clearClipboard() async => await _ask<bool>('clearClipboard') ?? false;

@@ -13,9 +13,10 @@ data class NotificationKey(
     val timestamp: Long,
     val title: String?,
     val content: String?,
+    val sourceDevice: String? = null,
 ) {
     companion object {
-        fun of(row: NotificationEntity) = NotificationKey(row.packageName, row.timestamp, row.title, row.content)
+        fun of(row: NotificationEntity) = NotificationKey(row.packageName, row.timestamp, row.title, row.content, row.sourceDevice)
     }
 }
 
@@ -31,7 +32,7 @@ object RestoreDedup {
         val byText = incoming.groupBy { it.copy(timestamp = 0) }
         return edited.flatMap { row ->
             EditHistory.texts(row.earlierText)
-                .flatMap { byText[NotificationKey(row.packageName, 0, row.title, it)].orEmpty() }
+                .flatMap { byText[NotificationKey(row.packageName, 0, row.title, it, row.sourceDevice)].orEmpty() }
                 .filter { it.timestamp in row.timestamp - MOVED_MS..row.timestamp }
         }
     }

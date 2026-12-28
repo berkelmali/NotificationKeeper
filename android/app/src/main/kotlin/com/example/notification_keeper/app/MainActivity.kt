@@ -20,6 +20,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.example.notification_keeper.apps.AppCatalog
+import com.example.notification_keeper.bridge.Bridge
 import com.example.notification_keeper.data.database.AppDatabase
 import com.example.notification_keeper.data.entity.AppPreferenceEntity
 import com.example.notification_keeper.data.entity.NotificationEntity
@@ -34,6 +35,7 @@ import com.example.notification_keeper.service.NotificationListener
 import com.example.notification_keeper.service.OpenRequest
 import com.example.notification_keeper.service.SensitiveClipboard
 import com.example.notification_keeper.vault.BiometricGuard
+import com.example.notification_keeper.vault.ScreenLock
 import com.example.notification_keeper.widget.NotificationWidgetProvider
 import com.example.notification_keeper.worker.CodeShredWorker
 import com.example.notification_keeper.worker.CodeShredder
@@ -121,6 +123,10 @@ class MainActivity: FlutterFragmentActivity() {
         // never reached the archive. (A listener that was dropped altogether
         // catches up as soon as it is bound again.)
         NotificationListener.catchUp()
+        // What the paired phone sent, if a push did not bring it already.
+        Bridge.of(applicationContext)?.let { bridge ->
+            bridge.launch { if (bridge.pairing.isPaired) bridge.heartbeat() }
+        }
         // A code that expired meanwhile goes now, not with the next worker, and
         // a reminder that waited for the notification permission comes now.
         scope.launch(Dispatchers.IO) {
@@ -144,6 +150,9 @@ class MainActivity: FlutterFragmentActivity() {
             .also { tools.channel = it }
             .setMethodCallHandler(tools)
 
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, BridgeChannel.NAME)
+            .setMethodCallHandler(BridgeChannel(this, scope))
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
                 "getAllNotifications" -> {
@@ -159,6 +168,18 @@ class MainActivity: FlutterFragmentActivity() {
                             withContext(Dispatchers.Main) {
                                 result.error("DB_ERROR", e.message, null)
                             }
+                        }
+                    }
+                }
+                // The rows a live update named (see NotificationEvents). One that is gone is not among them.
+                "getNotifications" -> {
+                    val ids = call.argument<List<Number>>("ids").orEmpty().map { it.toLong() }
+                    scope.launch(Dispatchers.IO) {
+                        try {
+                            val list = AppDatabase.getDatabase(applicationContext).notificationDao().getByIds(ids).map { it.toMap() }
+                            withContext(Dispatchers.Main) { result.success(list) }
+                        } catch (e: Exception) {
+                            withContext(Dispatchers.Main) { result.error("DB_ERROR", e.message, null) }
                         }
                     }
                 }
@@ -746,6 +767,9 @@ class MainActivity: FlutterFragmentActivity() {
                         cancel = call.argument<String>("cancel") ?: "",
                     ) { outcome -> result.success(outcome) }
                 }
+                "confirmScreenLock" -> {
+                    ScreenLock.confirm(this, call.argument<String>("title") ?: "") { outcome -> result.success(outcome) }
+                }
                 // The vault was switched on or off (or the app started). While
                 // it is on, the app switcher's thumbnail and the home screen
                 // widget show nothing of the archive. Android 13+ can hide the
@@ -895,7 +919,8 @@ class MainActivity: FlutterFragmentActivity() {
                                         recalledAt = (m["recalledAt"] as? Number)?.toLong(),
                                         codeShredded = m["codeShredded"] as? Boolean ?: false,
                                         isOwn = m["isOwn"] as? Boolean ?: false,
-                                        earlierText = m["earlierText"] as? String
+                                        earlierText = m["earlierText"] as? String,
+                                        sourceDevice = m["sourceDevice"] as? String
                                     )
                                 }
                                 // Rows already in the archive (the same backup restored
@@ -969,7 +994,8 @@ class MainActivity: FlutterFragmentActivity() {
             "attachmentType" to attachmentType,
             "attachmentName" to attachmentName,
             "remindAt" to remindAt,
-            "digestAt" to digestAt
+            "digestAt" to digestAt,
+            "sourceDevice" to sourceDevice
         )
     }
 }

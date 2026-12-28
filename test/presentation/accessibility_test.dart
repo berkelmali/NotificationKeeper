@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:app/data/repositories/bridge_repository.dart';
+import 'package:app/domain/models/bridge_state.dart';
 import 'package:app/domain/models/chat_book.dart';
 import 'package:app/domain/models/conversation.dart';
 import 'package:app/domain/models/notification_model.dart';
@@ -18,6 +20,8 @@ import 'package:app/presentation/providers/vault_provider.dart';
 import 'package:app/presentation/screens/apps_screen.dart';
 import 'package:app/presentation/screens/archive_screen.dart';
 import 'package:app/presentation/screens/auto_backup_screen.dart';
+import 'package:app/presentation/screens/bridge_apps_screen.dart';
+import 'package:app/presentation/screens/bridge_screen.dart';
 import 'package:app/presentation/screens/capture_log_screen.dart';
 import 'package:app/presentation/screens/chat_photos_screen.dart';
 import 'package:app/presentation/screens/conversation_screen.dart';
@@ -126,11 +130,30 @@ void main() {
         message: false),
   ];
 
+  // One that came from the other phone, whose name is as long as they get.
+  notifications.insert(notifications.length - 1, {
+    ...row(18, 'com.google.android.apps.messaging', 'Banka', 'Tek kullanımlık şifreniz: 482913', age: const Duration(hours: 9)),
+    'isOtp': true,
+    'extractedCode': '482913',
+    'sourceDevice': 'Salondaki eski telefon, şarjda duran ola',
+  });
+
   var backup = const <String, Object?>{};
+  var bridge = const <String, Object?>{};
 
   setUp(() {
     SharedPreferences.setMockInitialValues({'appPickerDone': true, 'parcelsCard': true, 'spendingCard': true});
     backup = const {};
+    bridge = const {'state': 'unpaired'};
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      BridgeRepository.channel,
+      (call) async => switch (call.method) {
+        'available' => true,
+        'choice' => {'apps': ['com.whatsapp']},
+        'permissions' => {'SMS': false, 'CALLS': false, 'CONTACTS': false, 'BATTERY': false},
+        _ => bridge,
+      },
+    );
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
       tools,
       (call) async => switch (call.method) {
@@ -182,6 +205,7 @@ void main() {
   tearDown(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(tools, null);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(BridgeRepository.channel, null);
   });
 
   Future<void> pumpScreen(
@@ -279,6 +303,9 @@ void main() {
     'Why it was not kept': () => const CaptureLogScreen(),
     'Hidden apps': () => const HiddenAppsScreen(),
     'The automatic backup, off': () => const AutoBackupScreen(),
+    'What the bridge sends': () => BridgeAppsScreen(choice: const BridgeChoice(apps: {'com.whatsapp'}), onChanged: (_) {}),
+    'A chat with a message from the other phone': () =>
+        const ConversationScreen(packageName: 'com.google.android.apps.messaging', title: 'Banka'),
     'Notifications': () => const ArchiveScreen(),
     'Apps': () => const AppsScreen(),
     'Statistics': () => const StatisticsScreen(),
@@ -385,6 +412,27 @@ void main() {
           await audit(tester);
         }
       });
+
+      for (final (stage, state) in [
+        ('not paired', {'state': 'unpaired', 'self': {'name': 'Evdeki Cihaz'}}),
+        ('showing a code', {'state': 'waiting', 'code': '042917', 'until': ago(const Duration(minutes: -4))}),
+        ('comparing', {'state': 'comparing', 'number': '118203'}),
+        ('failed', {'state': 'failed', 'why': 'TAMPERED'}),
+        ('paired', {
+          'state': 'paired',
+          'self': {'name': 'Cebimdeki'},
+          'peer': {'name': 'Evdeki Cihaz', 'receives': false, 'battery': 9},
+          'seen': ago(const Duration(hours: 3)),
+        }),
+      ]) {
+        testWidgets('The Device Bridge, $stage, passes the same checks', (tester) async {
+          bridge = state;
+          await pumpScreen(tester, const BridgeScreen(), brightness);
+          expect(find.byType(CircularProgressIndicator), findsNothing);
+          await audit(tester);
+          await tester.pumpWidget(const SizedBox());
+        });
+      }
 
       testWidgets('Picked notifications, a parcel and links pass the same checks', (tester) async {
         await pumpScreen(tester, const ArchiveScreen(), brightness);

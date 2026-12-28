@@ -4,4 +4,7 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+
+    <!-- For the Device Bridge's test server on this computer (supabase/tests). -->
+    <application android:usesCleartextTraffic="true" />
 </manifest>

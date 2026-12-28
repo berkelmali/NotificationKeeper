@@ -1,8 +1,8 @@
 package com.example.notification_keeper.service
 
 import android.annotation.SuppressLint
+import android.app.LocaleManager
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Person
@@ -11,6 +11,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.content.res.Resources
 import android.os.Build
 import android.os.Bundle
@@ -21,6 +22,7 @@ import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationCompat
 import com.example.notification_keeper.app.R
 import com.example.notification_keeper.apps.AppCatalog
+import com.example.notification_keeper.bridge.Bridge
 import com.example.notification_keeper.data.database.AppDatabase
 import com.example.notification_keeper.data.entity.NotificationEntity
 import com.example.notification_keeper.media.DownloadedMedia
@@ -59,7 +61,7 @@ class NotificationListener : NotificationListenerService() {
     override fun onCreate() {
         super.onCreate()
         database = AppDatabase.getDatabase(applicationContext)
-        createAlertChannelIfNeeded()
+        for (channel in listOf(AlertChannel.CODES, AlertChannel.ALERTS)) channel.prepare(this)
     }
 
     // Notification access being on is not the same as Android delivering:
@@ -74,6 +76,8 @@ class NotificationListener : NotificationListenerService() {
         // What arrived while Android was not delivering is still in the shade,
         // unless it was read or withdrawn meanwhile: take it now.
         catchUpOnShade()
+        // The phone was restarted, or the app stopped: the bridge is looked after again.
+        Bridge.of(applicationContext)?.let { bridge -> bridge.launch { bridge.sync() } }
         // A restart of the phone drops the alarm for digests and reminders.
         serviceScope.launch { Planner.run(applicationContext) }
     }
@@ -179,7 +183,7 @@ class NotificationListener : NotificationListenerService() {
         // The capture now always happens; only the instant alert is
         // suppressed. See the counter below for the "captured quietly"
         // stat surfaced on the dashboard.
-        val quietNow = isQuietHoursActive()
+        val quietNow = QuietHours.isNow(applicationContext)
 
         // 1. Check if app is monitored
         val app = database.appPreferenceDao().get(packageName)
@@ -219,7 +223,7 @@ class NotificationListener : NotificationListenerService() {
         val keepPhotos = photoCaptureEnabled()
         val saved = mutableListOf<Saved>()
         val latePhotos = mutableListOf<Saved>()
-        var edited = 0
+        val edited = mutableListOf<Long>()
         val deleted: Deleted
         captureLock.withLock {
             // 3. Only what the last post of this notification did not have yet.
@@ -254,7 +258,7 @@ class NotificationListener : NotificationListenerService() {
                 val before = editedFrom[item.id]?.let { rowBeforeEdit(sbn, it, item) }
                 if (before != null) {
                     keepEdit(before, item, keywords)
-                    edited++
+                    edited += before.id
                 }
                 val kept = before ?: keptRow(packageName, key, item, keepPhotos)
                 if (kept != null) {
@@ -324,9 +328,9 @@ class NotificationListener : NotificationListenerService() {
                 certain = deleted.rows.isNotEmpty(), alert = live && !quietNow && !paused
             )
         }
-        if (edited > 0) {
-            Log.d(TAG, "$edited message(s) edited in $packageName")
-            NotificationEvents.emit(NotificationEvents.UPDATED)
+        if (edited.isNotEmpty()) {
+            Log.d(TAG, "${edited.size} message(s) edited in $packageName")
+            NotificationEvents.emit(NotificationEvents.UPDATED, edited)
             NotificationWidgetProvider.requestUpdate(applicationContext)
         }
         CaptureLog.add(
@@ -345,7 +349,11 @@ class NotificationListener : NotificationListenerService() {
             return 0
         }
 
-        if (saved.isNotEmpty()) NotificationEvents.emit(NotificationEvents.POSTED)
+        if (saved.isNotEmpty()) {
+            NotificationEvents.emit(NotificationEvents.POSTED, saved.map { it.id })
+            // To the paired phone, if there is one. Before the photos: a code is waited for.
+            Bridge.of(applicationContext)?.captured(saved.filter { !it.item.isHidden }.map { it.entity.copy(id = it.id) })
+        }
         Log.d(
             TAG,
             "Saved ${saved.size} from $packageName (${if (live) "live" else "catch-up"})" +
@@ -375,7 +383,7 @@ class NotificationListener : NotificationListenerService() {
                     continue
                 }
                 if (database.notificationDao().attachImage(row.id, path) > 0) {
-                    NotificationEvents.emit(NotificationEvents.UPDATED)
+                    NotificationEvents.emit(NotificationEvents.UPDATED, listOf(row.id))
                 } else {
                     // Deleted from the archive while the photo was being read.
                     imageStore.delete(path)
@@ -493,7 +501,7 @@ class NotificationListener : NotificationListenerService() {
             null
         } ?: return
         if (DownloadedMedia.attach(applicationContext, row.id, path, type, null)) {
-            NotificationEvents.emit(NotificationEvents.UPDATED)
+            NotificationEvents.emit(NotificationEvents.UPDATED, listOf(row.id))
         }
     }
 
@@ -612,7 +620,7 @@ class NotificationListener : NotificationListenerService() {
         alert: Boolean,
     ) {
         Log.d(TAG, "Recall detected for $packageName (${rows.joinToString { "id=${it.id}" }})")
-        NotificationEvents.emit(NotificationEvents.RECALLED)
+        NotificationEvents.emit(NotificationEvents.RECALLED, rows.map { it.id })
         NotificationWidgetProvider.requestUpdate(applicationContext)
         if (alert) postRecallAlert(rows.last(), certain)
     }
@@ -648,6 +656,8 @@ class NotificationListener : NotificationListenerService() {
 
     /** The action that answers the chat [row] is from, in the notification that shows it. */
     private fun answerTo(row: NotificationEntity): Notification.Action? {
+        // The same chat may show here as well: that is not where this one came from.
+        if (row.sourceDevice != null) return null
         val chat = try {
             showing().orEmpty().firstOrNull { sbn ->
                 sbn.packageName == row.packageName &&
@@ -709,6 +719,7 @@ class NotificationListener : NotificationListenerService() {
         super.onNotificationRemoved(sbn, rankingMap, reason)
 
         if (sbn.packageName == applicationContext.packageName) return
+        if (reason in OPENED_REASONS) noteOpened(sbn)
         if (reason != RECALL_REASON_APP_CANCEL && reason != RECALL_REASON_APP_CANCEL_ALL) return
 
         val withdrawnAt = System.currentTimeMillis()
@@ -732,9 +743,24 @@ class NotificationListener : NotificationListenerService() {
 
                 database.notificationDao().markRecalled(row.id, withdrawnAt)
                 val paused = database.appPreferenceDao().get(sbn.packageName)?.isPausedAt(withdrawnAt, withdrawnAt) == true
-                announceRecall(listOf(row), sbn.packageName, certain = false, alert = !isQuietHoursActive() && !paused)
+                announceRecall(listOf(row), sbn.packageName, certain = false, alert = !QuietHours.isNow(applicationContext) && !paused)
             } catch (e: Exception) {
                 Log.e(TAG, "Error processing removal", e)
+            }
+        }
+    }
+
+    /** A chat app takes a chat's notification away when the chat is opened, and downloads its photos then. */
+    private fun noteOpened(sbn: StatusBarNotification) {
+        if ((sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
+        if (sbn.packageName !in DownloadedMedia.folders(applicationContext)) return
+        val at = System.currentTimeMillis()
+        serviceScope.launch {
+            try {
+                val rows = captureLock.withLock { memory.held(sbn.key, sbn.postTime).mapNotNull { rowOf(sbn, it) } }
+                DownloadedMedia.opened(applicationContext, serviceScope, sbn.packageName, rows.filter { !it.isOwn }, at)
+            } catch (e: Exception) {
+                Log.e(TAG, "Error looking for the files of an opened chat", e)
             }
         }
     }
@@ -819,7 +845,12 @@ class NotificationListener : NotificationListenerService() {
         @SuppressLint("DiscouragedApi") // not public, and there is no other way to know
         val id = system.getIdentifier("redacted_notification_message", "string", "android")
         if (id == 0) return false
-        return notification.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() == system.getString(id)
+        val text = notification.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: return false
+        if (text == system.getString(id)) return true
+        // This app can have a language of its own, which its resources follow; Android writes in the phone's.
+        val phone = getSystemService(LocaleManager::class.java)?.systemLocales ?: return false
+        if (phone == system.configuration.locales) return false
+        return text == createConfigurationContext(Configuration().apply { setLocales(phone) }).getString(id)
     }
 
     /**
@@ -979,31 +1010,6 @@ class NotificationListener : NotificationListenerService() {
     private class Saved(val id: Long, val entity: NotificationEntity, val item: Item)
 
     /**
-     * Feature 5: Check if quiet hours are currently active
-     */
-    private fun isQuietHoursActive(): Boolean {
-        val prefs = applicationContext.getSharedPreferences("notification_keeper_prefs", MODE_PRIVATE)
-        val enabled = prefs.getBoolean("quiet_hours_enabled", false)
-        if (!enabled) return false
-
-        val startHour = prefs.getInt("quiet_hours_start_hour", 22)
-        val startMinute = prefs.getInt("quiet_hours_start_minute", 0)
-        val endHour = prefs.getInt("quiet_hours_end_hour", 7)
-        val endMinute = prefs.getInt("quiet_hours_end_minute", 0)
-
-        val now = Calendar.getInstance()
-        val currentMinutes = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
-        val startMinutes = startHour * 60 + startMinute
-        val endMinutes = endHour * 60 + endMinute
-
-        return if (startMinutes <= endMinutes) {
-            currentMinutes in startMinutes..endMinutes
-        } else {
-            currentMinutes >= startMinutes || currentMinutes <= endMinutes
-        }
-    }
-
-    /**
      * Merged from base.apk: "Keyword Radar". Reads the user's keyword list fresh from
      * SharedPreferences on every notification (rather than caching it in memory), so
      * changes made in Settings take effect immediately without needing to restart the
@@ -1040,20 +1046,6 @@ class NotificationListener : NotificationListenerService() {
         applicationContext.getSharedPreferences("notification_keeper_prefs", MODE_PRIVATE)
             .getBoolean(PREF_CAPTURE_PHOTOS, true)
 
-    private fun createAlertChannelIfNeeded() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val manager = getSystemService(NotificationManager::class.java)
-            val channel = NotificationChannel(
-                ALERT_CHANNEL_ID,
-                getString(R.string.alert_channel_name),
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = getString(R.string.alert_channel_description)
-            }
-            manager?.createNotificationChannel(channel)
-        }
-    }
-
     /**
      * New feature: post a local notification immediately when a verification code or
      * a Keyword Radar match is captured, so the user doesn't have to open the app to
@@ -1080,8 +1072,7 @@ class NotificationListener : NotificationListenerService() {
         // Unique-ish ID per app so alerts from different apps don't overwrite each other
         val notificationId = row.packageName.hashCode()
 
-        val builder = NotificationCompat.Builder(applicationContext, ALERT_CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+        val builder = (if (row.isOtp) AlertChannel.CODES else AlertChannel.ALERTS).builder(applicationContext)
             .setContentTitle(alertTitle)
             .setContentText(alertText)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -1128,8 +1119,7 @@ class NotificationListener : NotificationListenerService() {
         if (!prefs.getBoolean("instant_alerts_enabled", true)) return
         val notificationId = "recall_${row.packageName}".hashCode()
 
-        val notification = NotificationCompat.Builder(applicationContext, ALERT_CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+        val notification = AlertChannel.ALERTS.builder(applicationContext)
             .setContentTitle(
                 getString(if (certain) R.string.recall_alert_title else R.string.recall_maybe_title)
             )
@@ -1158,8 +1148,6 @@ class NotificationListener : NotificationListenerService() {
     }
 
     companion object {
-        private const val ALERT_CHANNEL_ID = "instant_alerts"
-
         /** True while Android is delivering notifications to this listener. */
         @Volatile
         var connected = false
@@ -1294,6 +1282,9 @@ class NotificationListener : NotificationListenerService() {
         // which is also the first version that reports a removal reason at all.
         private const val RECALL_REASON_APP_CANCEL = 8
         private const val RECALL_REASON_APP_CANCEL_ALL = 9
+
+        /** The same two, and REASON_CLICK. */
+        private val OPENED_REASONS = setOf(1, RECALL_REASON_APP_CANCEL, RECALL_REASON_APP_CANCEL_ALL)
 
         // How soon after posting a withdrawal still counts as a "recall".
         // Deleting a message you just sent happens in seconds; an app clearing a

@@ -9,6 +9,11 @@ import com.example.notification_keeper.data.restore.NotificationKey
 
 @Dao
 interface NotificationDao {
+    // The archive also holds what a paired phone sent (sourceDevice). Both phones may
+    // have the same chat: whatever recognises a message of this phone's own, to tell
+    // a repeat, an edit or a deletion, or to find its file, must not take one of those
+    // for it. Hence "sourceDevice IS NULL" in those queries.
+
     @Insert
     suspend fun insert(notification: NotificationEntity): Long
 
@@ -29,12 +34,20 @@ interface NotificationDao {
     @Query("UPDATE notifications SET attachmentName = :name WHERE id = :id")
     suspend fun nameFile(id: Long, name: String)
 
-    @Query("SELECT attachmentName FROM notifications WHERE packageName = :packageName AND timestamp >= :since AND attachmentName IS NOT NULL")
+    @Query("SELECT attachmentName FROM notifications WHERE packageName = :packageName AND sourceDevice IS NULL AND timestamp >= :since AND attachmentName IS NOT NULL")
     suspend fun getFileNames(packageName: String, since: Long): List<String>
+
+    // Messages whose picture came with the notification. The chat app downloads it
+    // as well, and that file is no other message's.
+    @Query(
+        "SELECT * FROM notifications WHERE packageName = :packageName AND sourceDevice IS NULL AND timestamp >= :since AND isOwn = 0 " +
+        "AND imagePath IS NOT NULL AND attachmentPath IS NULL AND attachmentName IS NULL ORDER BY timestamp"
+    )
+    suspend fun getWithUnnamedPicture(packageName: String, since: Long): List<NotificationEntity>
 
     // Messages that may have brought something that is not kept (yet).
     @Query(
-        "SELECT * FROM notifications WHERE packageName = :packageName AND timestamp >= :since AND isOwn = 0 " +
+        "SELECT * FROM notifications WHERE packageName = :packageName AND sourceDevice IS NULL AND timestamp >= :since AND isOwn = 0 " +
         "AND imagePath IS NULL AND attachmentPath IS NULL ORDER BY timestamp"
     )
     suspend fun getWithoutFile(packageName: String, since: Long): List<NotificationEntity>
@@ -112,18 +125,18 @@ interface NotificationDao {
     // Check if a similar notification exists within the given time range
     // IS, not =: a notification without a title (or text) has NULL there, and in
     // SQL NULL = NULL is never true, so its re-posts were never seen as duplicates.
-    @Query("SELECT * FROM notifications WHERE packageName = :packageName AND title IS :title AND content IS :content AND timestamp > :timestampLimit LIMIT 1")
+    @Query("SELECT * FROM notifications WHERE packageName = :packageName AND sourceDevice IS NULL AND title IS :title AND content IS :content AND timestamp > :timestampLimit LIMIT 1")
     suspend fun findDuplicate(packageName: String, title: String?, content: String?, timestampLimit: Long): NotificationEntity?
 
     // Everything an app said at one moment, in the order it was kept; two people
     // can write in the same second, and chat apps keep time no finer than that.
-    @Query("SELECT * FROM notifications WHERE packageName = :packageName AND timestamp = :timestamp ORDER BY id")
+    @Query("SELECT * FROM notifications WHERE packageName = :packageName AND sourceDevice IS NULL AND timestamp = :timestamp ORDER BY id")
     suspend fun getAtMoment(packageName: String, timestamp: Long): List<NotificationEntity>
 
     // The notification a picture that loaded late belongs to: the same title and
     // text, posted a moment ago without one.
     @Query(
-        "SELECT * FROM notifications WHERE packageName = :packageName AND title IS :title " +
+        "SELECT * FROM notifications WHERE packageName = :packageName AND sourceDevice IS NULL AND title IS :title " +
         "AND content IS :content AND timestamp > :since AND imagePath IS NULL ORDER BY timestamp DESC LIMIT 1"
     )
     suspend fun findWithoutPicture(packageName: String, title: String?, content: String?, since: Long): NotificationEntity?
@@ -149,7 +162,7 @@ interface NotificationDao {
     // Whether an app says who writes. Then a message without a name in it is the
     // phone owner's own.
     @Query(
-        "SELECT EXISTS(SELECT 1 FROM notifications WHERE packageName = :packageName " +
+        "SELECT EXISTS(SELECT 1 FROM notifications WHERE packageName = :packageName AND sourceDevice IS NULL " +
         "AND messagingUser IS NOT NULL AND messagingUser IS NOT :owner)"
     )
     suspend fun namesSenders(packageName: String, owner: String?): Boolean
@@ -188,7 +201,7 @@ interface NotificationDao {
 
     // What a restore needs to recognise rows that are already here - only the
     // columns of the key, only in the backup's time span.
-    @Query("SELECT packageName, timestamp, title, content FROM notifications WHERE timestamp BETWEEN :start AND :end")
+    @Query("SELECT packageName, timestamp, title, content, sourceDevice FROM notifications WHERE timestamp BETWEEN :start AND :end")
     suspend fun getKeysBetween(start: Long, end: Long): List<NotificationKey>
 
     @Query("SELECT * FROM notifications WHERE earlierText IS NOT NULL AND timestamp BETWEEN :start AND :end")
@@ -249,7 +262,7 @@ interface NotificationDao {
     // `IS` (not `=`) is deliberate: it is SQLite's null-safe comparison, and both
     // title and content are legitimately null for some notifications.
     @Query(
-        "SELECT * FROM notifications WHERE packageName = :packageName " +
+        "SELECT * FROM notifications WHERE packageName = :packageName AND sourceDevice IS NULL " +
         "AND title IS :title AND content IS :content ORDER BY timestamp DESC LIMIT 1"
     )
     suspend fun findLatestMatch(packageName: String, title: String?, content: String?): NotificationEntity?

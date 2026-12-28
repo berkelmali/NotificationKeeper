@@ -44,6 +44,7 @@ Every action, driven the same way with `--es action <name>`:
 | `emoji` | A family, a flag, a skin tone, a keycap | Show each one whole, large when alone |
 | `emoji_unsend` | 😂, withdrawn after `delay_ms` | Keep it, marked as deleted |
 | `sticker_webp` | A see-through WebP sticker | Show it whole, without a frame |
+| `sticker_moving` | A WebP sticker that moves, with notes inside | Play it; keep no EXIF |
 | `photo_delayed_uri` | "📷 Fotoğraf" first, the photo `delay_ms` later | One message, with the photo |
 | `multi_photo_burst` | A photo without a word and a text, together | Two messages, the first with its photo |
 | `album` | Three photos of the same second, one more with each post | Three messages, each with its own photo (1, 2, 3) |
@@ -63,6 +64,7 @@ Every action, driven the same way with `--es action <name>`:
 | `media` | A paused music player | Keep nothing |
 | `voice_attached` | A voice message with its sound attached | Keep the sound, play it in the chat |
 | `download` | A message, and `delay_ms` later the file it is about, in WhatsApp's folders below the simulator's own media folder. `--es kind voice` (default), `photo` or `document` | Keep a copy of the file with its message |
+| `download_on_open` | A photo that is only downloaded once its chat is opened | Keep it with that chat's message |
 | `download_delete` | The same; then the file is deleted and "Bu mesaj silindi" takes the message's place | Keep both, marked as deleted |
 
 `download` needs the simulator to be an app whose folder can be picked under

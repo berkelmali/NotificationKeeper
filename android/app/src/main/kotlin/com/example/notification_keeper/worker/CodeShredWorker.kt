@@ -98,7 +98,7 @@ object CodeShredder {
     ): Int {
         val dao = AppDatabase.getDatabase(context.applicationContext).notificationDao()
 
-        var shredded = 0
+        val shredded = mutableListOf<Long>()
         for (entity in dao.getShreddableCodes(cutoff)) {
             if (entity.packageName in except) continue
             if (entity.timestamp >= keepDeliverySince && isDeliveryCode(entity.content)) continue
@@ -108,15 +108,15 @@ object CodeShredder {
                 redact(entity.content),
                 redact(entity.earlierText),
             )
-            shredded++
+            shredded += entity.id
         }
-        if (shredded > 0) {
+        if (shredded.isNotEmpty()) {
             // The home screen widget and an open archive would otherwise keep
             // showing the code until something else refreshed them.
             NotificationWidgetProvider.requestUpdate(context.applicationContext)
-            NotificationEvents.emit(NotificationEvents.UPDATED)
+            NotificationEvents.emit(NotificationEvents.UPDATED, shredded)
         }
-        return shredded
+        return shredded.size
     }
 }
 

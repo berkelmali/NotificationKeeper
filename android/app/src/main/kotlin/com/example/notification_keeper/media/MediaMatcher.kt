@@ -11,7 +11,8 @@ object MediaMatcher {
     /**
      * A message without its file. It [arrived] on this phone at that moment, or
      * no earlier than [sent] if that is not known. Its sender deleted it at
-     * [deleted]: what was written later is not its.
+     * [deleted]: what was written later is not its. Its chat was opened at
+     * [opened], the same moment for all that its notification held.
      */
     class Waiting(
         val id: Long,
@@ -20,6 +21,7 @@ object MediaMatcher {
         val arrived: Long,
         val sent: Long = arrived,
         val deleted: Long = Long.MAX_VALUE,
+        val opened: Long? = null,
     )
 
     class Found(val id: String, val name: String, val modified: Long, val size: Long = 0)
@@ -29,6 +31,18 @@ object MediaMatcher {
 
     /** A long video over a slow connection takes its time. */
     const val AFTER_MS = 15 * 60_000L
+
+    /**
+     * Without automatic download, a chat app gets a photo when its chat is
+     * opened, or when it is tapped there: this long after that it still may.
+     */
+    const val OPENED_MS = 10 * 60_000L
+
+    /** A chat that went away soon after its message was opened, or the message deleted. */
+    private const val OPENED_OR_DELETED_MS = 60_000L
+
+    /** A file this soon after a message is that one's, whatever chat is open. */
+    private const val NEAR_MS = 60_000L
 
     /** Messages this close together are one burst: their files come one after another. */
     private const val BURST_MS = 10_000L
@@ -48,7 +62,8 @@ object MediaMatcher {
 
         for (message in ordered) {
             if (message.kind != MediaKind.DOCUMENT) continue
-            val named = left.firstOrNull { inTime(message, it) && message.text.contains(it.name.substringBeforeLast('.')) }
+            // A name tells more than the time does.
+            val named = left.firstOrNull { it.modified in message.sent - BEFORE_MS..message.deleted && message.text.contains(it.name.substringBeforeLast('.')) }
                 ?: continue
             found[message.id] = named
             left -= named
@@ -58,12 +73,37 @@ object MediaMatcher {
         for (kinds in listOf(
             setOf(MediaKind.STICKER), setOf(MediaKind.PHOTO), setOf(MediaKind.VIDEO), setOf(MediaKind.VOICE, MediaKind.AUDIO)
         )) {
-            for ((message, file) in closest(ordered.filter { it.kind in kinds }, left)) {
+            val those = ordered.filter { it.kind in kinds }
+            for ((message, file) in opened(those, left)) {
+                found[message.id] = file
+                left -= file
+            }
+            for ((message, file) in closest(those.filter { it.id !in found }, left)) {
                 found[message.id] = file
                 left -= file
             }
         }
         return found
+    }
+
+    /**
+     * What was downloaded because its chat was opened, long after it came. Only
+     * where there is a file for each: which one is missing cannot be told.
+     */
+    private fun opened(messages: List<Waiting>, files: List<Found>): List<Pair<Waiting, Found>> {
+        val chats = messages.filter { it.opened != null }.groupBy { it.opened!! }.toSortedMap().toList()
+        val late = files.filter { file ->
+            messages.none { file.modified in minOf(it.sent, it.arrived) - BEFORE_MS..it.arrived + NEAR_MS }
+        }
+        return chats.flatMapIndexed { i, (at, chat) ->
+            // Then the next one was opened.
+            val end = minOf(at + OPENED_MS, chats.getOrNull(i + 1)?.first ?: Long.MAX_VALUE)
+            val its = late.filter { file ->
+                file.modified in at - 1_000..end && chat.all { it.kind.fits(file.name) } &&
+                    chat.all { it.deleted == Long.MAX_VALUE || file.modified <= at + OPENED_OR_DELETED_MS }
+            }
+            if (its.size == chat.size) chat.zip(its) else emptyList()
+        }
     }
 
     /**

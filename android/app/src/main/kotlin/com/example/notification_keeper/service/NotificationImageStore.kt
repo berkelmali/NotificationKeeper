@@ -1,6 +1,7 @@
 package com.example.notification_keeper.service
 
 import android.app.Notification
+import android.content.ContentResolver
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -14,8 +15,12 @@ import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import androidx.annotation.RequiresApi
+import com.example.notification_keeper.media.FileStore
+import com.example.notification_keeper.media.MovingPicture
 import java.io.File
+import java.io.ByteArrayOutputStream
 import java.io.FileOutputStream
+import java.io.InputStream
 import java.nio.ByteBuffer
 import java.util.UUID
 import kotlin.math.max
@@ -41,7 +46,8 @@ import kotlin.math.roundToInt
  * Every picture is decoded and re-encoded rather than copied byte for byte. That
  * bounds storage (long edge capped at [MAX_DIMENSION]), applies the photo's
  * rotation, and drops embedded metadata such as GPS coordinates - a stored copy
- * of someone else's photo should not also keep where it was taken.
+ * of someone else's photo should not also keep where it was taken. Stickers and
+ * GIFs that move are the exception (see [MovingPicture]).
  */
 class NotificationImageStore(private val context: Context) {
 
@@ -56,7 +62,7 @@ class NotificationImageStore(private val context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             @Suppress("DEPRECATION")
             val icon = extras.getParcelable<Icon>(Notification.EXTRA_PICTURE_ICON)
-            icon?.loadDrawable(context)?.let(::drawableToBitmap)?.let { return save(it) }
+            icon?.takeIf(::isTheirs)?.loadDrawable(context)?.let(::drawableToBitmap)?.let { return save(it) }
         }
 
         @Suppress("DEPRECATION")
@@ -75,8 +81,29 @@ class NotificationImageStore(private val context: Context) {
     /** Where the file of this one chat message is, when it is not a picture: a voice message, a video. */
     fun fileOf(message: Bundle): Pair<Uri, String>? {
         val type = message.getString(KEY_DATA_TYPE)?.takeIf { "/" in it && !it.startsWith("image/") } ?: return null
+        return addressIn(message)?.let { it to type }
+    }
+
+    /** What this one chat message comes with, if it is the other app's to give. */
+    private fun addressIn(message: Bundle): Uri? {
         @Suppress("DEPRECATION")
-        return message.getParcelable<Uri>(KEY_DATA_URI)?.let { it to type }
+        return message.getParcelable<Uri>(KEY_DATA_URI)?.takeIf(::isTheirs)
+    }
+
+    private fun isTheirs(icon: Icon): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.P ||
+            icon.type != Icon.TYPE_URI && icon.type != Icon.TYPE_URI_ADAPTIVE_BITMAP || isTheirs(icon.uri)
+
+    /**
+     * An address is opened as this app, whoever wrote it into a notification. So
+     * a path, or this app's own provider, would lead to the archive itself: only
+     * what another app hands over through a provider is read.
+     */
+    private fun isTheirs(uri: Uri): Boolean {
+        if (uri.scheme != ContentResolver.SCHEME_CONTENT) return false
+        // "0@" in front of it would say which user of the phone is meant.
+        val authority = uri.authority?.substringAfterLast('@') ?: return false
+        return context.packageManager.resolveContentProvider(authority, 0)?.packageName != context.packageName
     }
 
     /**
@@ -99,12 +126,11 @@ class NotificationImageStore(private val context: Context) {
     fun captureMessagePhoto(message: Bundle?): String? {
         if (message == null || !isPicture(message)) return null
         val type = message.getString(KEY_DATA_TYPE)
-        @Suppress("DEPRECATION")
-        val uri = message.getParcelable<Uri>(KEY_DATA_URI) ?: return null
+        val uri = addressIn(message) ?: return null
 
         Log.d(TAG, "Reading message photo $uri ($type)")
         return try {
-            decodeUri(uri)?.let(::save)?.also { Log.d(TAG, "Kept message photo as $it") }
+            (keepMoving(uri, type) ?: decodeUri(uri)?.let(::save))?.also { Log.d(TAG, "Kept message photo as $it") }
         } catch (e: SecurityException) {
             // The platform did not grant us this URI (or already revoked it).
             Log.w(TAG, "No read grant for message photo $uri: ${e.message}")
@@ -115,22 +141,81 @@ class NotificationImageStore(private val context: Context) {
         }
     }
 
-    /** Keeps a picture that a chat app downloaded, like one from a notification. */
-    fun keep(picture: ByteArray): String? = try {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            keep(decode(ImageDecoder.createSource(ByteBuffer.wrap(picture))))
-        } else {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeByteArray(picture, 0, picture.size, bounds)
-            val options = BitmapFactory.Options().apply { inSampleSize = sampleSizeFor(bounds.outWidth, bounds.outHeight) }
-            BitmapFactory.decodeByteArray(picture, 0, picture.size, options)?.let(::keep)
+    /** Keeps the picture at [uri] as it is, if it moves. */
+    private fun keepMoving(uri: Uri, type: String?): String? {
+        if (type == "image/jpeg" || type == "image/png") return null
+        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+            val start = ByteArrayOutputStream()
+            val buffer = ByteArray(64 * 1024)
+            while (start.size() <= MovingPicture.MAX_BYTES) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                start.write(buffer, 0, read)
+            }
+            start.toByteArray()
+        } ?: return null
+        return keepMoving(bytes)
+    }
+
+    private fun keepMoving(picture: ByteArray): String? {
+        val moving = MovingPicture.of(picture) ?: return null
+        // A moving WebP is a sticker, and shown whole like one.
+        val end = if (moving.extension == "webp") "$CUTOUT.webp" else ".${moving.extension}"
+        val file = File(dir, "${UUID.randomUUID()}$end")
+        return try {
+            file.writeBytes(moving.bytes)
+            file.absolutePath
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to save a moving picture", e)
+            file.delete()
+            null
         }
-    } catch (e: Exception) {
-        Log.w(TAG, "Could not read a downloaded photo: ${e.message}")
-        null
+    }
+
+    /** Keeps a picture that a chat app downloaded, like one from a notification. */
+    fun keep(picture: InputStream): String? = asFile(picture) { file ->
+        val small = if (file.length() <= MovingPicture.MAX_BYTES) file.readBytes() else null
+        small?.let(::keepMoving) ?: if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val source = small?.let { ImageDecoder.createSource(ByteBuffer.wrap(it)) } ?: ImageDecoder.createSource(file)
+            keep(decode(source))
+        } else decodeUri(Uri.fromFile(file))?.let(::keep)
     }
 
     fun keep(picture: Bitmap): String? = save(picture)
+
+    /** A small copy to choose by, which is not stored. */
+    fun preview(picture: InputStream): ByteArray? = asFile(picture) { file ->
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, bounds)
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = sampleSizeFor(bounds.outWidth, bounds.outHeight, PREVIEW_DIMENSION)
+        }
+        BitmapFactory.decodeFile(file.path, options)?.let { small ->
+            ByteArrayOutputStream().also { small.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        }
+    }
+
+    /**
+     * Reads a downloaded picture by way of a file that is gone afterwards: it can
+     * be larger than the memory this app gets. Null when it cannot be read.
+     */
+    private fun <T> asFile(picture: InputStream, read: (File) -> T?): T? {
+        var file: File? = null
+        return try {
+            file = File.createTempFile("picture", null, context.cacheDir)
+            FileStore.copy(picture, file, MAX_PICTURE_BYTES)
+            read(file)
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not read a downloaded photo: ${e.message}")
+            null
+        } catch (e: OutOfMemoryError) {
+            // Few bytes can be a picture of any size.
+            Log.w(TAG, "A downloaded photo is too large: ${e.message}")
+            null
+        } finally {
+            file?.delete()
+        }
+    }
 
     @RequiresApi(Build.VERSION_CODES.P)
     private fun decode(source: ImageDecoder.Source): Bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
@@ -249,13 +334,18 @@ class NotificationImageStore(private val context: Context) {
         /** Long edge of a stored photo. Sharp on a phone screen, ~200-500 KB as JPEG. */
         const val MAX_DIMENSION = 1600
         private const val JPEG_QUALITY = 85
+        private const val PREVIEW_DIMENSION = 240
+
+        /** A photo takes a few MB, an uncompressed one some tens. */
+        private const val MAX_PICTURE_BYTES = 50L * 1024 * 1024
 
         /**
          * How the name of a see-through picture ends: the app shows those whole,
          * as stickers (hasSeeThroughImage in notification_model.dart). Not just
          * ".png", because before 2.0.6 some photos were kept as PNG too.
          */
-        private const val SEE_THROUGH = "-cutout.png"
+        private const val CUTOUT = "-cutout"
+        private const val SEE_THROUGH = "$CUTOUT.png"
 
         /** Scaling a picture can take a point or two off a pixel's 255. */
         private const val NEARLY_OPAQUE = 250

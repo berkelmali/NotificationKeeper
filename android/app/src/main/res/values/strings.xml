@@ -16,8 +16,9 @@
     <string name="widget_locked">Locked. Open the app to see your notifications.</string>
 
     <!-- Instant alerts posted by NotificationListener -->
+    <string name="alert_codes_channel">Verification codes</string>
     <string name="alert_channel_name">Instant Alerts</string>
-    <string name="alert_channel_description">Immediate alerts when a verification code or priority keyword is captured</string>
+    <string name="alert_channel_description">At once when a priority keyword is captured or a message is taken back</string>
     <string name="alert_code_title">Code captured</string>
     <string name="alert_code_body">%1$s — tap to view</string>
     <string name="alert_priority_title">Priority notification</string>
@@ -64,4 +65,27 @@
     <string name="backup_channel">Backup</string>
     <string name="backup_failed_title">No automatic backup</string>
     <string name="backup_failed_body">The folder could not be written to. Tap to choose it again.</string>
+    <!-- The Device Bridge: what a paired phone sent -->
+    <string name="bridge_codes_channel">From the paired phone: codes</string>
+    <string name="bridge_calls_channel">From the paired phone: calls</string>
+    <string name="bridge_channel">From the paired phone</string>
+    <string name="bridge_other_phone">Other phone</string>
+    <string name="bridge_code_title">Code: %1$s</string>
+    <string name="bridge_locked_title">Something has arrived</string>
+    <string name="bridge_unknown_caller">Unknown number</string>
+    <string name="bridge_call_ringing">Incoming call</string>
+    <string name="bridge_call_missed">Missed call</string>
+    <string name="bridge_call_answered">Incoming call, answered</string>
+    <string name="bridge_battery_title">%1$s: battery at %2$d%%</string>
+    <string name="bridge_battery_body">Nothing comes from it any more once it is empty.</string>
+    <string name="bridge_test_title">The bridge works</string>
+    <string name="bridge_test_body">A test from %1$s. A code would arrive the same way.</string>
+    <string name="bridge_silent_title">Nothing heard from: %1$s</string>
+    <string name="bridge_silent_body">Silent for over an hour. It may be off or without internet, and after a restart it sends nothing until it has been unlocked once.</string>
+    <string name="bridge_lost_title">Phones no longer paired</string>
+    <string name="bridge_lost_body">The pairing with %1$s has ended. Nothing passes between the phones until you pair them again.</string>
+    <string name="bridge_service_channel">Device Bridge running</string>
+    <string name="bridge_service_title">Device Bridge</string>
+    <string name="bridge_service_sends">Passing on what arrives here</string>
+    <string name="bridge_service_receives">Waiting for the paired phone</string>
 </resources>

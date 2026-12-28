@@ -60,6 +60,7 @@ class MainActivity : Activity() {
             "photo_unsend" -> steps(delayMs, { postPhoto(id, sender) }, { unsend(id) })
             "emoji" -> { postEmoji(id, sender); finish() }
             "emoji_unsend" -> steps(delayMs, { postText(id, sender, "😂") }, { unsend(id) })
+            "sticker_moving" -> { postSticker(id, sender, moving = true); finish() }
             "sticker_webp" -> { postSticker(id, sender); finish() }
             "photo_delayed_uri" -> photoThatLoadsLate(id, sender, delayMs)
             "multi_photo_burst" -> { postWordlessPhotoAndText(id, sender); finish() }
@@ -79,6 +80,7 @@ class MainActivity : Activity() {
             "progress" -> progressBar(id)
             "media" -> { postPlayer(id); finish() }
             "download" -> downloaded(id, sender, delayMs, intent.getStringExtra("kind") ?: "voice", deletes = false)
+            "download_on_open" -> downloaded(id, sender, delayMs, "photo", deletes = false, opens = true)
             "download_delete" -> downloaded(id, sender, delayMs, intent.getStringExtra("kind") ?: "voice", deletes = true)
             "voice_attached" -> { postVoice(id, sender); finish() }
             else -> { Log.w(TAG, "unknown action '$action'"); finish() }
@@ -139,10 +141,12 @@ class MainActivity : Activity() {
     }
 
     /** A see-through sticker, as WebP: round, with corners that must stay empty. */
-    private fun postSticker(id: Int, sender: String) {
+    private fun postSticker(id: Int, sender: String, moving: Boolean = false) {
         val name = "sticker_${System.currentTimeMillis()}.webp"
-        writeTestSticker(File(ImageProvider.sharedDir(this), name))
-        val sticker = message("💟 Çıkartma", System.currentTimeMillis(), sender)
+        val file = File(ImageProvider.sharedDir(this), name)
+        if (moving) assets.open("moving.webp").use { from -> file.outputStream().use { from.copyTo(it) } }
+        else writeTestSticker(file)
+        val sticker = message("💟 Bir çıkartma gönderdi", System.currentTimeMillis(), sender)
             .setData("image/webp", ImageProvider.uriFor(name))
         post(id, sender, chat(sticker))
     }
@@ -331,7 +335,7 @@ class MainActivity : Activity() {
      * tells of it: in WhatsApp's folders, below this app's own media folder. When
      * the sender [deletes] it, the file goes and a notice takes the message's place.
      */
-    private fun downloaded(id: Int, sender: String, delayMs: Long, kind: String, deletes: Boolean) {
+    private fun downloaded(id: Int, sender: String, delayMs: Long, kind: String, deletes: Boolean, opens: Boolean = false) {
         val now = System.currentTimeMillis()
         val media = File(externalMediaDirs.first(), "WhatsApp/Media")
         val (text, file) = when (kind) {
@@ -339,8 +343,10 @@ class MainActivity : Activity() {
             "photo" -> "📷 Fotoğraf" to File(media, "WhatsApp Images/IMG-$now.png")
             else -> "🎤 Sesli mesaj (0:03)" to File(media, "WhatsApp Voice Notes/202652/PTT-$now.wav")
         }
-        val steps = mutableListOf<() -> Unit>(
-            { post(id, sender, chat(message(text, now, sender))) },
+        val steps = mutableListOf<() -> Unit>({ post(id, sender, chat(message(text, now, sender))) })
+        // Reading a chat takes its notification away, like deleting its message.
+        if (opens) steps += { unsend(id) }
+        steps += listOf<() -> Unit>(
             {
                 file.parentFile!!.mkdirs()
                 when (kind) {

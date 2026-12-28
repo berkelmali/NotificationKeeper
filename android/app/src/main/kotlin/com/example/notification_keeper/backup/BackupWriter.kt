@@ -141,6 +141,7 @@ object BackupWriter {
         json.name("codeShredded").value(row.codeShredded)
         json.name("isOwn").value(row.isOwn)
         json.name("earlierText").value(row.earlierText)
+        if (row.sourceDevice != null) json.name("sourceDevice").value(row.sourceDevice)
         json.endObject()
     }
 

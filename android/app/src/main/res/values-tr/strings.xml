@@ -5,8 +5,9 @@
     <string name="widget_locked">Kilitli. Bildirimlerinizi görmek için uygulamayı açın.</string>
 
     <!-- NotificationListener tarafından gönderilen anlık uyarılar -->
+    <string name="alert_codes_channel">Doğrulama kodları</string>
     <string name="alert_channel_name">Anlık Uyarılar</string>
-    <string name="alert_channel_description">Bir doğrulama kodu veya öncelikli anahtar kelime yakalandığında anında uyarır</string>
+    <string name="alert_channel_description">Öncelikli bir anahtar kelime yakalandığında ya da bir mesaj geri alındığında anında uyarır</string>
     <string name="alert_code_title">Kod yakalandı</string>
     <string name="alert_code_body">%1$s — görüntülemek için dokunun</string>
     <string name="alert_priority_title">Öncelikli bildirim</string>
@@ -52,4 +53,27 @@
     <string name="backup_channel">Yedek</string>
     <string name="backup_failed_title">Otomatik yedek alınamadı</string>
     <string name="backup_failed_body">Klasöre yazılamadı. Yeniden seçmek için dokun.</string>
+    <!-- The Device Bridge: what a paired phone sent -->
+    <string name="bridge_codes_channel">Eşleşmiş telefondan: kodlar</string>
+    <string name="bridge_calls_channel">Eşleşmiş telefondan: aramalar</string>
+    <string name="bridge_channel">Eşleşmiş telefondan</string>
+    <string name="bridge_other_phone">Diğer telefon</string>
+    <string name="bridge_code_title">Kod: %1$s</string>
+    <string name="bridge_locked_title">Yeni bir şey geldi</string>
+    <string name="bridge_unknown_caller">Bilinmeyen numara</string>
+    <string name="bridge_call_ringing">Gelen arama</string>
+    <string name="bridge_call_missed">Cevapsız arama</string>
+    <string name="bridge_call_answered">Gelen arama, yanıtlandı</string>
+    <string name="bridge_battery_title">%1$s: pil %%%2$d</string>
+    <string name="bridge_battery_body">Pili biterse ondan artık hiçbir şey gelmez.</string>
+    <string name="bridge_test_title">Köprü çalışıyor</string>
+    <string name="bridge_test_body">%1$s bir deneme gönderdi. Bir kod da böyle gelir.</string>
+    <string name="bridge_silent_title">Ses yok: %1$s</string>
+    <string name="bridge_silent_body">Bir saatten uzun süredir haber alınamıyor. Kapalı ya da internetsiz olabilir; yeniden başladıysa kilidi bir kez açılana kadar hiçbir şey göndermez.</string>
+    <string name="bridge_lost_title">Telefonların eşleşmesi bitti</string>
+    <string name="bridge_lost_body">%1$s ile eşleşme sona erdi. Yeniden eşleştirene kadar telefonlar arasında hiçbir şey gitmez.</string>
+    <string name="bridge_service_channel">Cihaz Köprüsü çalışıyor</string>
+    <string name="bridge_service_title">Cihaz Köprüsü</string>
+    <string name="bridge_service_sends">Buraya gelenler diğer telefona iletiliyor</string>
+    <string name="bridge_service_receives">Eşleşmiş telefon bekleniyor</string>
 </resources>

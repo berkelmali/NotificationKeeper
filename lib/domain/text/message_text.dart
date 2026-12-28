@@ -10,7 +10,9 @@ import 'text_folding.dart';
 /// under their photo, and is always shown.
 bool isPicturePlaceholder(String text) {
   final trimmed = text.trim();
-  return trimmed.isEmpty || isPictureMark(trimmed) || _pictureWord.hasMatch(foldText(trimmed));
+  if (trimmed.isEmpty || isPictureMark(trimmed)) return true;
+  final folded = foldText(trimmed);
+  return _pictureWord.hasMatch(folded) || _pictureSent.hasMatch(folded);
 }
 
 /// Only the camera, which is also what the listener writes for a photo that
@@ -25,6 +27,24 @@ final RegExp _pictureWord = RegExp(
   r'^[^\p{L}\p{N}]*(?:photo|fotograf|foto|image|picture|resim|gorsel|sticker|cikartma)\.?$',
   unicode: true,
 );
+
+/// "💟 Bir çıkartma gönderdi", "📷 Sent a photo": as WhatsApp writes it today.
+/// Without the emoji, somebody could have written that.
+final RegExp _pictureSent = RegExp(
+  r'^[^\p{L}\p{N}]*\p{Extended_Pictographic}[^\p{L}\p{N}]*'
+  r'(?:(?:bir )?(?:fotograf|resim|gorsel|cikartma) gonderdi|sent (?:a |an )?(?:photo|picture|image|sticker))\.?$',
+  unicode: true,
+);
+
+/// Whether [text] announces something a chat app sends besides words, in its
+/// own way: with one of these in front. The listener goes by the same ones
+/// (MediaKind.kt).
+bool announcesMedia(String text) => _mediaMark.hasMatch(text.trimLeft());
+
+/// The same for a photo or a sticker alone.
+bool announcesPicture(String text) => RegExp('^(?:📷|📸|🖼|💟)', unicode: true).hasMatch(text.trimLeft());
+
+final RegExp _mediaMark = RegExp('^(?:📷|📸|🖼|💟|🎥|📹|🎬|📽|👾|🎤|🎙|🎵|🎧|🎶|📄|📎|📃|📁)', unicode: true);
 
 /// How many emoji [text] consists of, or 0 when there is anything else in it.
 int emojiOnlyLength(String text) {

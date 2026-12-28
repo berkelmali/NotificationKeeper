@@ -19,7 +19,7 @@ class NotificationProvider extends ChangeNotifier {
   bool _isLoading = false;
   String _searchQuery = '';
   String? _selectedApp;
-  String _filterMode = 'all'; // all, starred, unread, tagged, recalled, photos
+  String _filterMode = 'all'; // all, starred, unread, tagged, recalled, photos, remote
   String? _selectedTag;
 
   // New feature: date-range filtering (complements text search)
@@ -33,10 +33,6 @@ class NotificationProvider extends ChangeNotifier {
   // anything. Deletes now wait out the undo window before they reach the
   // database, and Undo simply cancels them.
   final Map<int, _PendingDelete> _pendingDeletes = {};
-
-  // Live updates arrive in bursts (a chat app can re-post several times a
-  // second); they are coalesced into one quiet reload.
-  Timer? _refreshDebounce;
 
   List<NotificationModel> get notifications => _filteredNotifications;
   List<NotificationModel> get allNotifications => _allNotifications;
@@ -206,6 +202,12 @@ class NotificationProvider extends ChangeNotifier {
   /// False when a newer reload overtook this one, and has yet to fill the list.
   Future<bool> fetchNotifications({bool silent = false}) async {
     final generation = ++_fetchGeneration;
+    // It sees every change there was up to now, and until it is through nothing
+    // less will do.
+    _allChanged = false;
+    _readingAll = true;
+    _changedRows.clear();
+    _readingRows = const {};
     if (!silent) {
       _isLoading = true;
       notifyListeners();
@@ -220,20 +222,132 @@ class NotificationProvider extends ChangeNotifier {
       } catch (e) {
         debugPrint("Shred pass skipped: $e");
       }
-      final rows = await _repository.getAllNotifications();
+      final rows = await _readSettled(_repository.getAllNotifications, (written) => written.isNotEmpty);
       if (generation != _fetchGeneration) return false; // a newer reload is under way
       // Rows the user just deleted stay hidden while their undo window runs.
       _allNotifications = rows.where((n) => !_pendingDeletes.containsKey(n.id) && !isHidden(n.packageName)).toList();
       _archiveChanged();
     } catch (e) {
       debugPrint("Error fetching notifications: $e");
+      _allChanged = true;
     } finally {
       if (generation == _fetchGeneration) {
+        _readingAll = false;
         _isLoading = false;
         notifyListeners();
       }
     }
     return generation == _fetchGeneration;
+  }
+
+  // --- Live updates ---
+
+  /// What changed since it was last read: all of it, before the first time.
+  bool _allChanged = true;
+  final Set<int> _changedRows = {};
+
+  /// What is being read right now. Kept apart: a row can change again meanwhile.
+  bool _readingAll = false;
+  Set<int> _readingRows = const {};
+
+  /// The [rows] with these ids changed, or are gone; null when it could be any
+  /// of them. The next [catchUp] reads them.
+  void changed(Set<int>? rows) => rows == null ? _allChanged = true : _changedRows.addAll(rows);
+
+  /// What the user changes, on its way to the database. The screen shows such a
+  /// change at once; a read that had not seen it yet would take it back.
+  final Set<Future<void>> _writes = {};
+
+  /// For each read under way, the rows the user changed since it began.
+  final List<Set<int>> _writtenSince = [];
+
+  Future<T> _write<T>(Iterable<int> ids, Future<T> Function() write) async {
+    for (final written in _writtenSince) {
+      written.addAll(ids);
+    }
+    final done = Completer<void>();
+    _writes.add(done.future);
+    try {
+      return await write();
+    } finally {
+      _writes.remove(done.future);
+      done.complete();
+    }
+  }
+
+  /// Reads once the writes under way are through, and again if the user was
+  /// quicker than the read, and what was written makes it [stale].
+  Future<T> _readSettled<T>(Future<T> Function() read, bool Function(Set<int> written) stale) async {
+    while (true) {
+      while (_writes.isNotEmpty) {
+        await Future.wait(_writes.toList());
+      }
+      final written = <int>{};
+      _writtenSince.add(written);
+      try {
+        final rows = await read();
+        if (!stale(written)) return rows;
+      } finally {
+        _writtenSince.removeWhere((other) => identical(other, written));
+      }
+    }
+  }
+
+  /// Quietly reads what changed: a new message is one row, however many there
+  /// are. The whole archive took most of a second of the screen's time once it
+  /// had grown large, for each of them.
+  Future<void> catchUp() async {
+    if (_allChanged || _readingAll || _allNotifications.isEmpty) {
+      await fetchNotifications(silent: true);
+      return;
+    }
+    if (_changedRows.isEmpty) return;
+    // Of two that overlap only the newer counts, as with the reloads; it reads
+    // what the older one was after as well.
+    final generation = ++_fetchGeneration;
+    final ids = _readingRows = {..._readingRows, ..._changedRows};
+    _changedRows.clear();
+    var expired = 0;
+    try {
+      expired = await _repository.shredExpiredCodesNow();
+    } catch (e) {
+      debugPrint("Shred pass skipped: $e");
+    }
+    // A code that is no more must not stay on the screen, wherever it is.
+    final rows = expired > 0
+        ? null
+        : await _readSettled(() => _repository.getNotifications(ids), (written) => written.any(ids.contains));
+    if (generation != _fetchGeneration) return;
+    if (rows == null) {
+      await fetchNotifications(silent: true);
+      return;
+    }
+    _readingRows = const {};
+    _putRows(ids, rows);
+    _archiveChanged();
+    notifyListeners();
+  }
+
+  /// The rows with these [ids] are now [rows], or gone. The list stays in the
+  /// order it is read in, newest first.
+  void _putRows(Set<int> ids, List<NotificationModel> rows) {
+    final now = {
+      for (final n in rows)
+        if (!_pendingDeletes.containsKey(n.id) && !isHidden(n.packageName)) n.id: n,
+    };
+    final list = <NotificationModel>[];
+    for (final n in _allNotifications) {
+      if (!ids.contains(n.id)) {
+        list.add(n);
+      } else if (now[n.id]?.timestamp == n.timestamp) {
+        list.add(now.remove(n.id)!);
+      }
+    }
+    for (final n in now.values.toList()..sort((a, b) => a.id.compareTo(b.id))) {
+      final at = list.indexWhere((other) => other.timestamp <= n.timestamp);
+      list.insert(at < 0 ? list.length : at, n);
+    }
+    _allNotifications = list;
   }
 
   /// What an app is called, for "app:" in a search. The archive knows better
@@ -265,14 +379,6 @@ class NotificationProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Asks for a quiet reload soon; repeated calls within the window merge.
-  void scheduleRefresh() {
-    _refreshDebounce?.cancel();
-    _refreshDebounce = Timer(const Duration(milliseconds: 350), () {
-      fetchNotifications(silent: true);
-    });
-  }
-
   /// Removes a notification from the list now and from the database after
   /// [window], unless [undoDelete] is called first.
   void deleteWithUndo(int id, {Duration window = undoWindow}) {
@@ -282,21 +388,22 @@ class NotificationProvider extends ChangeNotifier {
     _pendingDeletes.remove(id)?.timer.cancel();
     _pendingDeletes[id] = _PendingDelete(
       item: item,
-      index: index,
       timer: Timer(window, () => _commitDelete(id)),
     );
     _archiveChanged();
     notifyListeners();
   }
 
-  /// Puts a deleted notification back where it was. False if its undo window
+  /// Puts a deleted notification back in its place. False if its undo window
   /// has already closed.
   bool undoDelete(int id) {
     final pending = _pendingDeletes.remove(id);
     if (pending == null) return false;
     pending.timer.cancel();
     if (isHidden(pending.item.packageName)) return true; // Not deleted, and not to be seen.
-    _allNotifications.insert(pending.index.clamp(0, _allNotifications.length), pending.item);
+    _putRows({id}, [pending.item]);
+    // Its photo may have come since.
+    changed({id});
     _archiveChanged();
     notifyListeners();
     return true;
@@ -317,12 +424,11 @@ class NotificationProvider extends ChangeNotifier {
     final pending = _pendingDeletes.remove(id);
     if (pending == null) return;
     pending.timer.cancel();
-    await _repository.deleteNotification(id);
+    await _write([id], () => _repository.deleteNotification(id));
   }
 
   @override
   void dispose() {
-    _refreshDebounce?.cancel();
     for (final pending in _pendingDeletes.values) {
       pending.timer.cancel();
     }
@@ -330,7 +436,7 @@ class NotificationProvider extends ChangeNotifier {
   }
 
   Future<void> deleteNotification(int id) async {
-    final success = await _repository.deleteNotification(id);
+    final success = await _write([id], () => _repository.deleteNotification(id));
     if (success) {
       _allNotifications.removeWhere((n) => n.id == id);
       _archiveChanged();
@@ -356,7 +462,7 @@ class NotificationProvider extends ChangeNotifier {
       _archiveChanged();
       notifyListeners();
       
-      final success = await _repository.toggleStar(id, newStarred);
+      final success = await _write([id], () => _repository.toggleStar(id, newStarred));
       if (!success) {
         // Revert
         _allNotifications[index] = notification;
@@ -381,7 +487,7 @@ class NotificationProvider extends ChangeNotifier {
     if (changed.isEmpty) return;
     _archiveChanged();
     notifyListeners();
-    await _repository.setRead(changed, isRead);
+    await _write(changed, () => _repository.setRead(changed, isRead));
   }
 
   /// Reminds of a notification [at] that time, or no longer.
@@ -391,7 +497,7 @@ class NotificationProvider extends ChangeNotifier {
     _allNotifications[index] = _allNotifications[index].copyWith(remindAt: () => at?.millisecondsSinceEpoch);
     _archiveChanged();
     notifyListeners();
-    await const ToolsRepository().setReminder(id, at);
+    await _write([id], () => const ToolsRepository().setReminder(id, at));
   }
 
   /// Feature 3: Update tags for a notification
@@ -404,7 +510,7 @@ class NotificationProvider extends ChangeNotifier {
       _archiveChanged();
       notifyListeners();
       
-      await _repository.updateTags(id, tagStr);
+      await _write([id], () => _repository.updateTags(id, tagStr));
     }
   }
 
@@ -462,6 +568,9 @@ class NotificationProvider extends ChangeNotifier {
       filtered = filtered.where((n) => n.isRecalled).toList();
     } else if (_filterMode == 'reminders') {
       filtered = filtered.where((n) => n.remindAt != null).toList();
+    } else if (_filterMode == 'remote') {
+      // What came over the Device Bridge.
+      filtered = filtered.where((n) => n.sourceDevice != null).toList();
     } else if (_filterMode == 'photos') {
       // Photo vault: only notifications that carried a picture
       filtered = filtered.where((n) => n.hasImage || n.hasFile).toList();
@@ -494,8 +603,7 @@ class NotificationProvider extends ChangeNotifier {
 
 class _PendingDelete {
   final NotificationModel item;
-  final int index;
   final Timer timer;
 
-  _PendingDelete({required this.item, required this.index, required this.timer});
+  _PendingDelete({required this.item, required this.timer});
 }

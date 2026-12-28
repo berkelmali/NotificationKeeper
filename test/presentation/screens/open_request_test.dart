@@ -17,6 +17,7 @@ import 'package:app/presentation/screens/digest_screen.dart';
 import 'package:app/presentation/screens/home_screen.dart';
 import 'package:app/presentation/screens/vault_lock_screen.dart';
 import 'package:app/presentation/theme/app_theme.dart';
+import 'package:app/presentation/widgets/art.dart';
 import 'package:app/presentation/widgets/notification_detail_sheet.dart';
 
 /// Tapping an alert or a widget row opens what it was about.
@@ -30,6 +31,7 @@ void main() {
   late List<Map<String, Object?>> stored;
   late List<Object?> markedRead;
   var loads = 0;
+  var access = true;
 
   Map<String, Object?> row(int id, String title, String text, {bool message = true}) => {
         'id': id,
@@ -50,6 +52,7 @@ void main() {
     place = null;
     markedRead = [];
     loads = 0;
+    access = true;
     stored = [
       for (var id = 1; id <= 60; id++) row(id, 'Ayşe', 'Mesaj $id'),
       row(61, 'Yedekleme', 'Fotoğraflarınız yüklendi', message: false),
@@ -57,10 +60,12 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
       switch (call.method) {
         case 'isServiceEnabled':
-          return true;
+          return access;
         case 'getAllNotifications':
           loads++;
           return stored;
+        case 'getNotifications':
+          return [for (final row in stored) if ((call.arguments['ids'] as List).contains(row['id'])) row];
         case 'getMonitoredApps':
           return <Object?>[];
         case 'takeOpenRequest':
@@ -138,6 +143,18 @@ void main() {
     }
     await tester.tap(find.text('Unlock'));
     await tester.pumpAndSettle();
+  }
+
+  /// The rest of the PIN, and one frame.
+  Future<void> enterPinTail(WidgetTester tester) async {
+    await tester.pump();
+    for (final digit in '234'.split('')) {
+      await tester.tap(find.text(digit));
+      await tester.pump();
+    }
+    await tester.tap(find.text('Unlock'));
+    await tester.pump();
+    await tester.pump();
   }
 
   testWidgets('a message is shown in its chat, when the app starts with it', (tester) async {
@@ -221,12 +238,45 @@ void main() {
     expect(tester.widget<Badge>(badge.first).isLabelVisible ? count() : 0, before - chat.unreadCount);
   });
 
-  testWidgets('after "forgot PIN", the new PIN comes first', (tester) async {
-    const unlockPrompt = MethodChannel('plugins.flutter.io/local_auth');
-    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(unlockPrompt, (_) async => true);
-    addTearDown(() => messenger.setMockMethodCallHandler(unlockPrompt, null));
+  testWidgets('the padlock opens over an app that can be used already', (tester) async {
+    final vault = _FakeVault(on: true);
+    await pumpApp(tester, vault: vault);
+    for (final digit in '1234'.split('')) {
+      await tester.tap(find.text(digit));
+      await tester.pump();
+    }
+    await tester.tap(find.text('Unlock'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(LockArt), findsOneWidget, reason: 'it is on its way out');
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Apps')));
+    await tester.pumpAndSettle();
+    expect(find.byType(LockArt), findsNothing);
+    expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex, 2);
 
+    // Locked again halfway out: shut, whole, and without the digits of before.
+    vault.lockNow();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1'));
+    await enterPinTail(tester);
+    await tester.pump(const Duration(milliseconds: 100));
+    vault.lockNow();
+    await tester.pump();
+    expect(tester.widget<LockArt>(find.byType(LockArt)).opening.value, 0);
+    await enterPin(tester);
+    expect(find.byType(LockArt), findsNothing);
+  });
+
+  testWidgets('with animations off, the lock is gone at once', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await pumpApp(tester, vault: _FakeVault(on: true));
+    await tester.tap(find.text('1'));
+    await enterPinTail(tester);
+    expect(find.byType(LockArt), findsNothing);
+  });
+
+  testWidgets('after "forgot PIN", the new PIN comes first', (tester) async {
     requested = 20;
     final vault = _FakeVault(on: true);
     await pumpApp(tester, vault: vault);
@@ -256,6 +306,43 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Choose a new PIN'), findsNothing);
     expect(find.text('Mesaj 20'), findsOneWidget);
+  });
+
+  testWidgets('what arrives while the app is open is read alone, and shown', (tester) async {
+    const events = EventChannel('com.example.notification_keeper/events');
+    late MockStreamHandlerEventSink told;
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockStreamHandler(events, MockStreamHandler.inline(onListen: (_, sink) {
+      told = sink;
+    }));
+    addTearDown(() => messenger.setMockStreamHandler(events, null));
+    await pumpApp(tester);
+    loads = 0;
+
+    stored.add(row(62, 'Mehmet', 'Yoldayım'));
+    told.success({'event': 'posted', 'ids': [62]});
+    await tester.pumpAndSettle(const Duration(milliseconds: 400));
+    expect(find.text('Mehmet'), findsWidgets);
+    expect(loads, 0);
+
+    stored.removeLast();
+    told.success({'event': 'updated', 'ids': null});
+    await tester.pumpAndSettle(const Duration(milliseconds: 400));
+    expect(find.text('Mehmet'), findsNothing);
+    expect(loads, 1);
+  });
+
+  testWidgets('what was kept before the app knew that it has access again is shown', (tester) async {
+    await pumpApp(tester);
+    access = false;
+    await comeBack(tester);
+
+    // Given back in Android's settings: the listener takes what is in the shade.
+    access = true;
+    stored = [...stored, row(62, 'Mehmet', 'Yoldayım')];
+    await comeBack(tester);
+    await tester.pumpAndSettle(const Duration(milliseconds: 400));
+    expect(find.text('Mehmet'), findsWidgets);
   });
 
   testWidgets('with the vault locked it waits for the PIN, unread', (tester) async {
@@ -289,6 +376,9 @@ class _FakeVault extends VaultProvider {
 
   @override
   Future<PinCheck> verifyPin(String candidate) async => const PinCheck(PinCheckResult.ok);
+
+  @override
+  Future<ScreenLockResult> confirmScreenLock({required String title}) async => ScreenLockResult.ok;
 
   @override
   Future<void> syncVaultState(bool on) async {}

@@ -6,6 +6,23 @@
          prompt never appeared - local_auth cannot invoke it without them. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.USE_FINGERPRINT" />
+    <!-- Only for the Device Bridge: nothing connects anywhere until two phones are paired. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- What the phone at home passes on. Each is asked for when the owner switches it on
+         for the bridge, and the bridge works with any of them missing. -->
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.READ_CALL_LOG" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- Its service: "transfer text messages from one device to another" is Android's own
+         description of this type. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- A tablet can receive. -->
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
     <application
         android:label="Notification Keeper"
@@ -59,6 +76,43 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
+
+        <!-- The Device Bridge -->
+        <service android:name="com.example.notification_keeper.bridge.BridgeService"
+                 android:foregroundServiceType="remoteMessaging"
+                 android:exported="false" />
+        <receiver android:name="com.example.notification_keeper.bridge.SmsReceiver"
+                  android:permission="android.permission.BROADCAST_SMS"
+                  android:exported="true">
+            <intent-filter>
+                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+            </intent-filter>
+        </receiver>
+        <!-- Only Android can send this broadcast. -->
+        <receiver android:name="com.example.notification_keeper.bridge.CallReceiver"
+                  android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.PHONE_STATE" />
+            </intent-filter>
+        </receiver>
+        <receiver android:name="com.example.notification_keeper.bridge.HeartbeatReceiver"
+                  android:exported="false" />
+        <receiver android:name="com.example.notification_keeper.bridge.BootReceiver"
+                  android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+        <service android:name="com.example.notification_keeper.bridge.PushService"
+                 android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+        <!-- Google hears nothing from this app before two phones are paired (see Push). -->
+        <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
+        <meta-data android:name="firebase_data_collection_default_enabled" android:value="false" />
 
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->

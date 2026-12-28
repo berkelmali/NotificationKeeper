@@ -9,6 +9,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/animated_counter.dart';
 import '../widgets/app_icon_widget.dart';
+import '../widgets/art.dart';
 
 /// Pop the noise: the noisiest apps float around as bubbles sized by how many
 /// notifications they sent, and tapping one bursts it. At the end it says who
@@ -456,24 +457,12 @@ class _BubbleFace extends StatelessWidget {
           colors: [Color.lerp(color, Colors.white, 0.45)!, color, Color.lerp(color, Colors.black, 0.3)!],
           stops: const [0, 0.55, 1],
         ),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: 1.5),
         boxShadow: [BoxShadow(color: color.withValues(alpha: 0.45), blurRadius: 18, offset: const Offset(0, 6))],
       ),
       child: Stack(
         children: [
-          // The shine that makes it read as a bubble.
-          Positioned(
-            left: r * 0.42,
-            top: r * 0.28,
-            child: Container(
-              width: r * 0.42,
-              height: r * 0.24,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.32),
-                borderRadius: BorderRadius.all(Radius.elliptical(r * 0.42, r * 0.24)),
-              ),
-            ),
-          ),
+          // What the glass mirrors: it makes any colour a bubble.
+          ArtPicture(Art.bubble, size: r * 2),
           Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,

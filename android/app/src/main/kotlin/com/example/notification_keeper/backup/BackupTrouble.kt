@@ -8,6 +8,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.example.notification_keeper.app.R
 import com.example.notification_keeper.service.OpenRequest
+import com.example.notification_keeper.service.setLogo
 
 /** Says that the automatic backup did not work. Taps open the backup's settings. */
 internal object BackupTrouble {
@@ -24,7 +25,7 @@ internal object BackupTrouble {
             manager.notify(
                 CHANNEL.hashCode(),
                 NotificationCompat.Builder(context, CHANNEL)
-                    .setSmallIcon(R.mipmap.ic_launcher)
+                    .setLogo(context)
                     .setContentTitle(context.getString(R.string.backup_failed_title))
                     .setContentText(context.getString(R.string.backup_failed_body))
                     .setStyle(NotificationCompat.BigTextStyle().bigText(context.getString(R.string.backup_failed_body)))

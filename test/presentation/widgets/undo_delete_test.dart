@@ -17,6 +17,7 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
       switch (call.method) {
         case 'getAllNotifications':
+          // Newest first, as the archive is read.
           return [
             for (final id in [1, 2])
               {
@@ -24,7 +25,7 @@ void main() {
                 'packageName': 'com.whatsapp',
                 'title': 'Ayşe',
                 'content': 'Mesaj $id',
-                'timestamp': 1700000000000 + id,
+                'timestamp': 1700000000000 - id,
                 'isGroupSummary': false,
                 'isRead': true,
                 'isStarred': false,

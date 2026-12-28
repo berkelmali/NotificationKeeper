@@ -59,6 +59,14 @@ class NotificationCard extends StatelessWidget {
     final text = (n.content ?? '').trim();
 
     final badges = <Widget>[
+      if (n.sourceDevice case final device?)
+        _Badge(
+          icon: Icons.phonelink_rounded,
+          label: device,
+          spoken: l10n.fromDevice(device),
+          background: cs.primaryContainer,
+          foreground: cs.onPrimaryContainer,
+        ),
       if (n.isRecalled)
         _Badge(
           icon: Icons.undo_rounded,
@@ -245,12 +253,16 @@ class _Badge extends StatelessWidget {
   final Color foreground;
   final bool tabular;
 
+  /// Where the icon says what the words alone do not.
+  final String? spoken;
+
   const _Badge({
     required this.icon,
     required this.label,
     required this.background,
     required this.foreground,
     this.tabular = false,
+    this.spoken,
   });
 
   @override
@@ -263,12 +275,17 @@ class _Badge extends StatelessWidget {
         children: [
           Icon(icon, size: 14, color: foreground),
           const SizedBox(width: 4),
-          Text(
-            label,
-            style: context.text.labelMedium?.copyWith(
-              color: foreground,
-              fontWeight: FontWeight.w600,
-              fontFeatures: tabular ? const [FontFeature.tabularFigures()] : null,
+          Flexible(
+            child: Text(
+              label,
+              semanticsLabel: spoken,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.text.labelMedium?.copyWith(
+                color: foreground,
+                fontWeight: FontWeight.w600,
+                fontFeatures: tabular ? const [FontFeature.tabularFigures()] : null,
+              ),
             ),
           ),
         ],
