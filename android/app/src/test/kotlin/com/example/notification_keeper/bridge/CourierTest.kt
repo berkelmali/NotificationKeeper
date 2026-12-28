@@ -143,6 +143,29 @@ class CourierTest {
     }
 
     @Test
+    fun `what happens in one and the same moment goes in order`() = runBlocking {
+        val events = List(12) { code.copy(text = "$it") }
+        for (event in events) home.courier.put(event)
+        home.courier.deliver()
+        away.courier.fetch()
+        assertEquals(events, away.inbox)
+    }
+
+    @Test
+    fun `an event waits on the server while the key cannot be used`() = runBlocking {
+        home.courier.put(code)
+        home.courier.deliver()
+        val key = away.vault.receiveKey
+        // Is there, and refuses to work.
+        away.vault.receiveKey = MemoryVault.key(ByteArray(5))
+        runCatching { away.courier.fetch() }
+        assertEquals(1, server.events.size)
+        away.vault.receiveKey = key
+        away.courier.fetch()
+        assertEquals(listOf(code), away.inbox)
+    }
+
+    @Test
     fun `a text of any length and kind fits`() = runBlocking {
         for (text in listOf("ş".repeat(9_000), "👋".repeat(9_000), "漢".repeat(9_000), "\u0001".repeat(9_000), "/".repeat(9_000))) {
             home.courier.put(RemoteEvent.Note("app", text, text, text, text, text, 1))

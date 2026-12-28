@@ -128,6 +128,27 @@ class SupabaseServerTest {
     }
 
     @Test
+    fun `a key the server does not take is no word on the session`() {
+        answer = ::working
+        call()
+        now += 3_600_000
+        answer = { 401 to "{\"message\":\"Invalid API key\"}" }
+        assertThrows(BridgeServer.Rejected::class.java) { call() }
+        assertEquals("refresh1", phone.store.session?.refresh)
+    }
+
+    @Test
+    fun `a session that cannot be read for now is not replaced by a new one`() {
+        answer = ::working
+        call()
+        phone.vault.isStuck = true
+        runCatching { call() }
+        phone.vault.isStuck = false
+        assertEquals("a new user would not belong to the pair", 1, requests.count { it.path == "/auth/v1/signup" })
+        assertEquals("access1", phone.store.session?.access)
+    }
+
+    @Test
     fun `no connection, a hotel's sign-in page and a redirect are all for later`() {
         answer = { 200 to "<html>Welcome</html>" }
         assertThrows(BridgeServer.Unreachable::class.java) { call() }

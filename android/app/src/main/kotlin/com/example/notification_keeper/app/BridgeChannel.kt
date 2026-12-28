@@ -6,6 +6,7 @@ import com.example.notification_keeper.bridge.Bridge
 import com.example.notification_keeper.bridge.BridgeServer
 import com.example.notification_keeper.bridge.BridgeWorker
 import com.example.notification_keeper.bridge.Choice
+import com.example.notification_keeper.bridge.KeyVault
 import com.example.notification_keeper.bridge.Pairing
 import com.example.notification_keeper.bridge.Permission
 import com.example.notification_keeper.bridge.PhoneStatus
@@ -56,8 +57,8 @@ class BridgeChannel(private val activity: Activity, private val scope: Coroutine
                 }
                 withContext(Dispatchers.Main) { if (outcome != null) result.success(outcome.name) else result.error("FAILED", null, null) }
             }
-            "choice" -> result.success(bridge.store.choice.toMap())
-            "choose" -> {
+            "choice" -> settings(result) { bridge.store.choice.toMap() }
+            "choose" -> settings(result) {
                 val before = bridge.store.choice
                 bridge.store.choice = Choice(
                     sms = call.argument<Boolean>("sms") ?: before.sms,
@@ -66,7 +67,7 @@ class BridgeChannel(private val activity: Activity, private val scope: Coroutine
                     onlyListed = call.argument<Boolean>("onlyListed") ?: before.onlyListed,
                     apps = call.argument<List<String>>("apps")?.toSet() ?: before.apps,
                 )
-                result.success(bridge.store.choice.toMap())
+                bridge.store.choice.toMap()
             }
             "permissions" -> result.success(Permission.entries.associate { it.name to it.isGranted(activity) })
             "ask" -> {
@@ -75,6 +76,16 @@ class BridgeChannel(private val activity: Activity, private val scope: Coroutine
             }
             else -> result.notImplemented()
         }
+    }
+
+    /** Read and written at once, unless the keys cannot be used now. */
+    private fun settings(result: MethodChannel.Result, work: () -> Map<String, Any?>) {
+        val settings = try {
+            work()
+        } catch (e: KeyVault.Unreadable) {
+            return result.error("OFFLINE", e.message, null)
+        }
+        result.success(settings)
     }
 
     private fun answer(bridge: Bridge, result: MethodChannel.Result, step: suspend () -> Pairing.State) {

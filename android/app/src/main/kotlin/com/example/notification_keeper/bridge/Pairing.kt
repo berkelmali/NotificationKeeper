@@ -132,7 +132,8 @@ class Pairing(
 
     /** Says the numbers differ, gives up a pairing, or unpairs. This phone forgets the keys at once, server or not. */
     suspend fun leave(): State = lock.withLock {
-        val known = attempt != null || store.pair != null
+        // Also when it cannot be read: this is the way out of a pair that no longer works.
+        val known = attempt != null || store.hasPair
         end()
         if (known) store.leaving = true
         try {
@@ -247,8 +248,11 @@ class Pairing(
 
     /** The server's idea of the pair and this phone's do not go together: over, on both sides. */
     private suspend fun broken(why: Reason): State {
+        val peer = store.peer
+        val wasPaired = attempt == null && store.pair != null
         end()
         store.leaving = true
+        if (wasPaired) onLost(peer)
         try {
             finishLeaving()
         } catch (e: BridgeServer.Unreachable) {

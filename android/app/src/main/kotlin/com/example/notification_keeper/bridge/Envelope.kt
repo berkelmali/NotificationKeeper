@@ -1,6 +1,8 @@
 package com.example.notification_keeper.bridge
 
 import java.security.GeneralSecurityException
+import java.security.ProviderException
+import javax.crypto.BadPaddingException
 import javax.crypto.Cipher
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
@@ -20,30 +22,45 @@ object Envelope {
     private const val TAG_BITS = 128
     private const val IV_BYTES = 12
 
-    fun seal(key: SecretKey, pairId: String, id: String, text: String): String {
+    /** Throws [KeyVault.Unreadable] when the key does not work now; so does [open]. */
+    fun seal(key: SecretKey, pairId: String, id: String, text: String): String = working {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         // The cipher picks the IV: a Keystore key takes no other.
         cipher.init(Cipher.ENCRYPT_MODE, key)
         cipher.updateAAD(binding(pairId, id))
         val sealed = cipher.doFinal(fill(text.toByteArray()))
-        return "$VERSION.${encode(cipher.iv + sealed)}"
+        "$VERSION.${encode(cipher.iv + sealed)}"
     }
 
     /** The text, or null for anything that is not from the other phone, for this id, unchanged. */
     fun open(key: SecretKey, pairId: String, id: String, envelope: String): String? {
         if (!envelope.startsWith("$VERSION.")) return null
-        return try {
-            val bytes = decode(envelope.substring(VERSION.length + 1))
-            if (bytes.size <= IV_BYTES) return null
+        val bytes = try {
+            decode(envelope.substring(VERSION.length + 1))
+        } catch (e: IllegalArgumentException) {
+            return null
+        }
+        if (bytes.size < IV_BYTES + TAG_BITS / 8) return null
+        return working {
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, bytes, 0, IV_BYTES))
             cipher.updateAAD(binding(pairId, id))
-            empty(cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES))?.toString(Charsets.UTF_8)
-        } catch (e: GeneralSecurityException) {
-            null
-        } catch (e: IllegalArgumentException) {
-            null
+            try {
+                empty(cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES))?.toString(Charsets.UTF_8)
+            } catch (e: BadPaddingException) {
+                // What GCM says to one that was changed, or that another key made.
+                null
+            }
         }
+    }
+
+    /** All else that goes wrong is the Keystore's doing, and says nothing about the envelope. */
+    private inline fun <T> working(work: () -> T): T = try {
+        work()
+    } catch (e: GeneralSecurityException) {
+        throw KeyVault.Unreadable(e)
+    } catch (e: ProviderException) {
+        throw KeyVault.Unreadable(e)
     }
 
     private fun binding(pairId: String, id: String) = "nk-bridge-$VERSION|$pairId|$id".toByteArray()

@@ -43,6 +43,7 @@ class _BridgeScreenState extends State<BridgeScreen> {
   bool? _available;
   BridgeState? _state;
   BridgeChoice _choice = const BridgeChoice();
+  bool _choiceRead = false;
   Set<BridgePermission> _missing = const {};
   bool _alertsAllowed = true;
   bool _offline = false;
@@ -72,15 +73,25 @@ class _BridgeScreenState extends State<BridgeScreen> {
     if (!mounted) return;
     setState(() => _available = available);
     if (!available) return;
-    final choice = await _bridge.choice();
-    if (!mounted) return;
-    setState(() => _choice = choice);
+    try {
+      final choice = await _bridge.choice();
+      if (!mounted) return;
+      setState(() => _choice = choice);
+      _choiceRead = true;
+    } on BridgeException {
+      if (!mounted) return;
+      // Not shown with a guess: a tap would save that over what was chosen.
+      setState(() => _offline = true);
+      _ask(_retry, _load);
+      return;
+    }
     // Neither has to wait for the other.
     await Future.wait([_readPermissions(), _refresh()]);
   }
 
   Future<void> _resume() async {
     if (_available != true) return;
+    if (!_choiceRead) return _load();
     await Future.wait([
       // Android's question may just have been answered.
       _readPermissions(),
@@ -141,11 +152,11 @@ class _BridgeScreenState extends State<BridgeScreen> {
     }
   }
 
-  void _ask(Duration after) {
+  void _ask(Duration after, [Future<void> Function()? step]) {
     _next?.cancel();
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     if (lifecycle == AppLifecycleState.hidden || lifecycle == AppLifecycleState.paused) return;
-    _next = Timer(after, _refresh);
+    _next = Timer(after, step ?? _refresh);
   }
 
   void _say(String message) => ScaffoldMessenger.of(context)

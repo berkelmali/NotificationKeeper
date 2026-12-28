@@ -11,6 +11,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.example.notification_keeper.app.BuildConfig
 import com.example.notification_keeper.data.database.AppDatabase
 import com.example.notification_keeper.data.entity.AppPreferenceEntity
+import com.example.notification_keeper.service.AlertChannel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -106,7 +107,7 @@ class BridgeOnPhoneTest {
         // Nobody asks for it here but the service.
         until("a code on this phone") {
             context.getSystemService(NotificationManager::class.java).activeNotifications.any {
-                it.notification.channelId == Arrival.CHANNEL && "771204" in it.notification.extras.getString("android.title").orEmpty()
+                it.notification.channelId == AlertChannel.BRIDGE_CODES.id && "771204" in it.notification.extras.getString("android.title").orEmpty()
             }
         }
         delay(3_000)

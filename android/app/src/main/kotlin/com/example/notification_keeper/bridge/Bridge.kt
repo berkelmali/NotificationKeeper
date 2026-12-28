@@ -54,15 +54,28 @@ class Bridge(private val context: Context, server: BridgeServer, val store: Brid
         if (!courier.deliver()) BridgeWorker.soon(context)
     }
 
-    /** Whether the service has something to do here: see [BridgeService]. */
-    val needsService get() = courier.isSending || pairing.isPaired && store.self.receives && !store.isWokenByPush
+    /** Whether the service has something to do here: see [BridgeService]. While that cannot be read, it goes on. */
+    val needsService: Boolean
+        get() = try {
+            courier.isSending || pairing.isPaired && store.self.receives && !store.isWokenByPush
+        } catch (e: KeyVault.Unreadable) {
+            true
+        }
+
+    /** Whether there is no pair, nor one still to be left. One that cannot be read now is one. */
+    val isIdle: Boolean
+        get() = try {
+            !pairing.isPaired && !store.leaving
+        } catch (e: KeyVault.Unreadable) {
+            false
+        }
 
     /**
      * Everything that is due now and then: tells the other phone how this one is,
      * sends what waits, brings what is there. False when it is to be tried again.
      */
     suspend fun heartbeat(): Boolean {
-        if (!pairing.isPaired && !store.leaving) {
+        if (isIdle) {
             sync()
             return true
         }

@@ -16,7 +16,8 @@ interface BridgeDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun enqueue(event: OutgoingEvent)
 
-    @Query("SELECT * FROM bridge_outbox ORDER BY createdAt, id LIMIT :limit")
+    /** In the order it happened, also within one millisecond: the ids are random, SQLite's own row number is not. */
+    @Query("SELECT * FROM bridge_outbox ORDER BY createdAt, rowid LIMIT :limit")
     suspend fun waiting(limit: Int): List<OutgoingEvent>
 
     @Query("DELETE FROM bridge_outbox WHERE id = :id")

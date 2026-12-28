@@ -15,9 +15,19 @@ import javax.crypto.spec.SecretKeySpec
 
 /** Keys in memory: there is no Android Keystore on a computer. */
 class MemoryVault : KeyVault {
+    /** Set, no key can be read for now. */
+    var isStuck = false
+
     override var sendKey: SecretKey? = null
+        get() = field.also { answer() }
     override var receiveKey: SecretKey? = null
+        get() = field.also { answer() }
     override var ownKey: SecretKey = key(ByteArray(32).also { SecureRandom().nextBytes(it) })
+        get() = field.also { answer() }
+
+    private fun answer() {
+        if (isStuck) throw KeyVault.Unreadable()
+    }
 
     override fun keep(sendKey: ByteArray, receiveKey: ByteArray) {
         this.sendKey = key(sendKey)
