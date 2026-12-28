@@ -2132,3 +2132,33 @@ Hiçbiri kayıt kaybı değildi: arşivde doğrusu duruyordu, yanlış olan ekra
 | Verilen APK | Emülatörde (Android 16) 2.8.2'nin üstüne kuruldu, 500 kayıt yerinde. Ekran açıkken gelen bildirim ve erişim yeniden açılırken gelen, listede göründü |
 | Hız, 20.000 kayıt | 2.8.2 ile aynı aralıkta (bildirim başına 0,9–2,6 sn; 2.8.2: 1,1–3,8). Ölçümler dalgalı, yavaşlama görünmüyor |
 | Denenmeyen | Gerçek telefon |
+
+# Faz 36 — Sürüm 2.8.4: Eşleşme bir anlık aksamada silinmesin
+
+2.8.3'ten sonra köprünün kodunu baştan okudum. Telefonun anahtar kasası (Android Keystore)
+bir an yanıt vermezse uygulama bunu "anahtar yok" sayıyordu:
+
+- Eşleşme bitiyor ya da uygulama sunucuda yeni bir kullanıcı açıyordu; eskisi geri
+  gelmiyordu. Artık birkaç kez yeniden soruyor, olmazsa hiçbir şeyi silmeden sonraya
+  bırakıyor. Anahtar bir saat boyunca okunamazsa gitmiş sayılıyor, yoksa bir daha
+  eşleşilemezdi
+- Tam o anda gelen kod okunamadan sunucudan siliniyordu. Artık orada bekliyor
+- Anahtarlar gerçekten gitmişse eşleşme bu telefonda sessizce bitiyordu. Artık bildirimi var
+- Sunucu projenin anahtarını geri çevirirse oturum artık silinmiyor
+- Aynı milisaniyede olan iki şey karışık sırayla gidebiliyordu
+- GitHub'daki denetim paketleri her seferinde baştan indirmiyor: 2.8.3'ün `main`
+  denetimi, paket deposu "çok fazla istek" dediği için bir kez başarısız olmuştu. Telefonda
+  çalışan testler de artık orada derleniyor; biri bir süredir derlenmiyormuş
+
+Bunu gerçek bir telefonda yaşayan olmadı; kodda buldum ve taklit bir kasayla gösterdim.
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
+| `flutter test` | **644 geçti** (önce 643) |
+| Kotlin birim testleri | **303 test, hata yok** (önce 291); düzeltmelerin testleri önce başarısız oldu |
+| Sunucu ve iPhone sayfası testleri | **43/43 geçti** |
+| Anahtar kasası testleri, emülatörün gerçek kasasında | **4/4 geçti** |
+| İki emülatör, gerçek Supabase | 2.8.3'te eşleşip açılmadan 2.8.4'e güncellendi: eşleşme duruyor, kod 5 sn. 12 kodun hepsi birer kez geldi; arama, kesik internet ve yeniden başlatma da çalıştı |
+| Bilinen sınır | Evdeki telefon yeniden başlarsa ekran kilidi bir kez açılana kadar hiçbir şey iletmiyor. O arada gelen SMS kilit açılınca geliyor |
+| Denenmeyen | Gerçek telefonda SMS kodu ve arama |
