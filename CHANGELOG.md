@@ -2127,6 +2127,8 @@ Hiçbiri kayıt kaybı değildi: arşivde doğrusu duruyordu, yanlış olan ekra
 |---|---|
 | `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
 | `flutter test` | **643 geçti** (önce 636); yeni testler düzeltmeden önce başarısız oldu |
-| Kotlin birim testleri | Kotlin kodu değişmedi; bu sürümde yeniden çalıştırılmadı (2.8.2'de 291, hata yok) |
+| Kotlin birim testleri | **291 test, hata yok** (Kotlin kodu değişmedi) |
 | Sunucu ve iPhone sayfası testleri | **43/43 geçti** |
-| Denenmeyen | Emülatör ve gerçek telefon |
+| Verilen APK | Emülatörde (Android 16) 2.8.2'nin üstüne kuruldu, 500 kayıt yerinde. Ekran açıkken gelen bildirim ve erişim yeniden açılırken gelen, listede göründü |
+| Hız, 20.000 kayıt | 2.8.2 ile aynı aralıkta (bildirim başına 0,9–2,6 sn; 2.8.2: 1,1–3,8). Ölçümler dalgalı, yavaşlama görünmüyor |
+| Denenmeyen | Gerçek telefon |
