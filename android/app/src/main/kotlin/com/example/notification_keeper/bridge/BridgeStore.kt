@@ -2,19 +2,24 @@ package com.example.notification_keeper.bridge
 
 import android.content.Context
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 import kotlin.reflect.KProperty
 
 /**
  * What the bridge has to remember, sealed with a key from the Keystore: a session
  * is as good as a password. On another phone, where that key does not exist, all
- * of it reads as not there, and that phone is simply not paired.
+ * of it reads as not there, and that phone is simply not paired. While the key
+ * cannot be read, reading and writing throw [KeyVault.Unreadable].
  */
 class BridgeStore(context: Context, private val vault: KeyVault) {
     private val prefs = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
     /** The pair this phone belongs to, and since when. */
     data class Pair(val id: String, val side: Handshake.Side, val since: Long = 0)
+
+    /** Whether a pair is written down, readable or not. */
+    val hasPair get() = prefs.contains("pair")
 
     /** This phone's anonymous user on the server. */
     data class Session(val access: String, val refresh: String, val expiresAt: Long)
@@ -97,9 +102,10 @@ class BridgeStore(context: Context, private val vault: KeyVault) {
 
     private fun read(name: String): JSONObject? {
         val sealed = prefs.getString(name, null) ?: return null
+        val text = Envelope.open(vault.ownKey, FILE, name, sealed) ?: return null
         return try {
-            Envelope.open(vault.ownKey, FILE, name, sealed)?.let(::JSONObject)
-        } catch (e: Exception) {
+            JSONObject(text)
+        } catch (e: JSONException) {
             null
         }
     }

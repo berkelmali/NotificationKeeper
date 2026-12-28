@@ -154,8 +154,8 @@ class Courier(
             for (i in 0 until events.length()) {
                 val id = events.getJSONObject(i).getString("id")
                 if (!tried.add(id)) continue
-                val event = Envelope.open(key, pair.id, id, events.getJSONObject(i).getString("body"))?.let(RemoteEvent::of)
                 try {
+                    val event = Envelope.open(key, pair.id, id, events.getJSONObject(i).getString("body"))?.let(RemoteEvent::of)
                     // Not from the other phone, or from a newer version of the app: it goes unseen.
                     if (event == null) Log.w(TAG, "An event that cannot be read") else arrived(id, event)
                     done.put(id)

@@ -30,6 +30,7 @@ void main() {
   late Map<String, bool> granted;
   late Completer<String> tested;
   String? error;
+  String? choiceError;
   late List<(String, Object?)> calls;
 
   /// Set by a test that wants to answer a "state" itself.
@@ -49,6 +50,7 @@ void main() {
     choice = {'sms': true, 'codesOnly': false, 'calls': true, 'onlyListed': true, 'apps': <String>[]};
     granted = {'SMS': true, 'CALLS': true, 'CONTACTS': true, 'BATTERY': true};
     error = null;
+    choiceError = null;
     held = null;
     tested = Completer();
     calls = [];
@@ -65,6 +67,7 @@ void main() {
         case 'test':
           return tested.future;
         case 'choice':
+          if (choiceError != null) throw PlatformException(code: choiceError!);
           return choice;
         case 'choose':
           return choice = arguments;
@@ -261,6 +264,28 @@ void main() {
     await poll(tester, const Duration(seconds: 30));
     expect(find.text(l10n.bridgeOffline), findsOneWidget);
     expect(find.text(l10n.bridgePairedWith('Evdeki Cihaz')), findsOneWidget);
+  });
+
+  testWidgets('what was chosen is asked for again when it could not be read', (tester) async {
+    choiceError = 'OFFLINE';
+    state = paired();
+    choice['calls'] = false;
+    await open(tester);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text(l10n.bridgeOffline), findsOneWidget);
+    expect(find.byType(SwitchListTile), findsNothing, reason: 'a guess would be saved over what was chosen');
+    // Out of sight and back: still no guess.
+    for (final to in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+      tester.binding.handleAppLifecycleStateChanged(to);
+    }
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(SwitchListTile), findsNothing);
+    choiceError = null;
+    await poll(tester, const Duration(seconds: 10));
+    expect(find.text(l10n.bridgeOffline), findsNothing);
+    expect(find.text(l10n.bridgePairedWith('Evdeki Cihaz')), findsOneWidget);
+    expect(calls.where((call) => call.$1 == 'choose'), isEmpty);
   });
 
   testWidgets('it asks no more once it is closed, or out of sight', (tester) async {

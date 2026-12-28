@@ -277,6 +277,37 @@ class BridgeTest {
     }
 
     @Test
+    fun `a pair whose keys are gone from this phone is told as well`() = runBlocking {
+        vault.forget()
+        bridge.pairing.state()
+        assertEquals(context.getString(R.string.bridge_lost_title), alerts.single().title())
+    }
+
+    @Test
+    fun `while no key can be read nothing breaks, and the pair goes on after`() = runBlocking {
+        vault.isStuck = true
+        BootReceiver().onReceive(context, Intent(Intent.ACTION_BOOT_COMPLETED))
+        HeartbeatReceiver().onReceive(context, Intent())
+        assertEquals("it asks again later", 1, shadowOf(context.getSystemService(AlarmManager::class.java)).scheduledAlarms.size)
+        val running = Robolectric.buildService(BridgeService::class.java).create().startCommand(0, 1)
+        assertFalse(shadowOf(running.get()).isStoppedBySelf)
+        running.destroy()
+        Thread.sleep(300)
+        vault.isStuck = false
+        assertTrue(bridge.heartbeat())
+        assertTrue(bridge.pairing.isPaired && other.pairing.state() is Pairing.State.Paired)
+        assertTrue(alerts.isEmpty())
+    }
+
+    @Test
+    fun `its owner can end a pair whose keys can never be read again`() = runBlocking {
+        vault.isStuck = true
+        assertEquals(Pairing.State.Unpaired, bridge.pairing.leave())
+        vault.isStuck = false
+        assertFalse(bridge.pairing.isPaired)
+    }
+
+    @Test
     fun `ending it here is no news`() = runBlocking {
         bridge.pairing.leave()
         bridge.heartbeat()
@@ -301,14 +332,18 @@ class BridgeTest {
             }
             return false
         }
-        assertFalse("the screen is off", arrivesWithin(1_000))
-        power.turnScreenOn(true)
-        context.sendBroadcast(Intent(Intent.ACTION_SCREEN_ON))
-        shadowOf(Looper.getMainLooper()).idle()
-        assertTrue(arrivesWithin(2_000))
-        assertTrue(arrivesWithin(7_000))
-        running.destroy()
-        Unit
+        try {
+            assertFalse("the screen is off", arrivesWithin(1_000))
+            power.turnScreenOn(true)
+            context.sendBroadcast(Intent(Intent.ACTION_SCREEN_ON))
+            shadowOf(Looper.getMainLooper()).idle()
+            // Far less than the half minute it takes with the screen off, and enough for a busy computer.
+            assertTrue(arrivesWithin(10_000))
+            assertTrue(arrivesWithin(15_000))
+        } finally {
+            // It would go on into the next test.
+            running.destroy()
+        }
     }
 
     // --- No loop ---

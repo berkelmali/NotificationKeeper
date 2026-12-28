@@ -91,7 +91,7 @@ class CallReceiver : BroadcastReceiver() {
 class HeartbeatReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val bridge = Bridge.of(context) ?: return
-        if (!bridge.pairing.isPaired && !bridge.store.leaving) return
+        if (bridge.isIdle) return
         // First: without a connection the heartbeat does not come that far.
         arm(context)
         val last = bridge.lastBeat
@@ -131,6 +131,11 @@ class HeartbeatReceiver : BroadcastReceiver() {
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
-        Bridge.of(context)?.sync()
+        val bridge = Bridge.of(context) ?: return
+        // Just after the phone was switched on the keys may not be there yet: then the worker sees to it.
+        afterwards(bridge) {
+            bridge.sync()
+            false
+        }
     }
 }

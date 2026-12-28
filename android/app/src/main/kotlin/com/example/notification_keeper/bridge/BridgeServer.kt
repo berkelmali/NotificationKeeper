@@ -26,7 +26,8 @@ interface BridgeServer {
     /** Whether the event [id] is still there: the other phone takes away what it has. */
     suspend fun isWaiting(id: String): Boolean
 
-    class Unreachable(message: String, cause: Throwable? = null) : IOException(message, cause)
+    /** Not now. What there is stays as it is, and is tried again. */
+    open class Unreachable(message: String, cause: Throwable? = null) : IOException(message, cause)
     class Rejected(val code: Int, message: String) : IOException(message)
 }
 
@@ -154,6 +155,7 @@ class SupabaseServer(
         /** Longer than it takes to ask again while the screen is on. */
         const val REUSE_MS = 20_000L
         const val EARLY_MS = 60_000L
-        val GONE = setOf(400, 401, 403, 404)
+        // Not 401: that is about the key of the project, and a new user would leave the pair for nothing.
+        val GONE = setOf(400, 403, 404)
     }
 }

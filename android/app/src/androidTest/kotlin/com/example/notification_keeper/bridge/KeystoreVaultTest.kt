@@ -7,6 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.security.InvalidKeyException
@@ -54,7 +55,8 @@ class KeystoreVaultTest {
         KeystoreVault.keep(ByteArray(32) { 1 }, ByteArray(32) { 2 })
         assertNull(KeystoreVault.sendKey!!.encoded)
         assertNull(KeystoreVault.receiveKey!!.encoded)
-        assertThrows(InvalidKeyException::class.java) { Envelope.seal(KeystoreVault.receiveKey!!, "pair", "id", "x") }
+        val refused = assertThrows(KeyVault.Unreadable::class.java) { Envelope.seal(KeystoreVault.receiveKey!!, "pair", "id", "x") }
+        assertTrue(refused.cause is InvalidKeyException)
         KeystoreVault.forget()
         assertNull(KeystoreVault.sendKey)
         assertNull(KeystoreVault.receiveKey)

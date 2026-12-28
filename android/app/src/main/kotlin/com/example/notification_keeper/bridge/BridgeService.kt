@@ -151,7 +151,11 @@ class BridgeService : Service() {
                     .apply { setShowBadge(false) }
             )
         }
-        val sends = bridge?.courier?.isSending == true
+        val sends = try {
+            bridge?.courier?.isSending == true
+        } catch (e: KeyVault.Unreadable) {
+            false
+        }
         return NotificationCompat.Builder(this, CHANNEL)
             .setLogo(this)
             .setContentTitle(getString(R.string.bridge_service_title))

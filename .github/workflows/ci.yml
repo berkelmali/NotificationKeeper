@@ -43,6 +43,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+          # Maven Central turns away those who download everything every time.
+          cache: gradle
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.41.3
@@ -59,7 +61,8 @@ jobs:
           restore-keys: test-runtime-
       - name: Kotlin unit tests
         working-directory: android
-        run: ./gradlew :app:testDebugUnitTest --no-daemon
+        # Those that need a phone are run by hand, and at least have to compile.
+        run: ./gradlew :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin --no-daemon
 
   bridge:
     name: Device Bridge schema (Postgres)
