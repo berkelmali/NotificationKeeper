@@ -2106,3 +2106,27 @@ ayarlanmamış bir derlemede köprü kapalı.
 | Emülatör (Android 16), bildirim başına ana iş parçacığı | 20.000 kayıtta 2,8 sn yerine 0,8 sn; 500 kayıtta 1,0 yerine 0,8. Yani artık arşivin büyüklüğüne bağlı değil. Kalan, ekranın yeniden çizilmesi. Bilgisayar o sırada yüklüydü: süreler değil, oran anlamlı |
 | Verilen APK | Emülatörde 2.8.1'in üstüne kuruldu, açıldı; ekran açıkken gelen bildirim listeye kendiliğinden düştü |
 | Denenmeyen | Gerçek telefon |
+
+# Faz 35 — Sürüm 2.8.3: Yeni verdiğin yıldız geri gitmesin
+
+2.8.2'yi yeniden inceledim. Artık her bildirimde arşivin tamamı okunmadığı için, eskiden
+bir sonraki okumanın düzelttiği dört yanlış uygulama yeniden açılana kadar ekranda
+kalabiliyordu:
+
+- Yıldız, okundu işareti, etiket ya da hatırlatma tam o satır okunurken verilirse geri
+  gidiyordu. Okuma artık yazmanın bitmesini bekliyor, araya giren olursa yeniden okuyor
+- Geri alma süresi dolan bir silme o sırada okunursa satır geri geliyordu
+- Silinen satır, ondan yeni bir bildirim geldikten sonra geri alınırsa onun üstüne
+  çıkıyordu. Artık zamanına göre yerine dönüyor
+- Bildirim erişimi kapatılıp yeniden açılınca, uygulamaya dönene kadar alınanlar listede
+  yoktu
+
+Hiçbiri kayıt kaybı değildi: arşivde doğrusu duruyordu, yanlış olan ekrandı.
+
+| Kontrol | Sonuç |
+|---|---|
+| `flutter analyze` | **No issues found!** (Flutter 3.41.3) |
+| `flutter test` | **643 geçti** (önce 636); yeni testler düzeltmeden önce başarısız oldu |
+| Kotlin birim testleri | Kotlin kodu değişmedi; bu sürümde yeniden çalıştırılmadı (2.8.2'de 291, hata yok) |
+| Sunucu ve iPhone sayfası testleri | **43/43 geçti** |
+| Denenmeyen | Emülatör ve gerçek telefon |

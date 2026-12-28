@@ -222,7 +222,7 @@ class NotificationProvider extends ChangeNotifier {
       } catch (e) {
         debugPrint("Shred pass skipped: $e");
       }
-      final rows = await _repository.getAllNotifications();
+      final rows = await _readSettled(_repository.getAllNotifications, (written) => written.isNotEmpty);
       if (generation != _fetchGeneration) return false; // a newer reload is under way
       // Rows the user just deleted stay hidden while their undo window runs.
       _allNotifications = rows.where((n) => !_pendingDeletes.containsKey(n.id) && !isHidden(n.packageName)).toList();
@@ -254,6 +254,45 @@ class NotificationProvider extends ChangeNotifier {
   /// of them. The next [catchUp] reads them.
   void changed(Set<int>? rows) => rows == null ? _allChanged = true : _changedRows.addAll(rows);
 
+  /// What the user changes, on its way to the database. The screen shows such a
+  /// change at once; a read that had not seen it yet would take it back.
+  final Set<Future<void>> _writes = {};
+
+  /// For each read under way, the rows the user changed since it began.
+  final List<Set<int>> _writtenSince = [];
+
+  Future<T> _write<T>(Iterable<int> ids, Future<T> Function() write) async {
+    for (final written in _writtenSince) {
+      written.addAll(ids);
+    }
+    final done = Completer<void>();
+    _writes.add(done.future);
+    try {
+      return await write();
+    } finally {
+      _writes.remove(done.future);
+      done.complete();
+    }
+  }
+
+  /// Reads once the writes under way are through, and again if the user was
+  /// quicker than the read, and what was written makes it [stale].
+  Future<T> _readSettled<T>(Future<T> Function() read, bool Function(Set<int> written) stale) async {
+    while (true) {
+      while (_writes.isNotEmpty) {
+        await Future.wait(_writes.toList());
+      }
+      final written = <int>{};
+      _writtenSince.add(written);
+      try {
+        final rows = await read();
+        if (!stale(written)) return rows;
+      } finally {
+        _writtenSince.removeWhere((other) => identical(other, written));
+      }
+    }
+  }
+
   /// Quietly reads what changed: a new message is one row, however many there
   /// are. The whole archive took most of a second of the screen's time once it
   /// had grown large, for each of them.
@@ -275,7 +314,9 @@ class NotificationProvider extends ChangeNotifier {
       debugPrint("Shred pass skipped: $e");
     }
     // A code that is no more must not stay on the screen, wherever it is.
-    final rows = expired > 0 ? null : await _repository.getNotifications(ids);
+    final rows = expired > 0
+        ? null
+        : await _readSettled(() => _repository.getNotifications(ids), (written) => written.any(ids.contains));
     if (generation != _fetchGeneration) return;
     if (rows == null) {
       await fetchNotifications(silent: true);
@@ -347,21 +388,20 @@ class NotificationProvider extends ChangeNotifier {
     _pendingDeletes.remove(id)?.timer.cancel();
     _pendingDeletes[id] = _PendingDelete(
       item: item,
-      index: index,
       timer: Timer(window, () => _commitDelete(id)),
     );
     _archiveChanged();
     notifyListeners();
   }
 
-  /// Puts a deleted notification back where it was. False if its undo window
+  /// Puts a deleted notification back in its place. False if its undo window
   /// has already closed.
   bool undoDelete(int id) {
     final pending = _pendingDeletes.remove(id);
     if (pending == null) return false;
     pending.timer.cancel();
     if (isHidden(pending.item.packageName)) return true; // Not deleted, and not to be seen.
-    _allNotifications.insert(pending.index.clamp(0, _allNotifications.length), pending.item);
+    _putRows({id}, [pending.item]);
     // Its photo may have come since.
     changed({id});
     _archiveChanged();
@@ -384,7 +424,7 @@ class NotificationProvider extends ChangeNotifier {
     final pending = _pendingDeletes.remove(id);
     if (pending == null) return;
     pending.timer.cancel();
-    await _repository.deleteNotification(id);
+    await _write([id], () => _repository.deleteNotification(id));
   }
 
   @override
@@ -396,7 +436,7 @@ class NotificationProvider extends ChangeNotifier {
   }
 
   Future<void> deleteNotification(int id) async {
-    final success = await _repository.deleteNotification(id);
+    final success = await _write([id], () => _repository.deleteNotification(id));
     if (success) {
       _allNotifications.removeWhere((n) => n.id == id);
       _archiveChanged();
@@ -422,7 +462,7 @@ class NotificationProvider extends ChangeNotifier {
       _archiveChanged();
       notifyListeners();
       
-      final success = await _repository.toggleStar(id, newStarred);
+      final success = await _write([id], () => _repository.toggleStar(id, newStarred));
       if (!success) {
         // Revert
         _allNotifications[index] = notification;
@@ -447,7 +487,7 @@ class NotificationProvider extends ChangeNotifier {
     if (changed.isEmpty) return;
     _archiveChanged();
     notifyListeners();
-    await _repository.setRead(changed, isRead);
+    await _write(changed, () => _repository.setRead(changed, isRead));
   }
 
   /// Reminds of a notification [at] that time, or no longer.
@@ -457,7 +497,7 @@ class NotificationProvider extends ChangeNotifier {
     _allNotifications[index] = _allNotifications[index].copyWith(remindAt: () => at?.millisecondsSinceEpoch);
     _archiveChanged();
     notifyListeners();
-    await const ToolsRepository().setReminder(id, at);
+    await _write([id], () => const ToolsRepository().setReminder(id, at));
   }
 
   /// Feature 3: Update tags for a notification
@@ -470,7 +510,7 @@ class NotificationProvider extends ChangeNotifier {
       _archiveChanged();
       notifyListeners();
       
-      await _repository.updateTags(id, tagStr);
+      await _write([id], () => _repository.updateTags(id, tagStr));
     }
   }
 
@@ -563,8 +603,7 @@ class NotificationProvider extends ChangeNotifier {
 
 class _PendingDelete {
   final NotificationModel item;
-  final int index;
   final Timer timer;
 
-  _PendingDelete({required this.item, required this.index, required this.timer});
+  _PendingDelete({required this.item, required this.timer});
 }

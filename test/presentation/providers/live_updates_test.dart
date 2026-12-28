@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:app/data/services/notification_events.dart';
+import 'package:app/domain/models/notification_model.dart';
 import 'package:app/presentation/providers/notification_provider.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,10 +21,13 @@ void main() {
 
   /// Reads wait for this one, if it is set, after they have seen the archive.
   Completer<void>? hold;
+
+  /// So do writes, before they change it.
+  Completer<void>? holdWrite;
   var shredded = 0;
   var broken = false;
 
-  void put(int id, {String? text, int? at, String app = 'com.whatsapp', String? image}) => stored[id] = {
+  void put(int id, {String? text, int? at, String app = 'com.whatsapp', String? image, bool read = false, bool starred = false}) => stored[id] = {
         'id': id,
         'packageName': app,
         'title': 'Ayşe',
@@ -31,8 +35,8 @@ void main() {
         'timestamp': at ?? 1700000000000 + id * 1000,
         'category': 'msg',
         'isGroupSummary': false,
-        'isRead': false,
-        'isStarred': false,
+        'isRead': read,
+        'isStarred': starred,
         'imagePath': image,
       };
 
@@ -44,6 +48,7 @@ void main() {
     stored = {};
     calls = [];
     hold = null;
+    holdWrite = null;
     shredded = 0;
     broken = false;
     for (var id = 1; id <= 5; id++) {
@@ -66,7 +71,18 @@ void main() {
           await hold?.future;
           return rows;
         case 'deleteNotification':
+          await holdWrite?.future;
           stored.remove(call.arguments['id']);
+          return true;
+        case 'toggleStar':
+          await holdWrite?.future;
+          put(call.arguments['id'], starred: call.arguments['isStarred']);
+          return true;
+        case 'setRead':
+          await holdWrite?.future;
+          for (final id in (call.arguments['ids'] as List).cast<int>()) {
+            put(id, read: call.arguments['isRead']);
+          }
           return true;
       }
       return null;
@@ -243,6 +259,78 @@ void main() {
     await change({6});
     expect(calls, ['[6]', 'all']);
     expect(ids().first, 6);
+  });
+
+  // What the user does meanwhile. The next event used to put it right, when it
+  // read everything; now nothing would until the app is opened again.
+
+  NotificationModel shown(int id) => archive.allNotifications.firstWhere((n) => n.id == id);
+
+  test('a star given while the row is being read stays', () async {
+    final gate = hold = Completer<void>();
+    final reading = change({3});
+    await pumpEventQueue();
+    await archive.toggleStar(3);
+    gate.complete();
+    await reading;
+    expect(shown(3).isStarred, true);
+  });
+
+  test('and one that is still being written when the row is read', () async {
+    final gate = holdWrite = Completer<void>();
+    final writing = archive.toggleStar(3);
+    final reading = change({3});
+    await pumpEventQueue();
+    gate.complete();
+    await Future.wait([writing, reading]);
+    expect(shown(3).isStarred, true);
+  });
+
+  test('a message read while the whole archive is being read stays read', () async {
+    final gate = hold = Completer<void>();
+    final whole = archive.fetchNotifications(silent: true);
+    await pumpEventQueue();
+    await archive.markAsRead(5);
+    gate.complete();
+    await whole;
+    expect(shown(5).isRead, true);
+  });
+
+  test('nor does it matter to a newer read that an older one starts over', () async {
+    final older = hold = Completer<void>();
+    final whole = archive.fetchNotifications(silent: true);
+    await pumpEventQueue();
+    final newer = hold = Completer<void>();
+    final again = archive.fetchNotifications(silent: true);
+    await pumpEventQueue();
+    await archive.markAsRead(5);
+    hold = null;
+    older.complete();
+    await pumpEventQueue();
+    newer.complete();
+    await Future.wait([whole, again]);
+    expect(shown(5).isRead, true);
+  });
+
+  test('a row does not come back while its deletion is on its way', () async {
+    final gate = holdWrite = Completer<void>();
+    archive.deleteWithUndo(5);
+    final deleting = archive.flushPendingDeletes();
+    final reading = change({5});
+    await pumpEventQueue();
+    gate.complete();
+    await Future.wait([deleting, reading]);
+    expect(ids(), [4, 3, 2, 1]);
+  });
+
+  test('a deletion undone after something newer came goes back to its place', () async {
+    archive.deleteWithUndo(5);
+    put(6);
+    await change({6});
+    archive.undoDelete(5);
+    expect(ids(), [6, 5, 4, 3, 2, 1]);
+    await archive.catchUp();
+    expect(ids(), [6, 5, 4, 3, 2, 1]);
   });
 
   test('an event names its rows, or none', () {

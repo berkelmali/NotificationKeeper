@@ -147,12 +147,15 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver, Si
     // is actually delivering (and ask it to, if it stopped).
     if (enabled && mounted) context.read<ListenerStatusProvider>().check();
     if (mounted) {
+      // Given back: what was kept since went unheard here.
+      final back = enabled && !_hasPermission && _firstLoad != null;
       setState(() {
         _hasPermission = enabled;
         _isLoading = false;
       });
       if (enabled) {
         _loadOnce();
+        if (back) _refreshData();
         _openRequested();
       }
     }

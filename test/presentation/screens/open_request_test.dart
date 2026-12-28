@@ -31,6 +31,7 @@ void main() {
   late List<Map<String, Object?>> stored;
   late List<Object?> markedRead;
   var loads = 0;
+  var access = true;
 
   Map<String, Object?> row(int id, String title, String text, {bool message = true}) => {
         'id': id,
@@ -51,6 +52,7 @@ void main() {
     place = null;
     markedRead = [];
     loads = 0;
+    access = true;
     stored = [
       for (var id = 1; id <= 60; id++) row(id, 'Ayşe', 'Mesaj $id'),
       row(61, 'Yedekleme', 'Fotoğraflarınız yüklendi', message: false),
@@ -58,7 +60,7 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
       switch (call.method) {
         case 'isServiceEnabled':
-          return true;
+          return access;
         case 'getAllNotifications':
           loads++;
           return stored;
@@ -328,6 +330,19 @@ void main() {
     await tester.pumpAndSettle(const Duration(milliseconds: 400));
     expect(find.text('Mehmet'), findsNothing);
     expect(loads, 1);
+  });
+
+  testWidgets('what was kept before the app knew that it has access again is shown', (tester) async {
+    await pumpApp(tester);
+    access = false;
+    await comeBack(tester);
+
+    // Given back in Android's settings: the listener takes what is in the shade.
+    access = true;
+    stored = [...stored, row(62, 'Mehmet', 'Yoldayım')];
+    await comeBack(tester);
+    await tester.pumpAndSettle(const Duration(milliseconds: 400));
+    expect(find.text('Mehmet'), findsWidgets);
   });
 
   testWidgets('with the vault locked it waits for the PIN, unread', (tester) async {
