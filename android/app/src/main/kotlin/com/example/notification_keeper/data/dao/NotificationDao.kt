@@ -133,6 +133,12 @@ interface NotificationDao {
     @Query("SELECT * FROM notifications WHERE packageName = :packageName AND sourceDevice IS NULL AND timestamp = :timestamp ORDER BY id")
     suspend fun getAtMoment(packageName: String, timestamp: Long): List<NotificationEntity>
 
+    @Query("SELECT * FROM notifications WHERE packageName = :packageName AND sourceDevice IS NULL AND timestamp BETWEEN :from AND :to ORDER BY id")
+    suspend fun getBetween(packageName: String, from: Long, to: Long): List<NotificationEntity>
+
+    @Query("SELECT DISTINCT packageName FROM notifications WHERE codeShredded = 1 AND sourceDevice IS NULL")
+    suspend fun getAppsWithShreddedCodes(): List<String>
+
     // The notification a picture that loaded late belongs to: the same title and
     // text, posted a moment ago without one.
     @Query(

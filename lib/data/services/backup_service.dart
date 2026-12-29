@@ -132,7 +132,8 @@ class BackupService {
   /// [settings] are the Settings-screen choices to carry along (quiet hours,
   /// code shredder, photo vault, alerts); Keyword Radar and cleanup are read
   /// from the native side as before. [chats] is how the user arranged their
-  /// chats.
+  /// chats. The apps behind the vault's PIN are in it like any other, with a
+  /// list of them, so that whoever restores it does not get them in the open.
   Future<String> createBackup({
     String? passphrase,
     Directory? directoryOverride,
@@ -143,6 +144,7 @@ class BackupService {
     final apps = await repository.getMonitoredApps();
     final keywords = await repository.getKeywords();
     final retentionDays = await repository.getRetentionDays();
+    final hidden = await tools.hiddenApps();
 
     final backupData = {
       'formatVersion': _backupFormatVersion,
@@ -184,6 +186,7 @@ class BackupService {
       if (chats != null) 'chats': chats.toJson(),
       'rules': [for (final rule in await tools.rules()) rule.toJson()],
       'digestTimes': await tools.digestTimes(),
+      if (hidden.isNotEmpty) 'hiddenApps': hidden.toList()..sort(),
     };
 
     final jsonString = jsonEncode(backupData);
@@ -228,15 +231,22 @@ class BackupService {
     if (times.isNotEmpty) await tools.setDigestTimes(times);
   }
 
+  Future<bool> _hideAlso(Set<String> apps) async =>
+      tools.setHiddenApps({...await tools.hiddenApps(), ...apps});
+
   /// Reads a backup file and restores its notifications + settings into the
   /// app. Notifications the archive already has are skipped, so restoring the
   /// same file twice adds nothing. Returns a [BackupRestoreResult] describing
   /// what happened - never throws for "expected" failure cases (wrong
   /// passphrase, changed/corrupt/foreign file), only for genuinely unexpected
   /// I/O errors.
+  ///
+  /// [hideApps] hides these apps along with those hidden here already, before
+  /// anything of theirs is back. When it cannot, nothing is restored.
   Future<BackupRestoreResult> restoreBackup({
     required String filePath,
     String? passphrase,
+    Future<bool> Function(Set<String> apps)? hideApps,
   }) async {
     final file = File(filePath);
     if (!await file.exists()) {
@@ -319,6 +329,15 @@ class BackupService {
     }
 
     try {
+      // Backups from before 2.8.5 do not say which were hidden.
+      final hidden = switch (data['hiddenApps']) {
+        final List<dynamic> apps => apps.whereType<String>().toSet(),
+        _ => const <String>{},
+      };
+      if (hidden.isNotEmpty && !await (hideApps ?? _hideAlso)(hidden)) {
+        return BackupRestoreResult.failure(RestoreFailure.restoreFailed);
+      }
+
       final notifList = (data['notifications'] as List<dynamic>? ?? [])
           .cast<Map<String, dynamic>>();
       final counts = await repository.restoreNotifications(notifList);
@@ -346,6 +365,7 @@ class BackupService {
         counts,
         settings: BackupSettings.fromBackup(data),
         chats: ChatBook.fromJson(data['chats']),
+        hiddenApps: hidden,
       );
     } catch (e) {
       debugPrint('Restore failed: $e');
@@ -385,6 +405,9 @@ class BackupRestoreResult {
   /// How the chats were arranged in it: nothing, in a backup from before 2.1.0.
   final ChatBook chats;
 
+  /// The apps that were hidden when it was made, and are here now.
+  final Set<String> hiddenApps;
+
   const BackupRestoreResult._(
     this.isSuccess,
     this.restoredCount,
@@ -392,14 +415,16 @@ class BackupRestoreResult {
     this.failure,
     this.settings, [
     this.chats = const ChatBook(),
+    this.hiddenApps = const {},
   ]);
 
   factory BackupRestoreResult.success(
     RestoreCounts counts, {
     BackupSettings? settings,
     ChatBook chats = const ChatBook(),
+    Set<String> hiddenApps = const {},
   }) =>
-      BackupRestoreResult._(true, counts.restored, counts.skipped, null, settings, chats);
+      BackupRestoreResult._(true, counts.restored, counts.skipped, null, settings, chats, hiddenApps);
 
   factory BackupRestoreResult.failure(RestoreFailure reason) => BackupRestoreResult._(false, 0, 0, reason, null);
 }

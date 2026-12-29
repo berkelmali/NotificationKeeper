@@ -152,7 +152,9 @@ class ToolsRepository {
   /// The apps the user keeps behind the vault's PIN.
   Future<Set<String>> hiddenApps() async => {...?(await _ask<List<Object?>>('hiddenApps'))?.cast<String>()};
 
-  Future<void> setHiddenApps(Set<String> apps) => _ask<bool>('setHiddenApps', {'packages': apps.toList()});
+  /// False when Android did not take it.
+  Future<bool> setHiddenApps(Set<String> apps) async =>
+      await _ask<bool>('setHiddenApps', {'packages': apps.toList()}) ?? false;
 
   // --- The automatic backup ---
 

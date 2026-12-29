@@ -101,6 +101,7 @@ class ToolsChannel(private val activity: MainActivity, private val scope: Corout
                 val packageName = call.argument<String>("packageName")!!
                 dao.getFilesFrom(packageName).forEach(KeptFiles::delete)
                 dao.deleteFrom(packageName)
+                AppDatabase.emptyLog(context)
                 NotificationWidgetProvider.requestUpdate(context)
                 true
             }

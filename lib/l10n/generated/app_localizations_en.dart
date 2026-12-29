@@ -2100,7 +2100,32 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hiddenAppsLimits =>
-      'The phone itself still shows their notifications; that is up to Android\'s settings. A backup has them in it. Turning the vault off shows them again.';
+      'The phone itself still shows their notifications; that is up to Android\'s settings. A backup has them in it, and restoring it keeps them hidden. Turning the vault off shows them again.';
+
+  @override
+  String hiddenAppsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count apps are hidden',
+      one: '1 app is hidden',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String hiddenAppsNoPin(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count apps are hidden. Set up the vault to see them.',
+      one: '1 app is hidden. Set up the vault to see it.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get vaultSetUpAction => 'Set up';
 
   @override
   String get vaultFailuresTitle => 'Wrong PINs';

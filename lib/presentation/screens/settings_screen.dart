@@ -9,8 +9,7 @@ import '../providers/settings_provider.dart';
 import '../providers/stats_provider.dart';
 import '../providers/vault_provider.dart';
 import 'vault_setup_screen.dart';
-import '../widgets/pin_pad.dart';
-import '../../data/services/vault_service.dart';
+import '../widgets/confirm_pin.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/app_card.dart';
 import '../widgets/settings_tile.dart';
@@ -421,7 +420,9 @@ class SettingsScreen extends StatelessWidget {
                         icon: Icons.backup_outlined,
                         title: l10n.backupNowTitle,
                         subtitle: l10n.backupNowSubtitle,
-                        onTap: () => _showBackupDialog(context, repo),
+                        onTap: () async {
+                          if (await mayBackUp(context) && context.mounted) _showBackupDialog(context, repo);
+                        },
                       ),
                       Divider(height: 1, color: context.colors.outlineVariant, indent: 72),
                       SettingsTile(
@@ -435,7 +436,9 @@ class SettingsScreen extends StatelessWidget {
                         icon: Icons.update_rounded,
                         title: l10n.autoBackupTitle,
                         subtitle: l10n.autoBackupSubtitle,
-                        onTap: () => AutoBackupScreen.open(context),
+                        onTap: () async {
+                          if (await mayBackUp(context) && context.mounted) await AutoBackupScreen.open(context);
+                        },
                       ),
                     ],
                   ),
@@ -648,6 +651,7 @@ class SettingsScreen extends StatelessWidget {
               final restoreResult = await backupService.restoreBackup(
                 filePath: filePath,
                 passphrase: passphrase.isEmpty ? null : passphrase,
+                hideApps: context.read<NotificationProvider>().hideAlso,
               );
               final restoredSettings = restoreResult.settings;
               if (restoreResult.isSuccess && restoredSettings != null && context.mounted) {
@@ -661,9 +665,16 @@ class SettingsScreen extends StatelessWidget {
                   // The backup switched its kept apps back on.
                   context.read<AppListProvider>().fetchApps();
                 }
+                final hasPin = context.read<VaultProvider>().hasPin;
+                final offerVault = restoreResult.hiddenApps.isNotEmpty && !hasPin;
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text(_restoreMessage(l10n, restoreResult)),
+                    content: Text(_restoreMessage(l10n, restoreResult, hasPin: hasPin)),
+                    duration: Duration(seconds: offerVault ? 12 : 4),
+                    persist: false,
+                    action: offerVault
+                        ? SnackBarAction(label: l10n.vaultSetUpAction, onPressed: () => _setUpVault(context))
+                        : null,
                   ),
                 );
               }
@@ -971,12 +982,29 @@ class _AboutCardState extends State<_AboutCard> {
   }
 }
 
+/// Has the user pick a PIN for the vault, and says when it is on.
+Future<void> _setUpVault(BuildContext context) async {
+  if (!context.mounted) return;
+  final settings = context.read<SettingsProvider>();
+  final vault = context.read<VaultProvider>();
+  await VaultSetupScreen.open(context);
+  if (!context.mounted || !vault.hasPin) return;
+  // The PIN supersedes the older biometric-only lock.
+  await settings.setBiometricLockEnabled(false);
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppLocalizations.of(context)!.vaultSetupDone)));
+}
+
 /// The snackbar after a restore: what was added and what was already there, or
 /// why nothing was.
-String _restoreMessage(AppLocalizations l10n, BackupRestoreResult result) {
+String _restoreMessage(AppLocalizations l10n, BackupRestoreResult result, {required bool hasPin}) {
   if (result.isSuccess) {
-    final restored = l10n.restoredCount(result.restoredCount);
-    return result.skippedCount == 0 ? restored : '$restored · ${l10n.restoreSkippedCount(result.skippedCount)}';
+    final hidden = result.hiddenApps.length;
+    return [
+      l10n.restoredCount(result.restoredCount),
+      if (result.skippedCount > 0) l10n.restoreSkippedCount(result.skippedCount),
+      if (hidden > 0) hasPin ? l10n.hiddenAppsCount(hidden) : l10n.hiddenAppsNoPin(hidden),
+    ].join(' · ');
   }
   return switch (result.failure) {
     RestoreFailure.fileNotFound => l10n.restoreFailFileNotFound,
@@ -1397,17 +1425,6 @@ class _VaultCardState extends State<_VaultCard> with WidgetsBindingObserver {
     if (mounted) setState(() => _status = status);
   }
 
-  /// Asks for the current PIN in a sheet; true when it was entered correctly.
-  Future<bool> _confirmPin() async {
-    final ok = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => const _ConfirmPinSheet(),
-    );
-    return ok == true;
-  }
-
   void _snack(String message, {SnackBarAction? action}) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message), action: action));
   }
@@ -1417,25 +1434,20 @@ class _VaultCardState extends State<_VaultCard> with WidgetsBindingObserver {
     final settings = context.read<SettingsProvider>();
     final vault = context.read<VaultProvider>();
 
-    if (turnOn) {
-      await VaultSetupScreen.open(context);
-      if (!mounted || !vault.hasPin) return;
-      // The PIN supersedes the older biometric-only lock.
-      await settings.setBiometricLockEnabled(false);
-      _snack(l10n.vaultSetupDone);
-      return;
-    }
+    if (turnOn) return _setUpVault(context);
     final archive = context.read<NotificationProvider>();
-    if (vault.hasPin && !await _confirmPin()) return;
+    final hadPin = vault.hasPin;
+    if (hadPin && !await confirmVaultPin(context)) return;
     await vault.disable();
     await settings.setBiometricLockEnabled(false);
-    // Without a PIN there is nothing to keep them behind.
-    if (archive.hiddenApps.isNotEmpty) await archive.setHiddenApps({});
+    // Without a PIN there is nothing to keep them behind. Those a backup brought to
+    // a phone that has none stay hidden: nobody has shown that they may see them.
+    if (hadPin && archive.hiddenApps.isNotEmpty) await archive.setHiddenApps({});
     if (mounted) _snack(l10n.vaultTurnedOff);
   }
 
   Future<void> _hiddenApps() async {
-    if (await _confirmPin() && mounted) await HiddenAppsScreen.open(context);
+    if (await confirmVaultPin(context) && mounted) await HiddenAppsScreen.open(context);
   }
 
   void _showFailures(List<DateTime> failures) {
@@ -1453,7 +1465,7 @@ class _VaultCardState extends State<_VaultCard> with WidgetsBindingObserver {
 
   Future<void> _changePin() async {
     final l10n = AppLocalizations.of(context)!;
-    if (!await _confirmPin() || !mounted) return;
+    if (!await confirmVaultPin(context) || !mounted) return;
     final changed = await VaultSetupScreen.open(context, mode: VaultSetupMode.change);
     if (changed == true && mounted) _snack(l10n.vaultPinChanged);
   }
@@ -1501,6 +1513,8 @@ class _VaultCardState extends State<_VaultCard> with WidgetsBindingObserver {
     final vault = context.watch<VaultProvider>();
     final settings = context.watch<SettingsProvider>();
     final on = vault.hasPin || settings.biometricLockEnabled;
+    // Brought by a backup, to a phone without a PIN to see them with.
+    final hiddenAway = vault.hasPin ? 0 : context.select<NotificationProvider, int>((n) => n.hiddenApps.length);
     final fingerprints = vault.hasPin && _status != null && _status != BiometricStatus.unsupported;
 
     Widget icon(IconData data, bool active) => TileIcon(data, tone: active ? TileTone.active : TileTone.neutral);
@@ -1513,7 +1527,11 @@ class _VaultCardState extends State<_VaultCard> with WidgetsBindingObserver {
             secondary: icon(Icons.lock_rounded, on),
             title: Text(l10n.vaultLockTitle),
             subtitle: Text(
-              on ? l10n.vaultLockOnSubtitle : l10n.vaultLockOffSubtitle,
+              hiddenAway > 0
+                  ? l10n.hiddenAppsNoPin(hiddenAway)
+                  : on
+                      ? l10n.vaultLockOnSubtitle
+                      : l10n.vaultLockOffSubtitle,
               style: Theme.of(context).textTheme.bodySmall,
             ),
             value: on,
@@ -1589,58 +1607,6 @@ class _VaultCardState extends State<_VaultCard> with WidgetsBindingObserver {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// The current PIN, asked for before the vault is switched off or the PIN is
-/// changed. Pops with true once it was entered correctly.
-class _ConfirmPinSheet extends StatefulWidget {
-  const _ConfirmPinSheet();
-
-  @override
-  State<_ConfirmPinSheet> createState() => _ConfirmPinSheetState();
-}
-
-class _ConfirmPinSheetState extends State<_ConfirmPinSheet> {
-  String? _error;
-  int _signal = 0;
-  bool _busy = false;
-
-  Future<void> _submit(String pin) async {
-    final l10n = AppLocalizations.of(context)!;
-    setState(() => _busy = true);
-    final check = await context.read<VaultProvider>().verifyPin(pin);
-    if (!mounted) return;
-    if (check.isOk) {
-      Navigator.pop(context, true);
-      return;
-    }
-    setState(() {
-      _busy = false;
-      _signal++;
-      _error = check.result == PinCheckResult.lockedOut
-          ? l10n.vaultLockedOut(formatLockoutTime(check.retryIn ?? Duration.zero))
-          : l10n.vaultWrongPin(check.attemptsLeft);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-        child: PinPad(
-          title: l10n.vaultConfirmPinTitle,
-          submitLabel: l10n.vaultContinue,
-          deleteLabel: l10n.deleteDigit,
-          enabled: !_busy,
-          errorText: _error,
-          errorSignal: _signal,
-          onSubmit: _submit,
-        ),
       ),
     );
   }

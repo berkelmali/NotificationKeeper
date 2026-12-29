@@ -19,6 +19,7 @@ import com.example.notification_keeper.service.InstantAlertPlan
 import com.example.notification_keeper.service.NotificationEvents
 import com.example.notification_keeper.service.OpenRequest
 import com.example.notification_keeper.service.QuietHours
+import com.example.notification_keeper.service.ShownAlerts.about
 import com.example.notification_keeper.widget.NotificationWidgetProvider
 
 /**
@@ -122,7 +123,8 @@ class Arrival(private val context: Context, private val store: BridgeStore) {
         // A code has an alert of its own; of a chat, the newest message is enough.
         val alertId = (if (row.isOtp) "bridge ${row.id}" else "bridge ${row.packageName} ${row.title}").hashCode()
         val from = listOfNotNull(label, row.title?.takeIf { it != label }).joinToString(": ")
-        val alert = builder(if (row.isOtp) AlertChannel.BRIDGE_CODES else AlertChannel.BRIDGE).setWhen(row.timestamp).setContentIntent(OpenRequest.pendingIntent(context, alertId, row.id))
+        val alert = builder(if (row.isOtp) AlertChannel.BRIDGE_CODES else AlertChannel.BRIDGE).setWhen(row.timestamp).about(row.id)
+            .setContentIntent(OpenRequest.pendingIntent(context, alertId, row.id))
         when (val body = plan.body) {
             is InstantAlertPlan.Body.Locked -> alert.setContentTitle(context.getString(R.string.bridge_locked_title))
                 .setContentText(context.getString(R.string.alert_locked_body))

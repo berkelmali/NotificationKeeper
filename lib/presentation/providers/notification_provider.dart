@@ -106,13 +106,18 @@ class NotificationProvider extends ChangeNotifier {
   /// Before the first list is read, or it would show them for a moment.
   Future<void> loadHiddenApps() async => _hiddenApps = await const ToolsRepository().hiddenApps();
 
-  Future<void> setHiddenApps(Set<String> apps) async {
+  Future<bool> setHiddenApps(Set<String> apps) async {
     _hiddenApps = apps;
     if (apps.isEmpty) _hiddenShown = false;
     _dropHidden();
-    await const ToolsRepository().setHiddenApps(apps);
+    final done = await const ToolsRepository().setHiddenApps(apps);
     await fetchNotifications(silent: true);
+    return done;
   }
+
+  /// Hides [apps] as well as those already hidden.
+  Future<bool> hideAlso(Set<String> apps) async =>
+      _hiddenApps.containsAll(apps) || await setHiddenApps({..._hiddenApps, ...apps});
 
   Future<void> showHidden(bool show) async {
     if (_hiddenShown == show) return;

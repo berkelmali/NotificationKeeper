@@ -16,7 +16,9 @@ import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.example.notification_keeper.apps.AppCatalog
@@ -97,6 +99,19 @@ class MainActivity: FlutterFragmentActivity() {
             ExistingPeriodicWorkPolicy.KEEP,
             shredRequest
         )
+    }
+
+    private var emptyingLog: Job? = null
+
+    /** Once for however many are deleted together (see [AppDatabase.emptyLog]). */
+    internal fun emptyLogSoon() {
+        synchronized(this) {
+            emptyingLog?.cancel()
+            emptyingLog = scope.launch(Dispatchers.IO) {
+                delay(500)
+                AppDatabase.emptyLog(applicationContext)
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -321,6 +336,7 @@ class MainActivity: FlutterFragmentActivity() {
                                 // file behind forever - only bulk deletes cleaned up.
                                 db.notificationDao().getById(id)?.let(KeptFiles::delete)
                                 db.notificationDao().deleteById(id)
+                                emptyLogSoon()
                                 // The widget may be showing exactly this one.
                                 NotificationWidgetProvider.requestUpdate(applicationContext)
                                 withContext(Dispatchers.Main) {
@@ -347,6 +363,7 @@ class MainActivity: FlutterFragmentActivity() {
                                 }
                                 db.notificationDao().getOlderThanWithFiles(cal.timeInMillis).forEach(KeptFiles::delete)
                                 db.notificationDao().deleteOlderThan(cal.timeInMillis)
+                                emptyLogSoon()
                                 com.example.notification_keeper.widget.NotificationWidgetProvider.requestUpdate(applicationContext)
                                 withContext(Dispatchers.Main) {
                                     result.success(true)
@@ -366,6 +383,7 @@ class MainActivity: FlutterFragmentActivity() {
                         try {
                             val db = AppDatabase.getDatabase(applicationContext)
                             db.notificationDao().deleteAll()
+                            emptyLogSoon()
                             KeptFiles.deleteAll(applicationContext)
                             // All of it means the copies that were shared, too.
                             ExportCleanup.run(cacheDir, System.currentTimeMillis(), olderThanMs = 0)

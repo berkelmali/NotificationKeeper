@@ -6,7 +6,9 @@ import androidx.work.WorkerParameters
 import com.example.notification_keeper.data.database.AppDatabase
 import com.example.notification_keeper.service.CodeExtractor
 import com.example.notification_keeper.rules.Planner
+import com.example.notification_keeper.service.CodeTraces
 import com.example.notification_keeper.service.NotificationEvents
+import com.example.notification_keeper.service.ShownAlerts
 import com.example.notification_keeper.service.TextFolding
 import com.example.notification_keeper.widget.CodeWidgetProvider
 import com.example.notification_keeper.widget.NotificationWidgetProvider
@@ -29,7 +31,9 @@ import com.example.notification_keeper.widget.NotificationWidgetProvider
  *
  * Deliberately irreversible: it is an UPDATE over the real row, not a display
  * filter, so the code is gone from the database file, from CSV/JSON exports and
- * from any backup taken afterwards.
+ * from any backup taken afterwards. So is what else there was of it: the alert
+ * with the code, the number the message is recognised by ([CodeTraces]), and what
+ * SQLite wrote down on the way ([AppDatabase.emptyLog]).
  */
 object CodeShredder {
     const val PREF_KEY = "otp_shred_minutes"
@@ -77,6 +81,7 @@ object CodeShredder {
      * Returns how many rows were wiped (0 when the feature is off).
      */
     suspend fun shredExpired(context: Context): Int {
+        CodeTraces.forgetOld(context.applicationContext)
         val prefs = context.getSharedPreferences("notification_keeper_prefs", Context.MODE_PRIVATE)
         // 0 = "keep codes" (shredder disabled)
         val minutes = prefs.getInt(PREF_KEY, 0)
@@ -98,19 +103,23 @@ object CodeShredder {
     ): Int {
         val dao = AppDatabase.getDatabase(context.applicationContext).notificationDao()
 
-        val shredded = mutableListOf<Long>()
-        for (entity in dao.getShreddableCodes(cutoff)) {
-            if (entity.packageName in except) continue
-            if (entity.timestamp >= keepDeliverySince && isDeliveryCode(entity.content)) continue
+        val due = dao.getShreddableCodes(cutoff).filter {
+            it.packageName !in except && !(it.timestamp >= keepDeliverySince && isDeliveryCode(it.content))
+        }
+        val shredded = due.map { it.id }
+        // First, or after a crash in between nothing would say what to look for.
+        if (due.isNotEmpty()) CodeTraces.forget(context.applicationContext, due)
+        for (entity in due) {
             dao.shredCode(
                 entity.id,
                 redactTitle(entity.title, entity.extractedCode),
                 redact(entity.content),
                 redact(entity.earlierText),
             )
-            shredded += entity.id
         }
         if (shredded.isNotEmpty()) {
+            ShownAlerts.takeBack(context.applicationContext, shredded)
+            AppDatabase.emptyLog(context.applicationContext)
             // The home screen widget and an open archive would otherwise keep
             // showing the code until something else refreshed them.
             NotificationWidgetProvider.requestUpdate(context.applicationContext)
@@ -133,6 +142,8 @@ class CodeShredWorker(appContext: Context, workerParams: WorkerParameters) :
     override suspend fun doWork(): Result {
         return try {
             CodeShredder.shredExpired(applicationContext)
+            // What was deleted while somebody was reading.
+            AppDatabase.emptyLog(applicationContext)
             CodeWidgetProvider.requestUpdate(applicationContext)
             // A digest or a reminder whose alarm the phone dropped.
             Planner.run(applicationContext)
