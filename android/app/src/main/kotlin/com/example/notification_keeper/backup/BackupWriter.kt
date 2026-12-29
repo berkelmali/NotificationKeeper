@@ -7,6 +7,7 @@ import android.util.JsonWriter
 import com.example.notification_keeper.data.database.AppDatabase
 import com.example.notification_keeper.data.entity.NotificationEntity
 import com.example.notification_keeper.rules.Planner
+import com.example.notification_keeper.service.HiddenApps
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.FilterOutputStream
@@ -209,6 +210,8 @@ private object Choices {
             if (chats != null) put("chats", chats)
             put("rules", runCatching { JSONArray(own.getString(Planner.PREF_RULES, null)) }.getOrDefault(JSONArray()))
             put("digestTimes", JSONArray(Planner.digestTimes(context)))
+            // What they sent is in it too: restored, it is to stay out of sight.
+            HiddenApps.of(context).takeIf { it.isNotEmpty() }?.let { put("hiddenApps", JSONArray(it.sorted())) }
         }
     }
 }

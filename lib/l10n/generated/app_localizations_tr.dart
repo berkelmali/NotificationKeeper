@@ -1993,7 +1993,30 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get hiddenAppsLimits =>
-      'Bildirimleri telefon göstermeye devam eder; o Android\'in ayarlarındadır. Yedeğin içinde bulunurlar. Kasa kapatılınca yeniden görünürler.';
+      'Bildirimleri telefon göstermeye devam eder; o Android\'in ayarlarındadır. Yedeğin içinde bulunurlar, geri yüklenince de gizli kalırlar. Kasa kapatılınca yeniden görünürler.';
+
+  @override
+  String hiddenAppsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count uygulama gizli',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String hiddenAppsNoPin(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count uygulama gizli kaldı, görmek için kasayı kur',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get vaultSetUpAction => 'Kasayı kur';
 
   @override
   String get vaultFailuresTitle => 'Yanlış PIN denemeleri';

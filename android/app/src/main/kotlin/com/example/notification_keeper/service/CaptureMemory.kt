@@ -150,14 +150,18 @@ class CaptureMemory(private val capacity: Int = DEFAULT_CAPACITY) {
      * belongs to an app that stamps its messages on every post. Of several that
      * look the same - the photos of an album - it takes all of them to be gone,
      * or nobody could say which one was deleted.
+     *
+     * [wiped] is what [ids] with a code in them say without it: that is all that
+     * is still known of one that was [reword]ed.
      */
-    fun takenBack(key: String, ids: List<String>): List<String> {
+    fun takenBack(key: String, ids: List<String>, wiped: List<Said?> = emptyList()): List<String> {
         val post = seen[key] ?: return emptyList()
         // What was taken as a message of its own before 2.0.6 may be known as a caption now.
         val now = ids.toSet() + ids.filter { it.startsWith(CAPTION) }.map { it.drop(1) }
         val still = now.mapNotNull { Moment.of(it) }
         val added = ids.filter { it !in post.ids }.mapNotNull { Moment.of(it) }
         val edited = edited(key, ids).values.toSet()
+        val withoutCode = wiped.mapNotNullTo(mutableSetOf()) { it?.textHash }
         // After a restart, a message that came into the place of another can be
         // an edited one that has a new time (see [edited]), or a new one.
         val unclear = if (post.time > 0) emptySet() else
@@ -173,6 +177,7 @@ class CaptureMemory(private val capacity: Int = DEFAULT_CAPACITY) {
                     false
                 }
                 else -> olderStillThere && id !in unclear && still.none { it.looksLike(message) } &&
+                    message.textHash !in withoutCode &&
                     added.none { it.time == message.time || it.textHash == message.textHash }
             }
         }
@@ -271,6 +276,58 @@ class CaptureMemory(private val capacity: Int = DEFAULT_CAPACITY) {
     fun encode(): String =
         seen.entries.joinToString(ENTRY) { (key, post) -> key + FIELD + post.ids.joinToString(ITEM) }
 
+    /** What a message or a notification says, the way an id has it. */
+    class Said(val titleHash: Int, val textHash: Int)
+
+    /**
+     * Has [change] say what to remember some messages of each notification by from
+     * now on, instead of what they said when they came (see [CodeTraces]). Returns
+     * whether there were any.
+     */
+    fun reword(change: (key: String, said: List<Moment>) -> Map<Moment, Said>): Boolean {
+        var changed = false
+        for (entry in seen.entries) {
+            val post = entry.value
+            val messages = (post.ids + post.keptAs.values).map { it.trimStart(PICTURE, CAPTION) }.distinct()
+                .mapNotNull { id -> Moment.of(id)?.let { Message(id, it) } }
+            val changes = change(entry.key, messages.map { it.moment })
+            if (changes.isEmpty()) continue
+            val names = mutableMapOf<String, String>()
+            val taken = messages.filter { it.moment !in changes }.mapTo(mutableSetOf()) { it.id }
+            for (message in messages) {
+                val said = changes[message.moment] ?: continue
+                names[message.id] = reworded(message.id, said, taken).also { taken += it }
+            }
+            fun now(id: String): String {
+                val message = id.trimStart(PICTURE, CAPTION)
+                return id.dropLast(message.length) + (names[message] ?: message)
+            }
+            entry.setValue(
+                Post(
+                    post.ids.mapTo(linkedSetOf(), ::now), post.time, post.showing,
+                    post.since.mapKeys { now(it.key) },
+                    post.keptAs.entries.associate { now(it.key) to now(it.value) },
+                )
+            )
+            changed = true
+        }
+        return changed
+    }
+
+    /**
+     * [ids], those of notification [key] as it is posted now, by the names they are
+     * remembered by: one that was [reword]ed is no other message. [wiped] is what
+     * each would say then, or null when that is no different.
+     */
+    fun known(key: String, ids: List<String>, wiped: List<Said?>): List<String> {
+        val before = seen[key]?.ids ?: return ids
+        val taken = ids.filterTo(mutableSetOf()) { it in before }
+        return ids.zip(wiped) { id, said ->
+            if (id in before || said == null) id
+            else reworded(id, said, taken).takeIf { it in before }?.also { taken += it } ?: id
+        }
+    }
+
     /** The parts of a [messageId] or [plainId]. */
     class Moment private constructor(
         val time: Long,
@@ -354,6 +411,16 @@ class CaptureMemory(private val capacity: Int = DEFAULT_CAPACITY) {
          */
         fun progressId(postTime: Long, title: String?, text: String?): String =
             plainId(postTime / DAY_MS, title?.replace(DIGITS, ""), text?.replace(DIGITS, ""))
+
+        /** [id] with what it [said] replaced, and with the first place among its like that is not [taken]. */
+        fun reworded(id: String, said: Said, taken: Set<String> = emptySet()): String {
+            val message = id.trimStart(PICTURE, CAPTION)
+            val moment = Moment.of(message) ?: return id
+            val name = id.dropLast(message.length) +
+                if (moment.isChat) "$MESSAGE${moment.time}:${said.textHash}"
+                else "$PLAIN${moment.time}:${said.titleHash}:${said.textHash}"
+            return generateSequence(1) { it + 1 }.map { if (it > 1) "$name$NTH$it" else name }.first { it !in taken }
+        }
 
         /**
          * The picture of [id]. Remembered on its own, because apps post a photo

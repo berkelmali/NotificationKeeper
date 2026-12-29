@@ -1,5 +1,7 @@
 package com.example.notification_keeper.service
 
+import com.example.notification_keeper.service.CaptureMemory.Companion.messageId
+import com.example.notification_keeper.service.CaptureMemory.Said
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -13,6 +15,40 @@ class CaptureMemoryTest {
     private val first = CaptureMemory.messageId(1_000, "Akşam sekizde?")
     private val second = CaptureMemory.messageId(2_000, "Geliyor musun?")
     private val third = CaptureMemory.messageId(3_000, "Haber ver")
+
+    /** Every message that says [was] says [now] from now on. */
+    private fun CaptureMemory.reword(was: String, now: String) = reword { _, said ->
+        said.filter { it.textHash == was.hashCode() }.associateWith { Said(0, now.hashCode()) }
+    }
+
+    @Test
+    fun `a reworded message keeps its place, its picture and its number`() {
+        val memory = CaptureMemory()
+        val ids = listOf(messageId(1, "a"), messageId(2, "kod 1111"), messageId(2, "kod 2222"), messageId(2, "kod 2222", 2), messageId(3, "b"))
+        memory.remember(chat, ids + CaptureMemory.pictureId(ids[1]), postTime = 5)
+        assertTrue(memory.reword("kod 1111", "kod ••••"))
+        assertTrue(memory.reword("kod 2222", "kod ••••"))
+        assertFalse(memory.reword("kod 1111", "kod ••••"))
+        val said = Said(0, "kod ••••".hashCode())
+        val known = memory.known(chat, ids, listOf(null, said, said, said, null))
+        assertEquals(listOf(ids[0], messageId(2, "kod ••••"), messageId(2, "kod ••••", 2), messageId(2, "kod ••••", 3), ids[4]), known)
+        assertTrue(memory.has(chat, CaptureMemory.pictureId(known[1])))
+        assertEquals(emptyList<String>(), memory.unseen(chat, known))
+        // Another code of that moment is another message, and so is one of another moment.
+        val more = messageId(2, "kod 3333")
+        assertEquals(known + more, memory.known(chat, ids + more, listOf(null, said, said, said, null, said)))
+        assertEquals(listOf(messageId(9, "kod 1111")), memory.known(chat, listOf(messageId(9, "kod 1111")), listOf(said)))
+    }
+
+    @Test
+    fun `an app that stamps its messages anew does not delete a reworded one`() {
+        val memory = CaptureMemory()
+        memory.remember(chat, listOf(messageId(1, "a"), messageId(2, "kod 1111")), postTime = 5)
+        memory.reword("kod 1111", "kod ••••")
+        val now = listOf(messageId(1, "a"), messageId(8, "kod 1111"))
+        assertEquals(emptyList<String>(), memory.takenBack(chat, now, listOf(null, Said(0, "kod ••••".hashCode()))))
+        assertEquals(listOf(messageId(2, "kod ••••")), memory.takenBack(chat, listOf(messageId(1, "a"), messageId(8, "c"))))
+    }
 
     @Test
     fun `the first post of a chat gives every message in it, as after a burst`() {

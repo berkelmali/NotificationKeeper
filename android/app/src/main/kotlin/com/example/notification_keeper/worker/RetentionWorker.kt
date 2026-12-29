@@ -41,6 +41,7 @@ class RetentionWorker(appContext: Context, workerParams: WorkerParameters) :
             // What is gone from the archive must not stay on the home screen, nor
             // in a list somebody has open.
             if (db.notificationDao().deleteOlderThan(cutoffTimestamp) > 0) {
+                AppDatabase.emptyLog(applicationContext)
                 NotificationEvents.emit(NotificationEvents.UPDATED)
                 NotificationWidgetProvider.requestUpdate(applicationContext)
             }

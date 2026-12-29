@@ -1,6 +1,7 @@
 package com.example.notification_keeper.data.database
 
 import android.content.Context
+import android.util.Log
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -162,6 +163,22 @@ abstract class AppDatabase : RoomDatabase() {
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: build(context).also { INSTANCE = it }
             }
+
+        /**
+         * Empties the log SQLite writes every change to first, "-wal". What was
+         * deleted or destroyed is overwritten in the database itself, but this
+         * file still had it, until so much else happened that SQLite emptied it.
+         *
+         * False when somebody was reading: CodeShredWorker tries again. Not for
+         * the main thread.
+         */
+        fun emptyLog(context: Context): Boolean = try {
+            getDatabase(context).openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)")
+                .use { it.moveToFirst() && it.getInt(0) == 0 }
+        } catch (e: Exception) {
+            Log.w("AppDatabase", "The log is not emptied yet: ${e.message}")
+            false
+        }
 
         /** For tests, each of which starts with a phone of its own. */
         internal fun forget() {

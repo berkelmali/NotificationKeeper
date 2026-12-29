@@ -4,11 +4,13 @@ import android.content.Context
 import com.example.notification_keeper.data.database.AppDatabase
 import com.example.notification_keeper.data.entity.AppPreferenceEntity
 import com.example.notification_keeper.data.entity.NotificationEntity
+import com.example.notification_keeper.service.HiddenApps
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -106,6 +108,15 @@ class AutoBackupTest {
         val keys = BackupWriter.deriveKeys("parola", iterations = 10)
         val rows = read(written(keys), keys).getJSONArray("notifications")
         assertEquals(listOf("", "Evdeki Cihaz"), List(2) { rows.getJSONObject(it).optString("sourceDevice") })
+    }
+
+    @Test
+    fun `it says which apps are hidden, if there are any`() {
+        fill(1)
+        val keys = BackupWriter.deriveKeys("parola", iterations = 10)
+        assertFalse(read(written(keys), keys).has("hiddenApps"))
+        HiddenApps.set(context, listOf("com.whatsapp", "com.example.bank"))
+        assertEquals("[\"com.example.bank\",\"com.whatsapp\"]", read(written(keys), keys).getJSONArray("hiddenApps").toString())
     }
 
     @Test

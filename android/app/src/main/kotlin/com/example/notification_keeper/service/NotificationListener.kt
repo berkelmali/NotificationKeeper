@@ -32,6 +32,7 @@ import com.example.notification_keeper.media.KeptFiles
 import com.example.notification_keeper.rules.Planner
 import com.example.notification_keeper.rules.Rule
 import com.example.notification_keeper.rules.Verdict
+import com.example.notification_keeper.service.ShownAlerts.about
 import com.example.notification_keeper.widget.NotificationWidgetProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -60,6 +61,7 @@ class NotificationListener : NotificationListenerService() {
 
     override fun onCreate() {
         super.onCreate()
+        alive = this
         database = AppDatabase.getDatabase(applicationContext)
         for (channel in listOf(AlertChannel.CODES, AlertChannel.ALERTS)) channel.prepare(this)
     }
@@ -100,6 +102,7 @@ class NotificationListener : NotificationListenerService() {
     override fun onDestroy() {
         connected = false
         if (instance === this) instance = null
+        if (alive === this) alive = null
         super.onDestroy()
     }
 
@@ -218,7 +221,6 @@ class NotificationListener : NotificationListenerService() {
         val key = if (hidden) sbn.key + HIDDEN_KEY else sbn.key
         val subText = if (hidden) getString(R.string.hidden_by_android)
         else notification.extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()
-        val ids = items.map { it.id }
         val keywords = priorityKeywords()
         val keepPhotos = photoCaptureEnabled()
         val saved = mutableListOf<Saved>()
@@ -226,21 +228,25 @@ class NotificationListener : NotificationListenerService() {
         val edited = mutableListOf<Long>()
         val deleted: Deleted
         captureLock.withLock {
+            // One whose code is destroyed is remembered without it (see CodeTraces).
+            val wiped = items.map(::wiped)
+            memory.known(key, items.map { it.id }, wiped).forEachIndexed { i, id -> items[i].id = id }
+            val ids = items.map { it.id }
             // 3. Only what the last post of this notification did not have yet.
             // That includes a photo of a message it did have: apps post a photo
             // message at once and add the photo when it has loaded.
             val fresh = memory.unseen(key, ids).toSet()
-            val photoIds = if (!keepPhotos) emptyList()
+            fun photoIds() = if (!keepPhotos) emptyList()
             else items.filter { it.hasPicture }.map { CaptureMemory.pictureId(it.id) }
-            val freshPhotos = memory.unseen(key, photoIds).toSet()
+            val freshPhotos = memory.unseen(key, photoIds()).toSet()
             // An older post than the last one taken can still hold a message the
             // newer one no longer had. What it lacks says nothing.
             val now = System.currentTimeMillis()
             val outdated = memory.isOutdated(key, sbn.postTime, now)
-            deleted = if (outdated) Deleted() else deletedSince(sbn, key, items)
+            deleted = if (outdated) Deleted() else deletedSince(sbn, key, items, wiped)
             val editedFrom = if (outdated) emptyMap() else memory.edited(key, ids)
 
-            for (item in items) {
+            for ((i, item) in items.withIndex()) {
                 // A post after the pause can bring what was written during it. Not
                 // so the newest message, which it is for: that one came just now.
                 val cameNow = item.newest && item.id !in editedFrom
@@ -263,6 +269,11 @@ class NotificationListener : NotificationListenerService() {
                 val kept = before ?: keptRow(packageName, key, item, keepPhotos)
                 if (kept != null) {
                     if (photoIsNew && kept.imagePath == null) latePhotos += Saved(kept.id, kept, item)
+                    // Come back under another notification, say, after its code was destroyed.
+                    val said = wiped[i]
+                    if (before == null && kept.codeShredded && said != null) {
+                        item.id = CaptureMemory.reworded(item.id, said, items.mapTo(mutableSetOf()) { it.id })
+                    }
                     continue
                 }
                 // The user deleted this message; its photo has nowhere to go.
@@ -319,7 +330,7 @@ class NotificationListener : NotificationListenerService() {
                 // What an edit says during a pause stays out, now and later. The
                 // row is still to be found, should the message be deleted.
                 val unsaved = if (paused) editedFrom - deleted.notices else emptyMap()
-                if (memory.remember(key, ids + photoIds, sbn.postTime, keep = lines, unsaved)) saveMemory()
+                if (memory.remember(key, items.map { it.id } + photoIds(), sbn.postTime, keep = lines, unsaved)) saveMemory()
             }
         }
         if (deleted.rows.isNotEmpty() || deleted.maybe.isNotEmpty()) {
@@ -568,17 +579,25 @@ class NotificationListener : NotificationListenerService() {
      * A notice in the place of a message is not stored. Any other is kept like
      * the text it may well be: somebody can write "Mesaj silindi".
      */
-    private suspend fun deletedSince(sbn: StatusBarNotification, key: String, items: List<Item>): Deleted {
+    private suspend fun deletedSince(
+        sbn: StatusBarNotification, key: String, items: List<Item>, wiped: List<CaptureMemory.Said?>,
+    ): Deleted {
         val ids = items.map { it.id }
         val notices = items.filter { DeletionNotice.matches(it.text) }.map { it.id }
         val replaced = memory.replacedBy(key, notices, ids)
-        var gone = memory.takenBack(key, ids)
+        var gone = memory.takenBack(key, ids, wiped)
         // An SMS cannot be taken back; the SMS app itself deletes used codes.
         if (gone.isNotEmpty() && isSmsApp(sbn.packageName)) gone = emptyList()
         gone = (gone + replaced.values).distinct()
         val maybe = if (gone.isNotEmpty()) null
         else notices.firstNotNullOfOrNull { memory.probablyReplacedBy(key, it, ids) }
         return Deleted(deletedRows(sbn, gone), deletedRows(sbn, listOfNotNull(maybe)), replaced.keys)
+    }
+
+    /** What [item] says without the code in it, if that is what its id is of. */
+    private fun wiped(item: Item): CaptureMemory.Said? {
+        if (CaptureMemory.Moment.of(item.id.trimStart('c'))?.textHash != item.text.hashCode()) return null
+        return CodeTraces.wiped(item.title, item.text, CodeExtractor.extract(item.title, item.text))
     }
 
     /** The rows of the messages remembered as [ids] that can be, and are not yet, marked as deleted. */
@@ -676,6 +695,9 @@ class NotificationListener : NotificationListenerService() {
     private fun saveMemory() {
         prefs().edit().putString(PREF_CAPTURE_MEMORY, memory.encode()).apply()
     }
+
+    private suspend fun reword(change: (String, List<CaptureMemory.Moment>) -> Map<CaptureMemory.Moment, CaptureMemory.Said>) =
+        captureLock.withLock { if (memory.reword(change)) saveMemory() }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         // We do not delete from archive when notification is removed. It is only
@@ -981,7 +1003,7 @@ class NotificationListener : NotificationListenerService() {
 
     /** What one archive row is made of: a chat message, or a whole notification. */
     private class Item(
-        val id: String,
+        var id: String,
         /** What the chat is called, whoever wrote this message in it. */
         val chat: String?,
         val title: String?,
@@ -1077,6 +1099,7 @@ class NotificationListener : NotificationListenerService() {
             .setContentText(alertText)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
+            .about(rowId)
             .setContentIntent(OpenRequest.pendingIntent(applicationContext, notificationId, rowId))
 
         // "Copy code": the code goes to the clipboard without opening the app.
@@ -1156,6 +1179,23 @@ class NotificationListener : NotificationListenerService() {
         /** The listener Android is delivering to right now, if any. */
         @Volatile
         internal var instance: NotificationListener? = null
+
+        /** The one there is, whether or not Android is delivering to it: it has the memory. */
+        @Volatile
+        private var alive: NotificationListener? = null
+
+        /** [CaptureMemory.reword], for the listener's memory, or the saved one when there is no listener. */
+        internal suspend fun reword(
+            context: Context,
+            change: (key: String, said: List<CaptureMemory.Moment>) -> Map<CaptureMemory.Moment, CaptureMemory.Said>,
+        ) {
+            alive?.let { return it.reword(change) }
+            val prefs = context.getSharedPreferences(PREFS, MODE_PRIVATE)
+            val memory = CaptureMemory.decode(prefs.getString(PREF_CAPTURE_MEMORY, null))
+            if (memory.reword(change)) prefs.edit().putString(PREF_CAPTURE_MEMORY, memory.encode()).commit()
+            // One that started meanwhile may have read what was there before.
+            alive?.reword(change)
+        }
 
         /** When this app last sent the user to another one, by package. */
         private val opened = ConcurrentHashMap<String, Long>()

@@ -17,6 +17,7 @@ import com.example.notification_keeper.service.AlertChannel
 import com.example.notification_keeper.service.HiddenApps
 import com.example.notification_keeper.service.NotificationEvents
 import com.example.notification_keeper.service.OpenRequest
+import com.example.notification_keeper.service.ShownAlerts.about
 import com.example.notification_keeper.widget.NotificationWidgetProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -160,7 +161,7 @@ object Planner {
         val title = row.title?.takeIf { it.isNotBlank() }
         post(
             context, id,
-            AlertChannel.REMINDERS.builder(context).setAutoCancel(true)
+            AlertChannel.REMINDERS.builder(context).setAutoCancel(true).about(row.id)
                 .setContentTitle(if (quiet || title == null) context.getString(R.string.reminder_title) else title)
                 .setContentText(if (quiet) context.getString(R.string.alert_locked_body) else row.content)
                 .setSubText(if (quiet || title == null) null else context.getString(R.string.reminder_title))

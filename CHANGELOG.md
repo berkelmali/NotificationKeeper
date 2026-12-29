@@ -2162,3 +2162,52 @@ Bunu gerçek bir telefonda yaşayan olmadı; kodda buldum ve taklit bir kasayla 
 | İki emülatör, gerçek Supabase | 2.8.3'te eşleşip açılmadan 2.8.4'e güncellendi: eşleşme duruyor, kod 5 sn. 12 kodun hepsi birer kez geldi; arama, kesik internet ve yeniden başlatma da çalıştı |
 | Bilinen sınır | Evdeki telefon yeniden başlarsa ekran kilidi bir kez açılana kadar hiçbir şey iletmiyor. O arada gelen SMS kilit açılınca geliyor |
 | Denenmeyen | Gerçek telefonda SMS kodu ve arama |
+
+# Faz 37 — Sürüm 2.8.5: Gizli olan gizli, imha edilen gitmiş olsun
+
+Uygulamanın iki sözünü kodda baştan sona izledim: gizli uygulamalar PIN'siz görünmez,
+imha edilen kod gerçekten gider. İkisinin de tutulmadığı yerler vardı:
+
+- Yedek, hangi uygulamaların gizli olduğunu bilmiyordu: yeni telefonda hepsi ortadaydı.
+  Artık biliyor ve onları, bildirimleri gelmeden önce gizliyor. Yeni telefonda kasa yoksa
+  da gizli kalıyorlar; uygulama kaç tane olduğunu söylüyor ve kasayı kurmayı öneriyor
+- Uygulamayı açık bulan biri, PIN girmeden gizli uygulamaları da içeren bir yedek
+  alabiliyordu. Gizli uygulama varsa yedek artık önce PIN soruyor, otomatik yedeğin
+  ekranı da
+- Kod imha edilince uygulamanın kendi uyarısı kodu ve "Kodu kopyala" düğmesini
+  göstermeye devam ediyordu. Artık uyarı da, varsa hatırlatması da gidiyor
+- Aynı mesajı iki kez almamak için saklanan sayıdan, yanındaki noktalı metinle birlikte kod
+  geri bulunabiliyordu. Artık o sayı noktalı metninki. Eski sürümlerden kalanlar bir kez
+  temizleniyor
+- Silinen bir şey, veritabanının günlük dosyasında bir süre daha duruyordu. Artık her
+  imhadan ve silmeden sonra boşaltılıyor
+- README'de sürüm, veritabanı sürümü ve Android sürümü eskiydi
+
+Son iki iz ancak telefonun kök erişimiyle okunabilirdi, ilk üçü için gerek yoktu. Tasarım:
+`docs/2.8.5-gizlilik.md`.
+
+| Denetim | Sonuç |
+|---|---|
+| `flutter analyze` | 0 sorun |
+| Flutter testleri | 655 geçti (önce 644) |
+| Kotlin testleri | 318 geçti, 1'i canlı sunucu istediği için atlandı (önce 303) |
+| Sunucu ve iPhone sayfası | 43/43 |
+| Yayın APK'sı | derlendi, 41,7 MB |
+
+Emülatörde (Android 16) denenenler:
+
+- 2.0.5'in üstüne güncelleme; ondan kalan 7 kodun izi temizlendi
+- Gerçek bir SMS kodu: imhadan önce uyarıda, günlük dosyasında ve sayıda duruyordu,
+  imhadan sonra üçünde de yok
+- Gizli uygulama varken yedek PIN sordu, yanlış PIN'i geri çevirdi
+- Aynı yedek, kasası olmayan temiz bir kurulumda: gizli uygulama hiçbir listede yok,
+  mesaj ve kasa satırı bunu söylüyor; kasa kurulunca da gizli kaldı
+- Elle silinen bir mesaj, birkaç saniye sonra ne veritabanında ne günlük dosyasında
+
+Bilinen sınırlar:
+
+- SMS uygulamasının kendi bildirimi kodu göstermeye devam eder; ona dokunulmuyor
+- 2.8.4 ve öncesinin yedekleri hangi uygulamaların gizli olduğunu söylemez
+- Kodu hâlâ bildirimlerde duran bir telefona yedek geri yüklenirse o mesaj iki kez görünebilir
+
+Denenmeyen: gerçek telefon, köprüden gelen kodun uyarısı iki telefon arasında (testi var).

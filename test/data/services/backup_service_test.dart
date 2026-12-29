@@ -517,6 +517,60 @@ void main() {
     expect((tools['setDigestTimes'] as Map)['times'], [540, 1080]);
   });
 
+  group('Hidden apps in a backup', () {
+    const toolsChannel = MethodChannel('com.example.notification_keeper/tools');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    late List<String> hidden;
+    late Object? answer;
+
+    setUp(() {
+      hidden = ['com.whatsapp'];
+      answer = true;
+      messenger.setMockMethodCallHandler(toolsChannel, (call) async {
+        nativeCalls.add(call);
+        if (call.method == 'hiddenApps') return hidden;
+        if (call.method != 'setHiddenApps') return null;
+        if (answer == true) hidden = [...call.arguments['packages'] as List];
+        return answer;
+      });
+    });
+    tearDown(() => messenger.setMockMethodCallHandler(toolsChannel, null));
+
+    /// What a phone gets that hides [there] itself.
+    Future<BackupRestoreResult> restoredOn(List<String> there) async {
+      final path = await quickBackups().createBackup(directoryOverride: tempDir);
+      nativeCalls.clear();
+      hidden = there;
+      return quickBackups().restoreBackup(filePath: path);
+    }
+
+    test('are hidden again before any of their notifications are back', () async {
+      final result = await restoredOn(['com.bank']);
+      expect(result.isSuccess, isTrue);
+      expect(hidden, unorderedEquals(['com.bank', 'com.whatsapp']));
+      final order = nativeCalls.map((c) => c.method).toList();
+      expect(order.indexOf('setHiddenApps'), lessThan(order.indexOf('restoreNotifications')));
+    });
+
+    test('nothing comes back when they could not be hidden', () async {
+      answer = null;
+      final result = await restoredOn([]);
+      expect(result.failure, RestoreFailure.restoreFailed);
+      expect(nativeCalls.map((c) => c.method), isNot(contains('restoreNotifications')));
+    });
+
+    test('are not mentioned when there are none, and nothing on the phone changes', () async {
+      hidden = [];
+      final path = await quickBackups().createBackup(directoryOverride: tempDir);
+      expect(await File(path).readAsString(), isNot(contains('hiddenApps')));
+      hidden = ['com.bank'];
+      nativeCalls.clear();
+      final result = await quickBackups().restoreBackup(filePath: path);
+      expect(result.isSuccess, isTrue);
+      expect(nativeCalls.map((c) => c.method), isNot(contains('setHiddenApps')));
+    });
+  });
+
   group('BackupService settings', () {
     test('a backup carries the Settings choices, and a restore gives them back', () async {
       final service = quickBackups();

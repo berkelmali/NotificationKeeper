@@ -24,6 +24,7 @@ import com.example.notification_keeper.data.entity.AppPreferenceEntity
 import com.example.notification_keeper.data.entity.NotificationEntity
 import com.example.notification_keeper.service.NotificationListener
 import com.example.notification_keeper.widget.NotificationWidgetProvider
+import com.example.notification_keeper.worker.CodeShredder
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -121,6 +122,10 @@ class BridgeTest {
         assertEquals("482913", copy.getStringExtra("code"))
         assertEquals("bridge_codes", alert.channelId)
         assertFalse(alert.goesOn)
+        // Another one's alert stays when this code is destroyed.
+        arrives(RemoteEvent.Sms("com.sms", "Kargo", "Paketiniz yolda", now - 4))
+        runBlocking { CodeShredder.shredAll(context) }
+        assertEquals("Paketiniz yolda", alerts.single().text())
     }
 
     private val Notification.goesOn get() = flags and Notification.FLAG_INSISTENT != 0
