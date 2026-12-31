@@ -17,7 +17,7 @@ import com.example.notification_keeper.data.entity.SeenEvent
 
 @Database(
     entities = [NotificationEntity::class, AppPreferenceEntity::class, OutgoingEvent::class, SeenEvent::class],
-    version = 11,
+    version = 12,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -134,6 +134,14 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // What the user chose for one app alone.
+        private val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE app_preferences ADD COLUMN titleOnly INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE app_preferences ADD COLUMN retentionDays INTEGER DEFAULT NULL")
+            }
+        }
+
         /**
          * Up to 2.0.5 the Code Shredder took the digits out of the chat's name
          * too, so the codes of every short number ended up in one chat called
@@ -190,7 +198,7 @@ abstract class AppDatabase : RoomDatabase() {
             Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "notification_keeper_database")
                 .addMigrations(
                     MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7,
-                    MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11,
+                    MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12,
                 )
                 // Every upgrade path has a migration above. A missing one must
                 // fail loudly in testing, not wipe someone's archive: only a

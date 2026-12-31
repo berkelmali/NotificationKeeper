@@ -20,6 +20,7 @@ import com.example.notification_keeper.service.NotificationEvents
 import com.example.notification_keeper.service.OpenRequest
 import com.example.notification_keeper.service.QuietHours
 import com.example.notification_keeper.service.ShownAlerts.about
+import com.example.notification_keeper.service.TitleOnly
 import com.example.notification_keeper.widget.NotificationWidgetProvider
 
 /**
@@ -85,7 +86,12 @@ class Arrival(private val context: Context, private val store: BridgeStore) {
     }
 
     /** Null when it was here before: then nothing alerts a second time either. */
-    private suspend fun keep(id: String, now: Long, row: NotificationEntity): NotificationEntity? {
+    private suspend fun keep(id: String, now: Long, sent: NotificationEntity): NotificationEntity? {
+        // Of a call there is nothing but who it was. Anything else goes by what the
+        // user chose for the app, on whichever phone it came in.
+        val titleOnly = sent.category != NotificationCompat.CATEGORY_CALL &&
+            AppDatabase.getDatabase(context).appPreferenceDao().get(sent.packageName)?.titleOnly == true
+        val row = if (titleOnly) TitleOnly.of(context, sent) else sent
         val rowId = dao.receive(id, row, now) ?: return null
         NotificationEvents.emit(NotificationEvents.POSTED, listOf(rowId))
         NotificationWidgetProvider.requestUpdate(context)

@@ -123,7 +123,7 @@ void main() {
 
   Future<void> openSettings(WidgetTester tester, {String? pin}) async {
     // Tall enough for the whole page: what is asked here is what a tap does.
-    tester.view.physicalSize = const Size(1080, 12000);
+    tester.view.physicalSize = const Size(1080, 14000);
     tester.view.devicePixelRatio = 2.75;
     addTearDown(tester.view.reset);
     archive = NotificationProvider();

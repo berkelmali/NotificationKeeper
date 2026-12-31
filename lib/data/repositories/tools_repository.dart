@@ -22,7 +22,42 @@ class AutoBackup {
   /// The last one could not be written.
   final bool failed;
 
-  const AutoBackup({this.on = false, this.days = 7, this.folder, this.last, this.size = 0, this.failed = false});
+  /// Photos and files go along.
+  final bool files;
+
+  const AutoBackup({
+    this.on = false,
+    this.days = 7,
+    this.folder,
+    this.last,
+    this.size = 0,
+    this.failed = false,
+    this.files = false,
+  });
+}
+
+/// What the user chose for one app alone.
+class AppChoice {
+  /// Of its notifications the title is kept, and nothing of what they say.
+  final bool titleOnly;
+
+  /// After how many days they are cleaned up: 0 for never, null for whatever
+  /// is set for all apps.
+  final int? retentionDays;
+
+  const AppChoice({this.titleOnly = false, this.retentionDays});
+
+  /// Null for anything that is not a choice: a backup may come from anywhere.
+  static AppChoice? from(Object? value) {
+    if (value is! Map) return null;
+    final days = value['retentionDays'];
+    return AppChoice(titleOnly: value['titleOnly'] == true, retentionDays: days is int && days >= 0 ? days : null);
+  }
+
+  Map<String, Object> toJson() => {
+        if (titleOnly) 'titleOnly': true,
+        'retentionDays': ?retentionDays,
+      };
 }
 
 /// A file in a chat app's folder that a message may have brought.
@@ -168,6 +203,7 @@ class ToolsRepository {
       last: last == null ? null : DateTime.fromMillisecondsSinceEpoch(last),
       size: state['size'] as int? ?? 0,
       failed: state['failed'] == true,
+      files: state['files'] == true,
     );
   }
 
@@ -178,9 +214,56 @@ class ToolsRepository {
 
   Future<void> setAutoBackupDays(int days) => _ask<bool>('setAutoBackupDays', {'days': days});
 
+  /// Whether photos and files go along, from the next one on.
+  Future<void> setAutoBackupFiles(bool on) => _ask<bool>('setAutoBackupFiles', {'on': on});
+
   Future<bool> backUpNow() async => await _ask<bool>('backUpNow') ?? false;
 
   Future<void> stopAutoBackup() => _ask<bool>('stopAutoBackup');
+
+  // --- Photos and files in a backup ---
+
+  /// Writes a backup with its photos and files, and returns its path; null when
+  /// the phone has no room for it. Throws when it cannot be written.
+  Future<String?> writeBackup(String? password) => channel.invokeMethod<String>('writeBackup', {'password': password});
+
+  /// Brings back the files of a backup whose notifications are in the archive at
+  /// [rows]. How many were added and how many were there already; null when
+  /// they cannot be read at all.
+  Future<({int added, int known})?> restoreFiles(String path, String? password, Int64List rows) async {
+    final done = await _ask<Map<Object?, Object?>>('restoreFiles', {'path': path, 'password': password, 'rows': rows});
+    return done == null ? null : (added: done['added'] as int, known: done['known'] as int);
+  }
+
+  // --- One app alone ---
+
+  /// The apps something was chosen for.
+  Future<Map<String, AppChoice>> appChoices() async => {
+        for (final MapEntry(:key, :value) in (await _ask<Map<Object?, Object?>>('appChoices') ?? const {}).entries)
+          key as String: ?AppChoice.from(value),
+      };
+
+  Future<bool> setTitleOnly(String packageName, bool on) => _saved('setTitleOnly', {'packageName': packageName, 'on': on});
+
+  Future<bool> setAppRetention(String packageName, int? days) =>
+      _saved('setAppRetention', {'packageName': packageName, 'days': days});
+
+  /// Whether Android took it. Its answer to a write has nothing in it.
+  Future<bool> _saved(String method, Map<String, Object?> arguments) async {
+    try {
+      await channel.invokeMethod<Object?>(method, arguments);
+      return true;
+    } on PlatformException catch (e) {
+      debugPrint('$method failed: ${e.message}');
+      return false;
+    }
+  }
+
+  // --- Screenshots ---
+
+  Future<bool> blockScreenshots() async => await _ask<bool>('blockScreenshots') ?? false;
+
+  Future<void> setBlockScreenshots(bool on) => _ask<bool>('setBlockScreenshots', {'on': on});
 
   /// Hands a link to the browser, the mail app or the dialler. False without one.
   Future<bool> openLink(Uri uri) async => await _ask<bool>('openLink', {'uri': uri.toString()}) ?? false;

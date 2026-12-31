@@ -7,7 +7,8 @@ import '../../l10n/generated/app_localizations.dart';
 /// A photo that could not be kept is still named.
 String messageBody(NotificationModel m, AppLocalizations l10n) {
   final text = (m.content ?? '').trim();
-  if (text.isEmpty) return '';
+  // Of some apps only the title is kept: a bubble with nothing in it says less.
+  if (text.isEmpty) return m.content == null && !m.hasImage && !m.hasFile ? l10n.noText : '';
   if (m.hasImage) return isPicturePlaceholder(text) ? '' : text;
   return isPictureMark(text) ? '📷 ${l10n.chatPhoto}' : text;
 }

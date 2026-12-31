@@ -31,6 +31,10 @@ object ArchiveMatch {
             .getOrNull(moment.nth - 1)
             ?: rows.singleOrNull { it.codeShredded && isIn(it, chat) }
 
+    /** The rows in [chat] that were kept without their text (see [TitleOnly]): only their place tells them apart. */
+    fun textless(rows: List<NotificationEntity>, chat: String?): List<NotificationEntity> =
+        rows.filter { it.content == null && isIn(it, chat) }
+
     /**
      * Whether [text] is what [photoText] says already, after nothing but the
      * mark an app puts first: a picture frame and "Nice!", then "Nice!".

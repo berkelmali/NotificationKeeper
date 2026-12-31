@@ -6,6 +6,7 @@ import 'package:app/l10n/generated/app_localizations.dart';
 import 'package:app/presentation/providers/app_list_provider.dart';
 import 'package:app/presentation/providers/app_registry.dart';
 import 'package:app/presentation/providers/notification_provider.dart';
+import 'package:app/presentation/providers/settings_provider.dart';
 import 'package:app/presentation/providers/stats_provider.dart';
 import 'package:app/presentation/screens/apps_screen.dart';
 import 'package:app/presentation/theme/app_theme.dart';
@@ -84,6 +85,7 @@ void main() {
         ChangeNotifierProvider.value(value: notifications),
         ChangeNotifierProvider.value(value: stats),
         ChangeNotifierProvider(create: (_) => AppListProvider()),
+        ChangeNotifierProvider(create: (_) => SettingsProvider()),
         ChangeNotifierProvider(create: (_) => AppRegistry()),
       ],
       child: MaterialApp(

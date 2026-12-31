@@ -1,6 +1,7 @@
 // Opens a backup in tools/backup_viewer/index.html and prints what it lists.
 // The page needs a browser only to draw, so the few things it asks of one are here.
 //   node backup_viewer.mjs <backup> [password]
+import { Blob as FileLike } from 'node:buffer';
 import { readFileSync } from 'node:fs';
 import { webcrypto } from 'node:crypto';
 import vm from 'node:vm';
@@ -35,7 +36,7 @@ vm.runInNewContext(script, {
   Blob: class { constructor(parts) { saved.push(parts.join('')); } }, URL: { createObjectURL: () => '' },
 });
 
-$('file').files = [{ text: async () => readFileSync(backup, 'utf8') }];
+$('file').files = [new FileLike([readFileSync(backup)])];
 $('password').value = password;
 Element.prototype.click = () => {};
 await form.onsubmit({ preventDefault() {} });
@@ -46,7 +47,7 @@ const messages = () => $('messages').children.filter(e => e.tag === 'article').m
 const csv = () => { saved.length = 0; $('csv').onclick(); return saved[0]; };
 const search = text => { $('search').value = text; $('search').oninput(); };
 
-const result = { status: $('status').textContent, chats: list(), messages: messages(), csv: csv() };
+const result = { status: $('status').textContent, files: $('files').textContent, chats: list(), messages: messages(), csv: csv() };
 const hidden = $('chats').children.find(button => button.attributes['aria-expanded']);
 if (hidden) {
   hidden.onclick();

@@ -5,7 +5,6 @@ import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
-import android.view.WindowManager
 import android.os.Bundle
 import android.provider.Settings
 import android.provider.Telephony
@@ -23,11 +22,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.example.notification_keeper.apps.AppCatalog
 import com.example.notification_keeper.bridge.Bridge
+import com.example.notification_keeper.data.ArchiveWatch
 import com.example.notification_keeper.data.database.AppDatabase
 import com.example.notification_keeper.data.entity.AppPreferenceEntity
 import com.example.notification_keeper.data.entity.NotificationEntity
-import com.example.notification_keeper.data.restore.NotificationKey
-import com.example.notification_keeper.data.restore.RestoreDedup
+import com.example.notification_keeper.data.restore.Restore
 import com.example.notification_keeper.media.KeptFiles
 import com.example.notification_keeper.rules.Planner
 import com.example.notification_keeper.service.EditHistory
@@ -70,6 +69,8 @@ class MainActivity: FlutterFragmentActivity() {
     // ExistingPeriodicWorkPolicy.KEEP means this is a no-op if it's already scheduled.
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Before the first frame, or the app switcher could have a picture of it.
+        ScreenGuard.apply(this)
         // Not when Android brings the app back to where it was left.
         if (savedInstanceState == null) {
             openRequest = OpenRequest.take(intent)
@@ -170,11 +171,20 @@ class MainActivity: FlutterFragmentActivity() {
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
+                // All of it, or a part: the "newest" so many, which begins a
+                // reading, or "limit" rows that follow the one called "after".
                 "getAllNotifications" -> {
+                    val newest = call.argument<Number>("newest")?.toInt()
+                    val after = call.argument<Number>("after")?.toLong()
+                    val limit = call.argument<Number>("limit")?.toInt() ?: 1000
                     scope.launch(Dispatchers.IO) {
                         try {
-                            val db = AppDatabase.getDatabase(applicationContext)
-                            val notifications = db.notificationDao().getAll()
+                            val dao = AppDatabase.getDatabase(applicationContext).notificationDao()
+                            val notifications = when {
+                                newest != null -> ArchiveWatch.newest(applicationContext, newest)
+                                after != null -> ArchiveWatch.page(applicationContext, after, limit)
+                                else -> dao.getAll()
+                            }
                             val list = notifications.map { it.toMap() }
                             withContext(Dispatchers.Main) {
                                 result.success(list)
@@ -183,6 +193,17 @@ class MainActivity: FlutterFragmentActivity() {
                             withContext(Dispatchers.Main) {
                                 result.error("DB_ERROR", e.message, null)
                             }
+                        }
+                    }
+                }
+                // The ids of what is not as it was when it was last read.
+                "archiveChanges" -> {
+                    scope.launch(Dispatchers.IO) {
+                        try {
+                            val changed = ArchiveWatch.changes(applicationContext)
+                            withContext(Dispatchers.Main) { result.success(changed) }
+                        } catch (e: Exception) {
+                            withContext(Dispatchers.Main) { result.error("DB_ERROR", e.message, null) }
                         }
                     }
                 }
@@ -791,17 +812,13 @@ class MainActivity: FlutterFragmentActivity() {
                 // The vault was switched on or off (or the app started). While
                 // it is on, the app switcher's thumbnail and the home screen
                 // widget show nothing of the archive. Android 13+ can hide the
-                // thumbnail alone, so screenshots stay allowed there; before 13
-                // the only way is FLAG_SECURE, which blocks screenshots too.
+                // thumbnail alone, so screenshots stay allowed there unless the
+                // user blocks them (see ScreenGuard); before 13 one comes with
+                // the other.
                 "syncVaultState" -> {
                     val on = call.argument<Boolean>("on") ?: false
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        setRecentsScreenshotEnabled(!on)
-                    } else if (on) {
-                        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                    } else {
-                        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(!on)
+                    ScreenGuard.apply(this, vaultOn = on)
                     val prefs = getSharedPreferences("notification_keeper_prefs", MODE_PRIVATE)
                     if (prefs.getBoolean(NotificationWidgetProvider.PREF_VAULT_ON, false) != on) {
                         prefs.edit().putBoolean(NotificationWidgetProvider.PREF_VAULT_ON, on).apply()
@@ -911,51 +928,13 @@ class MainActivity: FlutterFragmentActivity() {
                     if (items != null) {
                         scope.launch(Dispatchers.IO) {
                             try {
-                                val db = AppDatabase.getDatabase(applicationContext)
-                                // id is intentionally NOT read back here - letting Room
-                                // auto-generate fresh primary keys avoids collisions with
-                                // whatever is already in the local database.
-                                val entities = items.map { m ->
-                                    NotificationEntity(
-                                        packageName = m["packageName"] as? String ?: "",
-                                        title = m["title"] as? String,
-                                        content = m["content"] as? String,
-                                        subText = m["subText"] as? String,
-                                        timestamp = (m["timestamp"] as? Number)?.toLong() ?: 0L,
-                                        category = m["category"] as? String,
-                                        groupKey = m["groupKey"] as? String,
-                                        isGroupSummary = m["isGroupSummary"] as? Boolean ?: false,
-                                        messagingUser = m["messagingUser"] as? String,
-                                        isRead = m["isRead"] as? Boolean ?: false,
-                                        isStarred = m["isStarred"] as? Boolean ?: false,
-                                        tags = m["tags"] as? String,
-                                        isOtp = m["isOtp"] as? Boolean ?: false,
-                                        extractedCode = m["extractedCode"] as? String,
-                                        isPriorityFlagged = m["isPriorityFlagged"] as? Boolean ?: false,
-                                        // imagePath deliberately not restored - the actual
-                                        // image files aren't part of the backup (see changelog)
-                                        recalledAt = (m["recalledAt"] as? Number)?.toLong(),
-                                        codeShredded = m["codeShredded"] as? Boolean ?: false,
-                                        isOwn = m["isOwn"] as? Boolean ?: false,
-                                        earlierText = m["earlierText"] as? String,
-                                        sourceDevice = m["sourceDevice"] as? String
-                                    )
-                                }
-                                // Rows already in the archive (the same backup restored
-                                // twice, or onto the phone it came from) are skipped.
-                                val fresh = if (entities.isEmpty()) entities else {
-                                    val first = entities.minOf { it.timestamp }
-                                    val last = entities.maxOf { it.timestamp }
-                                    val edited = db.notificationDao()
-                                        .getEditedBetween(first, last + RestoreDedup.MOVED_MS)
-                                    val existing = db.notificationDao().getKeysBetween(first, last) +
-                                        RestoreDedup.beforeEdits(edited, entities.map(NotificationKey::of))
-                                    RestoreDedup.newOnly(entities, existing, NotificationKey::of)
-                                }
-                                db.notificationDao().insertAll(fresh)
+                                val dao = AppDatabase.getDatabase(applicationContext).notificationDao()
+                                val done = Restore.add(dao, items)
                                 NotificationWidgetProvider.requestUpdate(applicationContext)
                                 withContext(Dispatchers.Main) {
-                                    result.success(mapOf("restored" to fresh.size, "skipped" to entities.size - fresh.size))
+                                    result.success(
+                                        mapOf("restored" to done.added, "skipped" to items.size - done.added, "rows" to done.ids)
+                                    )
                                 }
                             } catch (e: Exception) {
                                 withContext(Dispatchers.Main) {

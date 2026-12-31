@@ -25,22 +25,9 @@ class RetentionWorker(appContext: Context, workerParams: WorkerParameters) :
             // Whatever the cleanup is set to: these were never meant to stay.
             ExportCleanup.run(applicationContext.cacheDir, System.currentTimeMillis())
 
-            val prefs = applicationContext.getSharedPreferences("notification_keeper_prefs", Context.MODE_PRIVATE)
-            // 0 = "keep forever" (retention disabled)
-            val retentionDays = prefs.getInt("retention_days", 0)
-            if (retentionDays <= 0) {
-                return Result.success()
-            }
-
-            val cutoffTimestamp = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(retentionDays.toLong())
-            val db = AppDatabase.getDatabase(applicationContext)
-
-            // Their photos and files go with them, or they would pile up forever.
-            db.notificationDao().getOlderThanWithFiles(cutoffTimestamp).forEach(KeptFiles::delete)
-
             // What is gone from the archive must not stay on the home screen, nor
             // in a list somebody has open.
-            if (db.notificationDao().deleteOlderThan(cutoffTimestamp) > 0) {
+            if (cleanUp(applicationContext, System.currentTimeMillis()) > 0) {
                 AppDatabase.emptyLog(applicationContext)
                 NotificationEvents.emit(NotificationEvents.UPDATED)
                 NotificationWidgetProvider.requestUpdate(applicationContext)
@@ -54,5 +41,33 @@ class RetentionWorker(appContext: Context, workerParams: WorkerParameters) :
 
     companion object {
         const val WORK_NAME = "RetentionRoutine"
+
+        /**
+         * Deletes what was kept for as long as the user wants it, and returns how
+         * many that were. An app's own time comes before the one for all apps,
+         * also where that one is off.
+         */
+        internal suspend fun cleanUp(context: Context, now: Long): Int {
+            val db = AppDatabase.getDatabase(context)
+            val dao = db.notificationDao()
+            fun cutoff(days: Int) = now - TimeUnit.DAYS.toMillis(days.toLong())
+
+            val own = db.appPreferenceDao().getAll().mapNotNull { app -> app.retentionDays?.let { app.packageName to it } }.toMap()
+            var gone = 0
+            // Their photos and files go with them, or they would pile up forever.
+            for ((app, days) in own) {
+                if (days <= 0) continue
+                dao.getOlderThanWithFilesOf(app, cutoff(days)).forEach(KeptFiles::delete)
+                gone += dao.deleteOlderThanOf(app, cutoff(days))
+            }
+            // 0 = "keep forever" (retention disabled)
+            val days = context.getSharedPreferences("notification_keeper_prefs", Context.MODE_PRIVATE).getInt("retention_days", 0)
+            if (days > 0) {
+                val others = own.keys.toList()
+                dao.getOlderThanWithFilesExcept(others, cutoff(days)).forEach(KeptFiles::delete)
+                gone += dao.deleteOlderThanExcept(others, cutoff(days))
+            }
+            return gone
+        }
     }
 }

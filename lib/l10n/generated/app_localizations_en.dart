@@ -2159,7 +2159,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get autoBackupNote =>
-      'The last five are kept, older ones are deleted. Restore one with “Restore from backup”. Photos and files are not in it.';
+      'The last five are kept, older ones are deleted. Restore one with “Restore from backup”.';
 
   @override
   String get autoBackupPassword => 'Password';
@@ -2526,6 +2526,102 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String fromDevice(String name) {
     return 'From $name';
+  }
+
+  @override
+  String get titleOnlyTitle => 'Keep only the title';
+
+  @override
+  String get titleOnlySubtitle =>
+      'No text, photo, file or code of its notifications is stored. What is here already stays.';
+
+  @override
+  String get appRetentionTitle => 'Keep for';
+
+  @override
+  String get appRetentionExplained =>
+      'Older notifications of this app are deleted in the daily cleanup. Starred ones and those with a reminder stay.';
+
+  @override
+  String get keepForever => 'Forever';
+
+  @override
+  String get blockScreenshotsTitle => 'Block screenshots';
+
+  @override
+  String get blockScreenshotsSubtitle =>
+      'No screenshots or screen recordings of this app, and nothing of it among the recent apps';
+
+  @override
+  String get backupFilesTitle => 'Photos and files too';
+
+  @override
+  String get autoBackupFilesNote =>
+      'Each of the last five backups then takes up that much more room.';
+
+  @override
+  String get backupWorking => 'Writing the backup…';
+
+  @override
+  String get restoreWorking => 'Restoring…';
+
+  @override
+  String get backupNoRoom =>
+      'Not enough free space on the phone for a backup with photos and files.';
+
+  @override
+  String get readingRest => 'Reading older notifications';
+
+  @override
+  String get noText => 'No text';
+
+  @override
+  String keepDays(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days',
+      one: '1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String appRetentionLikeAll(String period) {
+    return 'As for all apps ($period)';
+  }
+
+  @override
+  String backupFilesSize(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files',
+      one: '1 file',
+    );
+    return '$_temp0, $size';
+  }
+
+  @override
+  String restoredFiles(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos and files',
+      one: '1 photo or file',
+    );
+    return '$_temp0 restored';
+  }
+
+  @override
+  String restoreFilesMissing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files',
+      one: '1 file',
+    );
+    return '$_temp0 could not be restored';
   }
 
   @override

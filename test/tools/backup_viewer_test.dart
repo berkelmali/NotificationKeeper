@@ -62,6 +62,20 @@ void main() {
     expect(read['csv'], contains('Mesaj 2 🙂'));
   }, skip: node);
 
+  test('photos and files behind the first line are not read, only counted', () {
+    final folder = Directory.systemTemp.createTempSync('backup_viewer');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    final file = File('${folder.path}/a.nkbackup')
+      ..writeAsBytesSync([
+        ...utf8.encode('NKPLAIN1:${jsonEncode({'notifications': [message(1, 'Ada', 'hello')], 'files': 2})}\n'),
+        for (var i = 0; i < 3 << 20; i++) i & 0xFF,
+      ]);
+    final read = open(file.path);
+    expect(read['messages'], ['hello']);
+    expect(read['files'], startsWith('2 photos and files are in this backup.'));
+    expect(openPlain({'notifications': [message(1, 'Ada', 'hello')]})['files'], isEmpty);
+  }, skip: node);
+
   test('a backup that is not arranged at all lists every chat', () {
     final read = openPlain({'notifications': [message(1, 'Ada', 'hello'), message(2, 'Bo', 'hi')]});
     expect(read['chats'], ['Bo', 'Ada']);

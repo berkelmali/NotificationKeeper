@@ -222,7 +222,9 @@ class NotificationListener : NotificationListenerService() {
         val subText = if (hidden) getString(R.string.hidden_by_android)
         else notification.extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()
         val keywords = priorityKeywords()
-        val keepPhotos = photoCaptureEnabled()
+        val titleOnly = app.titleOnly
+        val photosOn = photoCaptureEnabled()
+        val keepPhotos = photosOn && !titleOnly
         val saved = mutableListOf<Saved>()
         val latePhotos = mutableListOf<Saved>()
         val edited = mutableListOf<Long>()
@@ -236,7 +238,9 @@ class NotificationListener : NotificationListenerService() {
             // That includes a photo of a message it did have: apps post a photo
             // message at once and add the photo when it has loaded.
             val fresh = memory.unseen(key, ids).toSet()
-            fun photoIds() = if (!keepPhotos) emptyList()
+            // Those that are left out with the text are remembered too, or they
+            // would come after all once the app is kept in full again.
+            fun photoIds() = if (!photosOn) emptyList()
             else items.filter { it.hasPicture }.map { CaptureMemory.pictureId(it.id) }
             val freshPhotos = memory.unseen(key, photoIds()).toSet()
             // An older post than the last one taken can still hold a message the
@@ -262,11 +266,14 @@ class NotificationListener : NotificationListenerService() {
 
                 // 4. Deduplicate
                 val before = editedFrom[item.id]?.let { rowBeforeEdit(sbn, it, item) }
+                // What it says now is no more to be kept than what it said.
+                if (before != null && titleOnly) continue
                 if (before != null) {
                     keepEdit(before, item, keywords)
                     edited += before.id
                 }
-                val kept = before ?: keptRow(packageName, key, item, keepPhotos)
+                val place = if (titleOnly) items.take(i + 1).count { it.time == item.time && it.chat == item.chat && !it.isCaption } else 0
+                val kept = before ?: keptRow(packageName, key, item, keepPhotos, place)
                 if (kept != null) {
                     if (photoIsNew && kept.imagePath == null) latePhotos += Saved(kept.id, kept, item)
                     // Come back under another notification, say, after its code was destroyed.
@@ -290,7 +297,7 @@ class NotificationListener : NotificationListenerService() {
                 }
 
                 // 6. Create Entity
-                val entity = NotificationEntity(
+                val whole = NotificationEntity(
                     packageName = packageName,
                     title = item.title,
                     content = item.text,
@@ -315,6 +322,11 @@ class NotificationListener : NotificationListenerService() {
                     tags = verdict.tags,
                     digestAt = if (verdict.digest && extractedCode == null) 0 else null
                 )
+                val entity = if (titleOnly) TitleOnly.of(applicationContext, whole) else whole
+                // Nor may the memory have a number the code could be found by.
+                if (titleOnly) wiped[i]?.let { said ->
+                    item.id = CaptureMemory.reworded(item.id, said, items.mapTo(mutableSetOf()) { it.id })
+                }
 
                 // 7. Store. The text goes in first, on its own: a picture must never
                 // be able to cost us the message. Reading a photo means a binder call
@@ -404,7 +416,7 @@ class NotificationListener : NotificationListenerService() {
         // A voice message, a video or a document, where the app attaches it. Most do
         // not: then it is taken from the folder the app downloads to, if the user
         // picked that (see DownloadedMedia).
-        for (row in saved) keepFile(row)
+        if (!titleOnly) for (row in saved) keepFile(row)
         // Not before: its photo and file can only be read while it is there.
         if (sweep) takeAway(sbn)
         DownloadedMedia.expect(
@@ -442,12 +454,18 @@ class NotificationListener : NotificationListenerService() {
      * the same title and text posted within the last two seconds. An app that
      * posts first and adds the picture once it has loaded gets longer than that,
      * but only for the same notification [key].
+     *
+     * Of an app that is kept without its text (see [TitleOnly]), [place] is which
+     * of its chat's messages of that moment this is, from 1; otherwise 0. The row
+     * has nothing else to know it by, so that only counts where the memory of
+     * [key] is gone.
      */
     private suspend fun keptRow(
         packageName: String,
         key: String,
         item: Item,
         keepPhotos: Boolean,
+        place: Int,
     ): NotificationEntity? {
         val dao = database.notificationDao()
         val sameMoment = dao.getAtMoment(packageName, item.time)
@@ -455,6 +473,9 @@ class NotificationListener : NotificationListenerService() {
         // row of that moment is this message, with its text or without.
         if (item.isHidden && sameMoment.isNotEmpty()) return sameMoment.first()
         ArchiveMatch.find(sameMoment, item.chat, item.text, item.nth)?.let { return it }
+        if (place > 0) {
+            return if (memory.knows(key)) null else ArchiveMatch.textless(sameMoment, item.chat).getOrNull(place - 1)
+        }
         if (item.ownTime || item.nth > 1) return null
         dao.findDuplicate(packageName, item.title, item.text, item.time - DUPLICATE_WINDOW_MS)?.let { return it }
         if (!keepPhotos || !item.hasPicture || !memory.lackedPicture(key, item.id)) return null
@@ -609,7 +630,11 @@ class NotificationListener : NotificationListenerService() {
     private suspend fun rowOf(sbn: StatusBarNotification, id: String): NotificationEntity? {
         val moment = CaptureMemory.Moment.of(memory.keptAs(sbn.key, id)) ?: return null
         val rows = database.notificationDao().getAtMoment(sbn.packageName, moment.time)
-        return ArchiveMatch.find(rows, chatOf(sbn.notification), moment)
+        val chat = chatOf(sbn.notification)
+        ArchiveMatch.find(rows, chat, moment)?.let { return it }
+        // Kept without its text, it has to be the only one.
+        val textless = ArchiveMatch.textless(rows, chat).singleOrNull() ?: return null
+        return textless.takeIf { database.appPreferenceDao().get(sbn.packageName)?.titleOnly == true }
     }
 
     private fun isSmsApp(packageName: String): Boolean =

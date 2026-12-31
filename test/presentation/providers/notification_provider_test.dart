@@ -354,9 +354,8 @@ void main() {
 
       await provider.setRead([1, 2, 3], true);
 
-      expect(readCalls, [
-        {'ids': [1, 3], 'isRead': true},
-      ]);
+      expect(readCalls.single['ids'], unorderedEquals([1, 3]));
+      expect(readCalls.single['isRead'], true);
       expect(updates, 1);
       expect(provider.allNotifications.where((n) => !n.isRead).map((n) => n.id), [4]);
       provider.dispose();

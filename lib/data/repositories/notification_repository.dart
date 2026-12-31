@@ -18,6 +18,32 @@ class NotificationRepository {
     }
   }
 
+  /// A part of the archive: the [newest] so many, which begins a reading of it,
+  /// or [limit] rows [after] the one with that id, in the order of their ids. A
+  /// part with fewer rows than were asked for is the last. Unlike the others
+  /// here it throws when it fails: an error is not the end of the archive.
+  Future<List<NotificationModel>> getArchive({int? newest, int? after, int? limit}) async {
+    final rows = await platform.invokeListMethod<Object?>('getAllNotifications', {
+      'newest': ?newest,
+      'after': ?after,
+      'limit': ?limit,
+    });
+    return [for (final row in rows ?? const <Object?>[]) NotificationModel.fromMap(row as Map<Object?, Object?>)];
+  }
+
+  /// The ids of what came, went or changed since the archive was read, or since
+  /// this was last asked. Null when that is not known.
+  Future<List<int>?> archiveChanges() async {
+    try {
+      return await platform.invokeListMethod<int>('archiveChanges');
+    } on PlatformException catch (e) {
+      debugPrint("Failed to ask what changed: '${e.message}'.");
+    } on MissingPluginException {
+      debugPrint('archiveChanges is not there');
+    }
+    return null;
+  }
+
   /// Those of [ids] that are still there. Null when they could not be read,
   /// which is not the same as gone.
   Future<List<NotificationModel>?> getNotifications(Set<int> ids) async {
@@ -565,6 +591,7 @@ class NotificationRepository {
       return RestoreCounts(
         restored: (answer['restored'] as num?)?.toInt() ?? 0,
         skipped: (answer['skipped'] as num?)?.toInt() ?? 0,
+        rows: answer['rows'] as Int64List?,
       );
     }
     return RestoreCounts(restored: (answer as num?)?.toInt() ?? 0, skipped: 0);
@@ -596,7 +623,11 @@ class RestoreCounts {
   final int restored;
   final int skipped;
 
-  const RestoreCounts({required this.restored, required this.skipped});
+  /// Where each notification of the backup is in the archive now, in the
+  /// backup's order: its files are put there.
+  final Int64List? rows;
+
+  const RestoreCounts({required this.restored, required this.skipped, this.rows});
 }
 
 /// How much space the photo vault uses, for the storage line in Settings.

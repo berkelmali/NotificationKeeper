@@ -14,6 +14,13 @@ data class AppPreferenceEntity(
     val snoozedUntil: Long? = null,
     /** When that pause began; null for one from before this was noted. */
     val snoozedFrom: Long? = null,
+    /** Of what it sends only the title is kept, who wrote and when (see TitleOnly). */
+    val titleOnly: Boolean = false,
+    /**
+     * How many days what it sends is kept, 0 for as long as the archive is there.
+     * Null goes by the setting for all apps.
+     */
+    val retentionDays: Int? = null,
 ) {
     /**
      * Whether nothing was to be saved of what the app posted at [time]. A pause

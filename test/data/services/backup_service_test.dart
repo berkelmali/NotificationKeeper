@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:encrypt/encrypt.dart' as enc;
 import 'package:pointycastle/export.dart' as pc;
@@ -515,6 +516,101 @@ void main() {
     expect(result.chats.toJson()['pinned'], hasLength(1));
     expect((tools['setRules'] as Map)['rules'], contains('Kargo'));
     expect((tools['setDigestTimes'] as Map)['times'], [540, 1080]);
+  });
+
+  group('Photos, files and choices for single apps', () {
+    const toolsChannel = MethodChannel('com.example.notification_keeper/tools');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    late List<MethodCall> asked;
+    late Object? Function(MethodCall call) answer;
+
+    List<Object?> argumentsOf(String method) => [for (final call in asked) if (call.method == method) call.arguments];
+
+    setUp(() {
+      asked = [];
+      answer = (_) => null;
+      messenger.setMockMethodCallHandler(toolsChannel, (call) async {
+        asked.add(call);
+        return answer(call);
+      });
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        nativeCalls.add(call);
+        if (call.method != 'restoreNotifications') return null;
+        return {'restored': 1, 'skipped': 1, 'rows': Int64List.fromList([7, 9])};
+      });
+    });
+    tearDown(() => messenger.setMockMethodCallHandler(toolsChannel, null));
+
+    /// What Android writes: the backup, and behind its first line what is no text.
+    Future<String> file(Map<String, Object?> data) async {
+      final file = File('${tempDir.path}/with_files.nkbackup');
+      await file.writeAsBytes([...utf8.encode('NKPLAIN1:${jsonEncode(data)}\n'), 0xFF, 0xFE, 0x0A, 0, 0xC3]);
+      return file.path;
+    }
+
+    test('the files go to the rows the notifications have now', () async {
+      answer = (call) => call.method == 'restoreFiles' ? {'added': 2, 'known': 1} : null;
+      final path = await file({'notifications': [{'title': 'Ayşe'}, {'title': 'Can'}], 'files': 4});
+      final result = await quickBackups().restoreBackup(filePath: path);
+      expect(result.isSuccess, isTrue);
+      expect((result.filesRestored, result.filesMissing), (2, 1));
+      expect(argumentsOf('restoreFiles'), [{'path': path, 'password': null, 'rows': [7, 9]}]);
+    });
+
+    test('when none can be read, all are missing and the rest is there', () async {
+      answer = (call) => call.method == 'restoreFiles' ? throw PlatformException(code: 'x') : null;
+      final result = await quickBackups().restoreBackup(filePath: await file({'notifications': [], 'files': 4}));
+      expect(result.isSuccess, isTrue);
+      expect(result.restoredCount, 1);
+      expect((result.filesRestored, result.filesMissing), (0, 4));
+    });
+
+    test('a backup without files asks for none', () async {
+      final result = await quickBackups().restoreBackup(filePath: await file({'notifications': []}));
+      expect(result.filesMissing, 0);
+      expect(argumentsOf('restoreFiles'), isEmpty);
+    });
+
+    test('Android writes the one with files, or says that there is no room', () async {
+      answer = (call) => call.method == 'writeBackup' ? '/cache/a.nkbackup' : null;
+      expect(await quickBackups().createBackupWithFiles(passphrase: 'parola'), '/cache/a.nkbackup');
+      expect(argumentsOf('writeBackup'), [{'password': 'parola'}]);
+      answer = (_) => null;
+      expect(await quickBackups().createBackupWithFiles(), isNull);
+      answer = (_) => throw PlatformException(code: 'x');
+      expect(quickBackups().createBackupWithFiles(), throwsA(isA<PlatformException>()));
+    });
+
+    test('what was chosen for single apps goes along and comes back', () async {
+      answer = (call) => call.method == 'appChoices'
+          ? {
+              'com.bank': {'titleOnly': true, 'retentionDays': 7},
+              'com.chat': {'retentionDays': 0},
+            }
+          : null;
+      messenger.setMockMethodCallHandler(channel, (call) async => null);
+      final path = await quickBackups().createBackup(
+        directoryOverride: tempDir, settings: const BackupSettings(blockScreenshots: true),
+      );
+      final result = await quickBackups().restoreBackup(filePath: path);
+      expect(result.settings!.blockScreenshots, isTrue);
+      expect(argumentsOf('setTitleOnly'), [{'packageName': 'com.bank', 'on': true}]);
+      expect(argumentsOf('setAppRetention'), [
+        {'packageName': 'com.bank', 'days': 7},
+        {'packageName': 'com.chat', 'days': 0},
+      ]);
+    });
+
+    test('nonsense in their place does no harm', () async {
+      final path = await file({
+        'notifications': [], 'files': 'many',
+        'appChoices': {'a': 5, 'b': {'retentionDays': -3, 'titleOnly': 'yes'}, 'c': {'retentionDays': 1}},
+      });
+      final result = await quickBackups().restoreBackup(filePath: path);
+      expect(result.isSuccess, isTrue);
+      expect(argumentsOf('setTitleOnly'), isEmpty);
+      expect(argumentsOf('setAppRetention'), [{'packageName': 'c', 'days': 1}]);
+    });
   });
 
   group('Hidden apps in a backup', () {

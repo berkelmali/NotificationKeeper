@@ -17,6 +17,7 @@ import 'package:app/presentation/providers/notification_provider.dart';
 import 'package:app/presentation/providers/settings_provider.dart';
 import 'package:app/presentation/providers/stats_provider.dart';
 import 'package:app/presentation/providers/vault_provider.dart';
+import 'package:app/presentation/screens/app_detail_screen.dart';
 import 'package:app/presentation/screens/apps_screen.dart';
 import 'package:app/presentation/screens/archive_screen.dart';
 import 'package:app/presentation/screens/auto_backup_screen.dart';
@@ -303,6 +304,7 @@ void main() {
     'Why it was not kept': () => const CaptureLogScreen(),
     'Hidden apps': () => const HiddenAppsScreen(),
     'The automatic backup, off': () => const AutoBackupScreen(),
+    'One app': () => const AppDetailScreen(packageName: 'com.whatsapp', appName: 'WhatsApp'),
     'What the bridge sends': () => BridgeAppsScreen(choice: const BridgeChoice(apps: {'com.whatsapp'}), onChanged: (_) {}),
     'A chat with a message from the other phone': () =>
         const ConversationScreen(packageName: 'com.google.android.apps.messaging', title: 'Banka'),

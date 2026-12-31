@@ -37,6 +37,7 @@ class ExportCleanupTest {
             file("share_plus/notifications_export.csv", 90),
             file("share_plus/3f2a.jpg", 90),
             file("file_picker/1700000000000/yedek.nkbackup", 90),
+            file("restore/half-a-photo", 90),
         )
         assertEquals(copies.size, ExportCleanup.run(cache, now))
         assertTrue(copies.none { it.exists() })
