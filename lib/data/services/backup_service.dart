@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:encrypt/encrypt.dart' as enc;
@@ -25,6 +26,10 @@ import '../repositories/tools_repository.dart';
 /// NKENC2:<iterations>:<b64 salt>:<b64 iv>:<b64 ciphertext>             (read-only)
 /// NKENC1:<b64 iv>:<b64 ciphertext>                                     (legacy, read-only)
 /// ```
+///
+/// A backup with photos and files has this as its first line. They follow it,
+/// each encrypted by itself, and are written and read by Android alone
+/// (MediaBackup.kt): they need not fit into memory.
 ///
 /// ## Integrity
 ///
@@ -145,6 +150,7 @@ class BackupService {
     final keywords = await repository.getKeywords();
     final retentionDays = await repository.getRetentionDays();
     final hidden = await tools.hiddenApps();
+    final choices = await tools.appChoices();
 
     final backupData = {
       'formatVersion': _backupFormatVersion,
@@ -174,8 +180,8 @@ class BackupService {
                 'isOwn': n.isOwn,
                 'earlierText': n.earlierText,
                 'sourceDevice': n.sourceDevice,
-                // imagePath intentionally omitted - the underlying image files
-                // aren't bundled into the backup to keep it a portable single file.
+                // Not imagePath: it says nothing on another phone. The pictures
+                // themselves come with [createBackupWithFiles].
               })
           .toList(),
       'monitoredPackageNames':
@@ -187,6 +193,7 @@ class BackupService {
       'rules': [for (final rule in await tools.rules()) rule.toJson()],
       'digestTimes': await tools.digestTimes(),
       if (hidden.isNotEmpty) 'hiddenApps': hidden.toList()..sort(),
+      if (choices.isNotEmpty) 'appChoices': {for (final MapEntry(:key, :value) in choices.entries) key: value.toJson()},
     };
 
     final jsonString = jsonEncode(backupData);
@@ -219,6 +226,10 @@ class BackupService {
     return file.path;
   }
 
+  /// The same with the photos and files. Android writes it, with the settings
+  /// and chats as it finds them itself; null when the phone has no room for it.
+  Future<String?> createBackupWithFiles({String? passphrase}) => tools.writeBackup(passphrase);
+
   /// The rules in the backup join the ones there are; a backup from before 2.3.0
   /// has none, and says nothing about when the digest is given.
   Future<void> _restoreRules(Map<String, dynamic> data) async {
@@ -229,6 +240,29 @@ class BackupService {
     await tools.setRules([...rules, for (final rule in carried) if (known.add(rule.id)) rule]);
     final times = [...?(data['digestTimes'] as List?)].whereType<int>().where((m) => m >= 0 && m < 24 * 60).toList();
     if (times.isNotEmpty) await tools.setDigestTimes(times);
+  }
+
+  /// What was chosen for single apps, where the backup says something of them.
+  Future<void> _restoreChoices(Object? carried) async {
+    if (carried is! Map) return;
+    for (final MapEntry(:key, :value) in carried.entries) {
+      final choice = AppChoice.from(value);
+      if (key is! String || choice == null) continue;
+      if (choice.titleOnly) await tools.setTitleOnly(key, true);
+      if (choice.retentionDays case final days?) await tools.setAppRetention(key, days);
+    }
+  }
+
+  /// The first line of [file], which is all of it but for the photos and files:
+  /// those can be larger than the memory.
+  static Future<String> _firstLine(File file) async {
+    final line = BytesBuilder(copy: false);
+    await for (final part in file.openRead()) {
+      final end = part.indexOf(0x0A);
+      line.add(end < 0 ? part : part.sublist(0, end));
+      if (end >= 0) break;
+    }
+    return utf8.decode(line.takeBytes(), allowMalformed: true);
   }
 
   Future<bool> _hideAlso(Set<String> apps) async =>
@@ -253,7 +287,7 @@ class BackupService {
       return BackupRestoreResult.failure(RestoreFailure.fileNotFound);
     }
 
-    final rawContent = await file.readAsString();
+    final rawContent = await _firstLine(file);
     String jsonString;
 
     final isCurrentFormat = rawContent.startsWith(_encHeader);
@@ -341,6 +375,9 @@ class BackupService {
       final notifList = (data['notifications'] as List<dynamic>? ?? [])
           .cast<Map<String, dynamic>>();
       final counts = await repository.restoreNotifications(notifList);
+      final expected = switch (data['files']) { final int files when files > 0 => files, _ => 0 };
+      final rows = counts.rows;
+      final files = expected == 0 || rows == null ? null : await tools.restoreFiles(filePath, passphrase, rows);
 
       // Restore settings (best-effort - a failure here doesn't roll back
       // notifications that already restored successfully)
@@ -355,6 +392,7 @@ class BackupService {
       }
 
       await _restoreRules(data);
+      await _restoreChoices(data['appChoices']);
 
       final retentionDays = data['retentionDays'] as int?;
       if (retentionDays != null) {
@@ -366,6 +404,8 @@ class BackupService {
         settings: BackupSettings.fromBackup(data),
         chats: ChatBook.fromJson(data['chats']),
         hiddenApps: hidden,
+        filesRestored: files?.added ?? 0,
+        filesMissing: max(0, expected - (files?.added ?? 0) - (files?.known ?? 0)),
       );
     } catch (e) {
       debugPrint('Restore failed: $e');
@@ -408,6 +448,11 @@ class BackupRestoreResult {
   /// The apps that were hidden when it was made, and are here now.
   final Set<String> hiddenApps;
 
+  /// Photos and files that came back, and those of the backup that did not:
+  /// it was changed or cut off, or the phone had no room for them.
+  final int filesRestored;
+  final int filesMissing;
+
   const BackupRestoreResult._(
     this.isSuccess,
     this.restoredCount,
@@ -416,6 +461,8 @@ class BackupRestoreResult {
     this.settings, [
     this.chats = const ChatBook(),
     this.hiddenApps = const {},
+    this.filesRestored = 0,
+    this.filesMissing = 0,
   ]);
 
   factory BackupRestoreResult.success(
@@ -423,8 +470,12 @@ class BackupRestoreResult {
     BackupSettings? settings,
     ChatBook chats = const ChatBook(),
     Set<String> hiddenApps = const {},
+    int filesRestored = 0,
+    int filesMissing = 0,
   }) =>
-      BackupRestoreResult._(true, counts.restored, counts.skipped, null, settings, chats, hiddenApps);
+      BackupRestoreResult._(
+        true, counts.restored, counts.skipped, null, settings, chats, hiddenApps, filesRestored, filesMissing,
+      );
 
   factory BackupRestoreResult.failure(RestoreFailure reason) => BackupRestoreResult._(false, 0, 0, reason, null);
 }
@@ -444,6 +495,7 @@ class BackupSettings {
     this.otpShredMinutes,
     this.capturePhotos,
     this.instantAlertsEnabled,
+    this.blockScreenshots,
   });
 
   final List<String>? priorityKeywords;
@@ -456,6 +508,7 @@ class BackupSettings {
   final int? otpShredMinutes;
   final bool? capturePhotos;
   final bool? instantAlertsEnabled;
+  final bool? blockScreenshots;
 
   /// The backup's "settings" block. The keywords and the cleanup period live
   /// at the top of the backup, where 2.0.0 put them, and are not repeated here.
@@ -466,6 +519,7 @@ class BackupSettings {
         'otpShredMinutes': otpShredMinutes,
         'capturePhotos': capturePhotos,
         'instantAlertsEnabled': instantAlertsEnabled,
+        'blockScreenshots': blockScreenshots,
       }..removeWhere((_, value) => value == null);
 
   /// Reads a decoded backup, ignoring anything missing or of the wrong type.
@@ -485,6 +539,7 @@ class BackupSettings {
       otpShredMinutes: read<int>(s['otpShredMinutes']),
       capturePhotos: read<bool>(s['capturePhotos']),
       instantAlertsEnabled: read<bool>(s['instantAlertsEnabled']),
+      blockScreenshots: read<bool>(s['blockScreenshots']),
     );
   }
 }

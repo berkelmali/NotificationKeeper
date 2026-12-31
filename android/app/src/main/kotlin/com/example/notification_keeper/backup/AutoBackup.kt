@@ -44,6 +44,7 @@ object AutoBackup {
     private const val PREF_LAST_SIZE = "auto_backup_last_size"
     private const val PREF_FAILED = "auto_backup_failed"
     private const val PREF_ID = "auto_backup_id"
+    private const val PREF_FILES = "auto_backup_files"
 
     private const val NAME = "notification_keeper_auto_"
     private const val EXTENSION = ".nkbackup"
@@ -63,6 +64,7 @@ object AutoBackup {
             "last" to getLong(PREF_LAST, 0).takeIf { it > 0 },
             "size" to getLong(PREF_LAST_SIZE, 0),
             "failed" to getBoolean(PREF_FAILED, false),
+            "files" to getBoolean(PREF_FILES, false),
         )
     }
 
@@ -92,6 +94,9 @@ object AutoBackup {
         prefs(context).edit().putInt(PREF_DAYS, days).apply()
         if (isOn(context)) schedule(context)
     }
+
+    /** Whether the photos and files go along, from the next one on. */
+    fun setFiles(context: Context, on: Boolean) = prefs(context).edit().putBoolean(PREF_FILES, on).apply()
 
     /** The backups already in the folder stay there. */
     fun turnOff(context: Context) {
@@ -123,7 +128,9 @@ object AutoBackup {
             val folder = prefs(context).getString(PREF_FOLDER, null) ?: return false
             val keys = KeyBox.open(prefs(context).getString(PREF_KEYS, null) ?: return false)
             write(PickedBackupFolder(context, Uri.parse(folder)), id(context), System.currentTimeMillis()) {
-                BackupWriter.write(context, BackupWriter.Keys.fromJson(keys), it)
+                BackupWriter.write(
+                    context, BackupWriter.Keys.fromJson(keys), it, withFiles = prefs(context).getBoolean(PREF_FILES, false)
+                )
             }
         } catch (e: Exception) {
             Log.w(TAG, "No backup", e)

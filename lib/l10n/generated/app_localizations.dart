@@ -3503,7 +3503,7 @@ abstract class AppLocalizations {
   /// No description provided for @autoBackupNote.
   ///
   /// In en, this message translates to:
-  /// **'The last five are kept, older ones are deleted. Restore one with “Restore from backup”. Photos and files are not in it.'**
+  /// **'The last five are kept, older ones are deleted. Restore one with “Restore from backup”.'**
   String get autoBackupNote;
 
   /// No description provided for @autoBackupPassword.
@@ -4117,6 +4117,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'From {name}'**
   String fromDevice(String name);
+
+  /// No description provided for @titleOnlyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep only the title'**
+  String get titleOnlyTitle;
+
+  /// No description provided for @titleOnlySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No text, photo, file or code of its notifications is stored. What is here already stays.'**
+  String get titleOnlySubtitle;
+
+  /// No description provided for @appRetentionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep for'**
+  String get appRetentionTitle;
+
+  /// No description provided for @appRetentionExplained.
+  ///
+  /// In en, this message translates to:
+  /// **'Older notifications of this app are deleted in the daily cleanup. Starred ones and those with a reminder stay.'**
+  String get appRetentionExplained;
+
+  /// No description provided for @keepForever.
+  ///
+  /// In en, this message translates to:
+  /// **'Forever'**
+  String get keepForever;
+
+  /// No description provided for @blockScreenshotsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Block screenshots'**
+  String get blockScreenshotsTitle;
+
+  /// No description provided for @blockScreenshotsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No screenshots or screen recordings of this app, and nothing of it among the recent apps'**
+  String get blockScreenshotsSubtitle;
+
+  /// No description provided for @backupFilesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos and files too'**
+  String get backupFilesTitle;
+
+  /// No description provided for @autoBackupFilesNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Each of the last five backups then takes up that much more room.'**
+  String get autoBackupFilesNote;
+
+  /// No description provided for @backupWorking.
+  ///
+  /// In en, this message translates to:
+  /// **'Writing the backup…'**
+  String get backupWorking;
+
+  /// No description provided for @restoreWorking.
+  ///
+  /// In en, this message translates to:
+  /// **'Restoring…'**
+  String get restoreWorking;
+
+  /// No description provided for @backupNoRoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough free space on the phone for a backup with photos and files.'**
+  String get backupNoRoom;
+
+  /// No description provided for @readingRest.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading older notifications'**
+  String get readingRest;
+
+  /// No description provided for @noText.
+  ///
+  /// In en, this message translates to:
+  /// **'No text'**
+  String get noText;
+
+  /// No description provided for @keepDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =1{1 day} other{{days} days}}'**
+  String keepDays(int days);
+
+  /// No description provided for @appRetentionLikeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'As for all apps ({period})'**
+  String appRetentionLikeAll(String period);
+
+  /// No description provided for @backupFilesSize.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file} other{{count} files}}, {size}'**
+  String backupFilesSize(int count, String size);
+
+  /// No description provided for @restoredFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 photo or file} other{{count} photos and files}} restored'**
+  String restoredFiles(int count);
+
+  /// No description provided for @restoreFilesMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file} other{{count} files}} could not be restored'**
+  String restoreFilesMissing(int count);
 
   /// No description provided for @bridgeIdle.
   ///

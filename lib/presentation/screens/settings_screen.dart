@@ -12,6 +12,7 @@ import 'vault_setup_screen.dart';
 import '../widgets/confirm_pin.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/app_card.dart';
+import '../widgets/progress_dialog.dart';
 import '../widgets/settings_tile.dart';
 import 'downloaded_media_screen.dart';
 import 'gallery_screen.dart';
@@ -84,6 +85,8 @@ class SettingsScreen extends StatelessWidget {
                     );
                   },
                 ),
+                const SizedBox(height: Space.md),
+                const _BlockScreenshotsCard(),
                 const SizedBox(height: Space.md),
                 AppCard(
                   padding: const EdgeInsets.symmetric(vertical: 4),
@@ -550,9 +553,12 @@ class SettingsScreen extends StatelessWidget {
   }
 
   /// New feature: real backup with optional passphrase encryption.
-  void _showBackupDialog(BuildContext context, NotificationRepository repo) {
+  void _showBackupDialog(BuildContext context, NotificationRepository repo) async {
     final l10n = AppLocalizations.of(context)!;
     final passphraseController = TextEditingController();
+    final kept = await repo.getPhotoStorageStats();
+    var withFiles = kept.count > 0;
+    if (!context.mounted) return;
 
     showDialog(
       context: context,
@@ -575,6 +581,18 @@ class SettingsScreen extends StatelessWidget {
                 border: const OutlineInputBorder(),
               ),
             ),
+            if (kept.count > 0) ...[
+              const SizedBox(height: 12),
+              StatefulBuilder(
+                builder: (ctx, setState) => SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.backupFilesTitle),
+                  subtitle: Text(l10n.backupFilesSize(kept.count, kept.formattedSize)),
+                  value: withFiles,
+                  onChanged: (on) => setState(() => withFiles = on),
+                ),
+              ),
+            ],
           ],
         ),
         actions: [
@@ -587,12 +605,21 @@ class SettingsScreen extends StatelessWidget {
               final settingsToKeep = context.read<SettingsProvider>().backupSettings;
               final chatsToKeep = context.read<NotificationProvider>().book;
               try {
-                final path = await backupService.createBackup(
-                  passphrase: passphrase.isEmpty ? null : passphrase,
-                  settings: settingsToKeep,
-                  chats: chatsToKeep,
+                final path = await withProgress(
+                  context,
+                  l10n.backupWorking,
+                  () => withFiles
+                      ? backupService.createBackupWithFiles(passphrase: passphrase.isEmpty ? null : passphrase)
+                      : backupService.createBackup(
+                          passphrase: passphrase.isEmpty ? null : passphrase,
+                          settings: settingsToKeep,
+                          chats: chatsToKeep,
+                        ),
                 );
-                if (context.mounted) {
+                if (!context.mounted) return;
+                if (path == null) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.backupNoRoom)));
+                } else {
                   await Share.shareXFiles([XFile(path)], subject: l10n.appTitle);
                 }
               } catch (e) {
@@ -648,11 +675,18 @@ class SettingsScreen extends StatelessWidget {
               Navigator.pop(ctx);
               final passphrase = passphraseController.text.trim();
               final backupService = BackupService(repo);
-              final restoreResult = await backupService.restoreBackup(
-                filePath: filePath,
-                passphrase: passphrase.isEmpty ? null : passphrase,
-                hideApps: context.read<NotificationProvider>().hideAlso,
+              final hideAlso = context.read<NotificationProvider>().hideAlso;
+              final restoreResult = await withProgress(
+                context,
+                l10n.restoreWorking,
+                () => backupService.restoreBackup(
+                  filePath: filePath,
+                  passphrase: passphrase.isEmpty ? null : passphrase,
+                  hideApps: hideAlso,
+                ),
               );
+              // The picker made a copy of it, as large as the backup is.
+              if (restoreResult.isSuccess) await _forgetPickedFile();
               final restoredSettings = restoreResult.settings;
               if (restoreResult.isSuccess && restoredSettings != null && context.mounted) {
                 await context.read<SettingsProvider>().applyBackup(restoredSettings, repo);
@@ -684,6 +718,14 @@ class SettingsScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _forgetPickedFile() async {
+    try {
+      await FilePicker.platform.clearTemporaryFiles();
+    } catch (e) {
+      debugPrint('The picked file stays for the hourly cleanup: $e');
+    }
   }
 
   Future<void> _allowAlerts(SettingsProvider settings, NotificationRepository repo) async {
@@ -804,6 +846,32 @@ class SettingsScreen extends StatelessWidget {
           TextButton(onPressed: () => apply(1440), child: Text(l10n.codeShredDay)),
           TextButton(onPressed: () => apply(0), child: Text(l10n.codeShredOff)),
         ],
+      ),
+    );
+  }
+}
+
+/// Forbids screenshots of this app. Whoever knows the vault's PIN may allow them
+/// again, no one else.
+class _BlockScreenshotsCard extends StatelessWidget {
+  const _BlockScreenshotsCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final settings = context.watch<SettingsProvider>();
+    final on = settings.blockScreenshots;
+    return AppCard(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: SwitchListTile(
+        secondary: TileIcon(Icons.no_photography_outlined, tone: on ? TileTone.active : TileTone.neutral),
+        title: Text(l10n.blockScreenshotsTitle),
+        subtitle: Text(l10n.blockScreenshotsSubtitle, style: context.text.bodySmall),
+        value: on,
+        onChanged: (value) async {
+          if (!value && context.read<VaultProvider>().hasPin && !await confirmVaultPin(context)) return;
+          await settings.setBlockScreenshots(value);
+        },
       ),
     );
   }
@@ -1003,6 +1071,8 @@ String _restoreMessage(AppLocalizations l10n, BackupRestoreResult result, {requi
     return [
       l10n.restoredCount(result.restoredCount),
       if (result.skippedCount > 0) l10n.restoreSkippedCount(result.skippedCount),
+      if (result.filesRestored > 0) l10n.restoredFiles(result.filesRestored),
+      if (result.filesMissing > 0) l10n.restoreFilesMissing(result.filesMissing),
       if (hidden > 0) hasPin ? l10n.hiddenAppsCount(hidden) : l10n.hiddenAppsNoPin(hidden),
     ].join(' · ');
   }

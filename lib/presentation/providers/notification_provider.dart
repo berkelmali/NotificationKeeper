@@ -209,7 +209,7 @@ class NotificationProvider extends ChangeNotifier {
     final generation = ++_fetchGeneration;
     // It sees every change there was up to now, and until it is through nothing
     // less will do.
-    _allChanged = false;
+    _allChanged = _askWhatChanged = false;
     _readingAll = true;
     _changedRows.clear();
     _readingRows = const {};
@@ -227,22 +227,106 @@ class NotificationProvider extends ChangeNotifier {
       } catch (e) {
         debugPrint("Shred pass skipped: $e");
       }
-      final rows = await _readSettled(_repository.getAllNotifications, (written) => written.isNotEmpty);
-      if (generation != _fetchGeneration) return false; // a newer reload is under way
-      // Rows the user just deleted stay hidden while their undo window runs.
-      _allNotifications = rows.where((n) => !_pendingDeletes.containsKey(n.id) && !isHidden(n.packageName)).toList();
+      final rows = await _readArchive(generation);
+      if (rows == null) return false; // a newer reload is under way
+      _allNotifications = _visible(rows);
       _archiveChanged();
     } catch (e) {
       debugPrint("Error fetching notifications: $e");
       _allChanged = true;
     } finally {
       if (generation == _fetchGeneration) {
-        _readingAll = false;
+        _readingAll = _readingRest = false;
         _isLoading = false;
         notifyListeners();
       }
     }
-    return generation == _fetchGeneration;
+    if (generation != _fetchGeneration) return false;
+    // What came up meanwhile and could not be read along.
+    if (!_allChanged && (_askWhatChanged || _changedRows.isNotEmpty)) await catchUp();
+    return true;
+  }
+
+  /// So many are shown while the rest is still being read, and as many are read
+  /// at a time: a large archive in one piece held up the screen for seconds.
+  static const firstRows = 200;
+  static const pageRows = 1000;
+
+  bool _readingRest = false;
+
+  /// The newest are on the screen and the others still to come: until then
+  /// chats, counts and what a search finds are not complete.
+  bool get isReadingRest => _readingRest;
+
+  /// Rows the user just deleted stay hidden while their undo window runs.
+  List<NotificationModel> _visible(Iterable<NotificationModel> rows) =>
+      rows.where((n) => !_pendingDeletes.containsKey(n.id) && !isHidden(n.packageName)).toList();
+
+  /// The whole archive, newest first, read piece by piece. What changed in a
+  /// piece since it was read, by the user or by a live update, is read again at
+  /// the end. Null when a newer reload overtook this one.
+  Future<List<NotificationModel>?> _readArchive(int generation) async {
+    bool overtaken() => generation != _fetchGeneration;
+    while (true) {
+      await _writesDone();
+      final written = <int>{};
+      _writtenSince.add(written);
+      try {
+        final newest = await _repository.getArchive(newest: firstRows);
+        if (overtaken()) return null;
+        final rows = <int, NotificationModel>{};
+        if (newest.length < firstRows) {
+          for (final n in newest) {
+            rows[n.id] = n;
+          }
+        } else {
+          final visible = _visible(newest);
+          // Were they all hidden, it would look like an empty archive.
+          if (_allNotifications.isEmpty && visible.isNotEmpty) {
+            _allNotifications = visible;
+            _readingRest = true;
+            _isLoading = false;
+            _archiveChanged();
+            notifyListeners();
+          }
+          for (var after = 0;;) {
+            final page = await _repository.getArchive(after: after, limit: pageRows);
+            if (overtaken()) return null;
+            for (final n in page) {
+              rows[n.id] = n;
+            }
+            if (page.length < pageRows) break;
+            after = page.last.id;
+          }
+        }
+        if (!await _readAgain(rows, written, overtaken)) continue;
+        if (overtaken()) return null;
+        return rows.values.toList()
+          ..sort((a, b) => a.timestamp != b.timestamp ? b.timestamp.compareTo(a.timestamp) : b.id.compareTo(a.id));
+      } finally {
+        _writtenSince.removeWhere((other) => identical(other, written));
+      }
+    }
+  }
+
+  /// Brings those of [rows] up to date that changed since they were read. False
+  /// when they cannot be read by themselves.
+  Future<bool> _readAgain(Map<int, NotificationModel> rows, Set<int> written, bool Function() overtaken) async {
+    while (!overtaken()) {
+      await _writesDone();
+      if (overtaken()) break;
+      final ids = {...written, ..._changedRows};
+      if (ids.isEmpty) break;
+      written.clear();
+      _changedRows.clear();
+      final now = await _repository.getNotifications(ids);
+      if (now == null) return false;
+      ids.forEach(rows.remove);
+      for (final n in now) {
+        rows[n.id] = n;
+      }
+    }
+    return true;
   }
 
   // --- Live updates ---
@@ -251,13 +335,16 @@ class NotificationProvider extends ChangeNotifier {
   bool _allChanged = true;
   final Set<int> _changedRows = {};
 
+  /// Something changed that nobody could name; Android is to say what.
+  bool _askWhatChanged = false;
+
   /// What is being read right now. Kept apart: a row can change again meanwhile.
   bool _readingAll = false;
   Set<int> _readingRows = const {};
 
   /// The [rows] with these ids changed, or are gone; null when it could be any
   /// of them. The next [catchUp] reads them.
-  void changed(Set<int>? rows) => rows == null ? _allChanged = true : _changedRows.addAll(rows);
+  void changed(Set<int>? rows) => rows == null ? _askWhatChanged = true : _changedRows.addAll(rows);
 
   /// What the user changes, on its way to the database. The screen shows such a
   /// change at once; a read that had not seen it yet would take it back.
@@ -280,13 +367,17 @@ class NotificationProvider extends ChangeNotifier {
     }
   }
 
+  Future<void> _writesDone() async {
+    while (_writes.isNotEmpty) {
+      await Future.wait(_writes.toList());
+    }
+  }
+
   /// Reads once the writes under way are through, and again if the user was
   /// quicker than the read, and what was written makes it [stale].
   Future<T> _readSettled<T>(Future<T> Function() read, bool Function(Set<int> written) stale) async {
     while (true) {
-      while (_writes.isNotEmpty) {
-        await Future.wait(_writes.toList());
-      }
+      await _writesDone();
       final written = <int>{};
       _writtenSince.add(written);
       try {
@@ -298,30 +389,48 @@ class NotificationProvider extends ChangeNotifier {
     }
   }
 
+  /// More changed rows than this are read with all the others.
+  static const _manyRows = 2000;
+
   /// Quietly reads what changed: a new message is one row, however many there
   /// are. The whole archive took most of a second of the screen's time once it
   /// had grown large, for each of them.
   Future<void> catchUp() async {
-    if (_allChanged || _readingAll || _allNotifications.isEmpty) {
+    // It sees to what changed meanwhile when it comes to its end.
+    if (_readingAll) return;
+    if (_allChanged || _allNotifications.isEmpty) {
       await fetchNotifications(silent: true);
       return;
     }
-    if (_changedRows.isEmpty) return;
+    if (!_askWhatChanged && _changedRows.isEmpty) return;
+    // A code that is no more must not stay on the screen, wherever it is.
+    try {
+      if (await _repository.shredExpiredCodesNow() > 0) _askWhatChanged = true;
+    } catch (e) {
+      debugPrint("Shred pass skipped: $e");
+    }
+    if (_askWhatChanged && !_readingAll) {
+      _askWhatChanged = false;
+      final changed = await _repository.archiveChanges();
+      if (changed == null || changed.length > _manyRows) {
+        await fetchNotifications(silent: true);
+        return;
+      }
+      _changedRows.addAll(changed);
+      if (_changedRows.isEmpty) {
+        // Time went on all the same: "just now", "Today", the parcels on their way.
+        _parcels = null;
+        notifyListeners();
+        return;
+      }
+    }
+    if (_readingAll || _changedRows.isEmpty) return;
     // Of two that overlap only the newer counts, as with the reloads; it reads
     // what the older one was after as well.
     final generation = ++_fetchGeneration;
     final ids = _readingRows = {..._readingRows, ..._changedRows};
     _changedRows.clear();
-    var expired = 0;
-    try {
-      expired = await _repository.shredExpiredCodesNow();
-    } catch (e) {
-      debugPrint("Shred pass skipped: $e");
-    }
-    // A code that is no more must not stay on the screen, wherever it is.
-    final rows = expired > 0
-        ? null
-        : await _readSettled(() => _repository.getNotifications(ids), (written) => written.any(ids.contains));
+    final rows = await _readSettled(() => _repository.getNotifications(ids), (written) => written.any(ids.contains));
     if (generation != _fetchGeneration) return;
     if (rows == null) {
       await fetchNotifications(silent: true);

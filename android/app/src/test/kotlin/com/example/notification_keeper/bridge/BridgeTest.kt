@@ -128,6 +128,24 @@ class BridgeTest {
         assertEquals("Paketiniz yolda", alerts.single().text())
     }
 
+    @Test
+    fun `of an app kept by title alone nothing else arrives`() {
+        runBlocking {
+            AppDatabase.getDatabase(context).appPreferenceDao().insert(AppPreferenceEntity("com.bank", true, titleOnly = true))
+        }
+        arrives(
+            RemoteEvent.Note("com.bank", "Bank", "Hesabınız", "Kodunuz 482913", null, null, now - 9),
+            RemoteEvent.Call("com.bank", "Ayşe", State.MISSED, now - 5),
+        )
+        val (note, call) = rows
+        assertEquals("Hesabınız", note.title)
+        assertNull(note.content)
+        assertNull(note.extractedCode)
+        assertTrue(alerts.none { "482913" in it.extras.toString() })
+        // That a call was missed is all there is to say about it.
+        assertEquals(context.getString(R.string.bridge_call_missed), call.content)
+    }
+
     private val Notification.goesOn get() = flags and Notification.FLAG_INSISTENT != 0
 
     @Test
@@ -390,6 +408,22 @@ class BridgeTest {
         while (server.events.isEmpty() && System.currentTimeMillis() < until) Thread.sleep(20)
         val note = sent().single() as RemoteEvent.Note
         assertEquals(listOf("com.chat", "Ayşe", "Selam"), listOf(note.app, note.title, note.text))
+    }
+
+    @Test
+    fun `of an app kept by title alone nothing else goes to the other phone`() = runBlocking {
+        store.choice = Choice(apps = setOf("com.bank"))
+        AppDatabase.getDatabase(context).appPreferenceDao().insert(AppPreferenceEntity("com.bank", true, titleOnly = true))
+        val listener = Robolectric.buildService(NotificationListener::class.java).create().get()
+        val posted = Notification.Builder(context, "c").setSmallIcon(android.R.drawable.star_on)
+            .setContentTitle("Hesabınız").setContentText("1.250 TL çekildi").build()
+        @Suppress("DEPRECATION")
+        listener.capture(StatusBarNotification("com.bank", "com.bank", 1, null, 1, 0, 0, posted, UserHandle.getUserHandleForUid(1), System.currentTimeMillis()), live = true)
+        val until = System.currentTimeMillis() + 10_000
+        while (server.events.isEmpty() && System.currentTimeMillis() < until) Thread.sleep(20)
+        val note = sent().single() as RemoteEvent.Note
+        assertEquals("Hesabınız", note.title)
+        assertTrue(note.text.isNullOrEmpty())
     }
 
     @Test

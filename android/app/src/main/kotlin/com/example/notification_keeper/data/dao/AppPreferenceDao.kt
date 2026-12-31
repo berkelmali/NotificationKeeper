@@ -44,6 +44,23 @@ interface AppPreferenceDao {
         insert(app.copy(snoozedFrom = from, snoozedUntil = until))
     }
 
+    @Query("UPDATE app_preferences SET titleOnly = :on WHERE packageName = :packageName")
+    suspend fun updateTitleOnly(packageName: String, on: Boolean): Int
+
+    @Query("UPDATE app_preferences SET retentionDays = :days WHERE packageName = :packageName")
+    suspend fun updateRetention(packageName: String, days: Int?): Int
+
+    /** Neither of the two switches an app on. */
+    @Transaction
+    suspend fun setTitleOnly(packageName: String, on: Boolean) {
+        if (updateTitleOnly(packageName, on) == 0) insert(AppPreferenceEntity(packageName, isMonitored = false, titleOnly = on))
+    }
+
+    @Transaction
+    suspend fun setRetention(packageName: String, days: Int?) {
+        if (updateRetention(packageName, days) == 0) insert(AppPreferenceEntity(packageName, isMonitored = false, retentionDays = days))
+    }
+
     /** Ends a pause at [now]. What was posted during it still counts as paused. */
     @Query("UPDATE app_preferences SET snoozedUntil = :now WHERE packageName = :packageName AND snoozedUntil > :now")
     suspend fun resume(packageName: String, now: Long)

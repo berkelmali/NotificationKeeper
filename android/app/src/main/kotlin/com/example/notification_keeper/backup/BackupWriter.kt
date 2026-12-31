@@ -4,9 +4,11 @@ import android.content.Context
 import android.util.Base64
 import android.util.Base64OutputStream
 import android.util.JsonWriter
+import com.example.notification_keeper.data.AppChoices
 import com.example.notification_keeper.data.database.AppDatabase
 import com.example.notification_keeper.data.entity.NotificationEntity
 import com.example.notification_keeper.rules.Planner
+import com.example.notification_keeper.app.ScreenGuard
 import com.example.notification_keeper.service.HiddenApps
 import org.json.JSONArray
 import org.json.JSONObject
@@ -31,7 +33,8 @@ import javax.crypto.spec.SecretKeySpec
  * memory than a small one.
  */
 object BackupWriter {
-    private const val HEADER = "NKENC3"
+    const val HEADER = "NKENC3"
+    private const val PLAIN_HEADER = "NKPLAIN1"
     const val ITERATIONS = 120_000
     private const val PAGE = 500
 
@@ -72,9 +75,29 @@ object BackupWriter {
         return Keys(salt, iterations, bytes)
     }
 
-    /** Writes the whole archive to [out], which stays open. Returns how many notifications are in it. */
+    /**
+     * Writes the whole archive to [out], which stays open; [withFiles] with its
+     * photos and files behind it (see [MediaBackup]). Without [keys] it is not
+     * encrypted. Returns how many notifications are in it.
+     */
     suspend fun write(
-        context: Context, keys: Keys, out: OutputStream, now: Long = System.currentTimeMillis(), iv: ByteArray = random(16),
+        context: Context, keys: Keys?, out: OutputStream, now: Long = System.currentTimeMillis(), iv: ByteArray = random(16),
+        withFiles: Boolean = false,
+    ): Int {
+        val files = if (withFiles) mutableListOf<MediaBackup.Entry>() else null
+        val count = if (keys == null) {
+            out.write("$PLAIN_HEADER:".toByteArray())
+            val writer = out.bufferedWriter()
+            // Not closed: that would close [out] as well.
+            writeArchive(context, JsonWriter(writer), now, files).also { writer.flush() }
+        } else writeLocked(context, keys, out, now, iv, files)
+        // The newest first: they are what matters if the phone it goes to has no room for all.
+        if (files != null) MediaBackup.write(files.asReversed(), MediaBackup.Lock(keys, iv), out)
+        return count
+    }
+
+    private suspend fun writeLocked(
+        context: Context, keys: Keys, out: OutputStream, now: Long, iv: ByteArray, files: MutableList<MediaBackup.Entry>?,
     ): Int {
         val signed = Signed(out, Mac.getInstance("HmacSHA256").apply { init(keys.mac) })
         signed.write("$HEADER:${keys.iterations}:${encode(keys.salt)}:${encode(iv)}:".toByteArray())
@@ -82,14 +105,14 @@ object BackupWriter {
         val text = Base64OutputStream(signed, Base64.NO_WRAP or Base64.NO_CLOSE)
         val count: Int
         // Closing these writes the last block, and leaves [out] open.
-        JsonWriter(CipherOutputStream(text, cipher).bufferedWriter()).use { count = writeArchive(context, it, now) }
+        JsonWriter(CipherOutputStream(text, cipher).bufferedWriter()).use { count = writeArchive(context, it, now, files) }
         val mac = signed.finish()
         out.write(":${encode(mac)}".toByteArray())
         out.flush()
         return count
     }
 
-    private suspend fun writeArchive(context: Context, json: JsonWriter, now: Long): Int {
+    private suspend fun writeArchive(context: Context, json: JsonWriter, now: Long, files: MutableList<MediaBackup.Entry>?): Int {
         val db = AppDatabase.getDatabase(context)
         val prefs = context.getSharedPreferences("notification_keeper_prefs", Context.MODE_PRIVATE)
         json.beginObject()
@@ -101,11 +124,15 @@ object BackupWriter {
         var last = 0L
         while (true) {
             val page = db.notificationDao().getPageAfter(last, PAGE)
-            for (row in page) write(json, row)
-            count += page.size
+            for (row in page) {
+                write(json, row)
+                files?.addAll(MediaBackup.of(row, count))
+                count++
+            }
             last = page.lastOrNull()?.id ?: break
         }
         json.endArray()
+        if (files != null) json.name("files").value(files.size)
         json.name("monitoredPackageNames").beginArray()
         db.appPreferenceDao().getAll().filter { it.isMonitored }.forEach { json.value(it.packageName) }
         json.endArray()
@@ -116,6 +143,10 @@ object BackupWriter {
         for ((name, value) in Choices.of(context)) {
             json.name(name)
             write(json, value)
+        }
+        AppChoices.toJson(context).takeIf { it.length() > 0 }?.let {
+            json.name("appChoices")
+            write(json, it)
         }
         json.endObject()
         return count
@@ -204,6 +235,7 @@ private object Choices {
             .put("otpShredMinutes", number("otpShredMinutes", 0))
             .put("capturePhotos", flag("capturePhotos", true))
             .put("instantAlertsEnabled", flag("instantAlertsEnabled", true))
+            .put("blockScreenshots", own.getBoolean(ScreenGuard.PREF, false))
         val chats = prefs.getString("flutter.chatBook", null)?.let { runCatching { JSONObject(it) }.getOrNull() }
         return buildMap {
             put("settings", settings)

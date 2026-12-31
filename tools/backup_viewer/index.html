@@ -82,6 +82,7 @@
     <button id="print" data-t="print"></button>
     <button id="close" data-t="close"></button>
   </header>
+  <p id="files" class="soft" hidden></p>
   <nav id="chats"></nav>
   <main id="messages" tabindex="0"></main>
 </section>
@@ -97,6 +98,7 @@ const texts = {
     noFile: 'Choose a file first.', working: 'Opening…', needsPassword: 'This backup has a password.', wrong: 'Wrong password, or the file was changed.',
     oldBrowser: 'This browser cannot decrypt here. Open the page in an up-to-date Chrome, Edge, Firefox or Safari.', notBackup: 'This is not a backup of Notification Keeper.', broken: 'This file cannot be read.', others: 'Other notifications', you: 'You',
     deletedAt: 'Deleted by the sender', before: 'Before it was edited', nothing: 'Nothing found', more: n => `Show ${n} older`, hidden: n => n === 1 ? '1 hidden chat' : `${n} hidden chats`, messages: n => `${n} kept`,
+    files: n => n === 1 ? '1 photo or file is in this backup. It is not shown here; the app brings it back.' : `${n} photos and files are in this backup. They are not shown here; the app brings them back.`,
   },
   tr: {
     title: 'Notification Keeper yedek görüntüleyici', intro: 'Uygulamanın yedeğini bilgisayarda ya da iPhone\'da oku.', file: 'Yedek dosyası (.nkbackup)',
@@ -107,6 +109,7 @@ const texts = {
     noFile: 'Önce bir dosya seç.', working: 'Açılıyor…', needsPassword: 'Bu yedeğin parolası var.', wrong: 'Parola yanlış ya da dosya değiştirilmiş.',
     oldBrowser: 'Bu tarayıcı burada şifre çözemiyor. Sayfayı güncel bir Chrome, Edge, Firefox ya da Safari ile aç.', notBackup: 'Bu bir Notification Keeper yedeği değil.', broken: 'Bu dosya okunamıyor.', others: 'Diğer bildirimler', you: 'Sen',
     deletedAt: 'Gönderen sildi', before: 'Düzenlenmeden önce', nothing: 'Bir şey bulunamadı', more: n => `${n} eskisini göster`, hidden: n => `${n} gizli sohbet`, messages: n => `${n} kayıt`,
+    files: n => `Bu yedekte ${n} fotoğraf ve dosya var. Burada gösterilmezler, uygulama geri yükler.`,
   },
 };
 const lang = navigator.language.toLowerCase().startsWith('tr') ? 'tr' : 'en';
@@ -144,6 +147,16 @@ async function pbkdf2(password, salt, iterations, bits) {
 async function decrypt(key, iv, text) {
   const aes = await crypto.subtle.importKey('raw', key, 'AES-CBC', false, ['decrypt']);
   return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-CBC', iv: bytes(iv) }, aes, bytes(text)));
+}
+
+// All but the photos and files, which come after the first line and can be large.
+async function firstLine(file) {
+  const step = 1 << 20;
+  for (let from = 0; from < file.size; from += step) {
+    const end = new Uint8Array(await file.slice(from, from + step).arrayBuffer()).indexOf(10);
+    if (end >= 0) return file.slice(0, from + end).text();
+  }
+  return file.text();
 }
 
 async function read(content, password) {
@@ -352,10 +365,12 @@ document.forms[0].onsubmit = async e => {
   if (!file) return say(t.noFile);
   say(t.working);
   try {
-    const text = await read(await file.text(), $('password').value.trim());
+    const text = await read(await firstLine(file), $('password').value.trim());
     let data;
     try { data = JSON.parse(text); } catch { throw t.broken; }
     arrange(data);
+    $('files').hidden = !(data.files > 0);
+    if (data.files > 0) $('files').textContent = t.files(data.files);
     say('');
     $('password').value = '';
     $('open').hidden = true;

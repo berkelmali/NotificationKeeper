@@ -9,6 +9,9 @@ import android.os.Build
 import android.util.Log
 import androidx.activity.result.contract.ActivityResultContracts
 import com.example.notification_keeper.backup.AutoBackup
+import com.example.notification_keeper.backup.BackupWriter
+import com.example.notification_keeper.backup.MediaBackup
+import com.example.notification_keeper.data.AppChoices
 import com.example.notification_keeper.data.database.AppDatabase
 import com.example.notification_keeper.media.DownloadedMedia
 import com.example.notification_keeper.media.KeptFileProvider
@@ -26,6 +29,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 /**
  * What the app asks of Android beyond the archive itself: the folders chat apps
@@ -41,6 +45,7 @@ class ToolsChannel(private val activity: MainActivity, private val scope: Corout
     private val context: Context get() = activity.applicationContext
     private val prefs get() = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val dao get() = AppDatabase.getDatabase(context).notificationDao()
+    private val appPreferences get() = AppDatabase.getDatabase(context).appPreferenceDao()
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
@@ -169,7 +174,30 @@ class ToolsChannel(private val activity: MainActivity, private val scope: Corout
             }
             "setAutoBackupDays" -> answer(result) { AutoBackup.setDays(context, call.argument<Int>("days")!!) }
             "backUpNow" -> answer(result) { AutoBackup.run(context) }
+            "setAutoBackupFiles" -> answer(result) { AutoBackup.setFiles(context, call.argument<Boolean>("on") == true) }
             "stopAutoBackup" -> answer(result) { AutoBackup.turnOff(context) }
+            // --- Photos and files in a backup (see MediaBackup) ---
+            "writeBackup" -> answer(result) { writeBackup(call.argument<String>("password")) }
+            "restoreFiles" -> answer(result) {
+                val done = MediaBackup.restore(
+                    context, File(call.argument<String>("path")!!), call.argument<String>("password"), call.argument<LongArray>("rows")!!
+                )
+                mapOf("added" to done.added, "known" to done.known)
+            }
+            // --- One app alone ---
+            "appChoices" -> answer(result) { AppChoices.of(context) }
+            "setTitleOnly" -> answer(result) {
+                appPreferences.setTitleOnly(call.argument<String>("packageName")!!, call.argument<Boolean>("on") == true)
+            }
+            "setAppRetention" -> answer(result) {
+                appPreferences.setRetention(call.argument<String>("packageName")!!, call.argument<Int>("days"))
+            }
+            // --- Screenshots ---
+            "blockScreenshots" -> result.success(ScreenGuard.isOn(context))
+            "setBlockScreenshots" -> {
+                ScreenGuard.set(activity, call.argument<Boolean>("on") == true)
+                result.success(true)
+            }
             // --- Links in a text ---
             "openLink" -> result.success(openLink(call.argument<String>("uri")!!))
             // The colour Android 12 and later take from the wallpaper.
@@ -188,6 +216,24 @@ class ToolsChannel(private val activity: MainActivity, private val scope: Corout
             }
             else -> result.notImplemented()
         }
+    }
+
+    /**
+     * Writes a backup with its photos and files where it can be shared from, and
+     * returns its path; null when the phone has no room for it. The app that
+     * shares it makes a copy, hence twice.
+     */
+    private suspend fun writeBackup(password: String?): String? {
+        if (context.cacheDir.usableSpace < 2 * KeptFiles.stats(context).second + SPARE_BYTES) return null
+        val file = File(context.cacheDir, "notification_keeper_backup_${System.currentTimeMillis()}.nkbackup")
+        try {
+            val keys = password?.ifEmpty { null }?.let { BackupWriter.deriveKeys(it) }
+            file.outputStream().buffered().use { BackupWriter.write(context, keys, it, withFiles = true) }
+        } catch (e: Exception) {
+            file.delete()
+            throw e
+        }
+        return file.path
     }
 
     /** Runs [work] off the main thread and answers with what it returns. */
@@ -279,5 +325,6 @@ class ToolsChannel(private val activity: MainActivity, private val scope: Corout
         const val NAME = "com.example.notification_keeper/tools"
         private const val TAG = "ToolsChannel"
         private const val PREFS = "notification_keeper_prefs"
+        private const val SPARE_BYTES = 100L * 1024 * 1024
     }
 }

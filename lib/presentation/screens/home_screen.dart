@@ -24,6 +24,7 @@ import '../providers/stats_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/vault_provider.dart';
 import '../widgets/notification_detail_sheet.dart';
+import '../widgets/tab_stack.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -289,7 +290,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver, Si
       opacity: _tabCurve,
       child: ScaleTransition(
         scale: _tabScale,
-        child: IndexedStack(
+        child: TabStack(
           index: _selectedIndex,
           children: _screens,
         ),

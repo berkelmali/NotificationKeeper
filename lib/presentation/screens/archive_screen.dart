@@ -14,6 +14,7 @@ import '../widgets/mark_read_button.dart';
 import '../widgets/notification_card.dart';
 import '../widgets/notification_detail_sheet.dart';
 import '../widgets/parcels_card.dart';
+import '../widgets/reading_rest_bar.dart';
 import '../widgets/recent_codes_widget.dart';
 import '../widgets/search_tips.dart';
 import '../widgets/selection_bar.dart';
@@ -154,6 +155,7 @@ class _ArchiveScreenState extends State<ArchiveScreen> with AutomaticKeepAliveCl
                   const SizedBox(width: Space.sm),
                 ],
               ),
+              const ReadingRestBar(),
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: Space.page),

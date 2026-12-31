@@ -5,7 +5,7 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
 import com.example.notification_keeper.data.entity.NotificationEntity
-import com.example.notification_keeper.data.restore.NotificationKey
+import com.example.notification_keeper.data.restore.KeptKey
 
 @Dao
 interface NotificationDao {
@@ -101,7 +101,7 @@ interface NotificationDao {
 
     // New feature: bulk insert, used when restoring from a backup file
     @Insert
-    suspend fun insertAll(notifications: List<NotificationEntity>)
+    suspend fun insertAll(notifications: List<NotificationEntity>): List<Long>
 
     // For the automatic backup, which never has the whole archive in memory.
     @Query("SELECT * FROM notifications WHERE id > :last ORDER BY id LIMIT :limit")
@@ -109,6 +109,10 @@ interface NotificationDao {
 
     @Query("SELECT * FROM notifications ORDER BY timestamp DESC")
     suspend fun getAll(): List<NotificationEntity>
+
+    /** Those the screen shows first, while the rest is read with [getPageAfter]. */
+    @Query("SELECT * FROM notifications ORDER BY timestamp DESC, id DESC LIMIT :limit")
+    suspend fun getNewest(limit: Int): List<NotificationEntity>
 
     // Home screen widget only ever shows a handful of rows - fetching just those
     // beats loading the whole archive into memory on every widget refresh. It is
@@ -205,10 +209,30 @@ interface NotificationDao {
     )
     suspend fun getOlderThanWithFiles(timestamp: Long): List<NotificationEntity>
 
+    // The same two for the daily cleanup, which goes app by app where the user
+    // chose so: one app, and all but those that have a time of their own.
+    @Query("DELETE FROM notifications WHERE packageName = :packageName AND timestamp < :timestamp AND isStarred = 0 AND remindAt IS NULL")
+    suspend fun deleteOlderThanOf(packageName: String, timestamp: Long): Int
+
+    @Query(
+        "SELECT * FROM notifications WHERE packageName = :packageName AND timestamp < :timestamp AND isStarred = 0 AND remindAt IS NULL " +
+        "AND (imagePath IS NOT NULL OR attachmentPath IS NOT NULL)"
+    )
+    suspend fun getOlderThanWithFilesOf(packageName: String, timestamp: Long): List<NotificationEntity>
+
+    @Query("DELETE FROM notifications WHERE packageName NOT IN (:except) AND timestamp < :timestamp AND isStarred = 0 AND remindAt IS NULL")
+    suspend fun deleteOlderThanExcept(except: List<String>, timestamp: Long): Int
+
+    @Query(
+        "SELECT * FROM notifications WHERE packageName NOT IN (:except) AND timestamp < :timestamp AND isStarred = 0 AND remindAt IS NULL " +
+        "AND (imagePath IS NOT NULL OR attachmentPath IS NOT NULL)"
+    )
+    suspend fun getOlderThanWithFilesExcept(except: List<String>, timestamp: Long): List<NotificationEntity>
+
     // What a restore needs to recognise rows that are already here - only the
     // columns of the key, only in the backup's time span.
-    @Query("SELECT packageName, timestamp, title, content, sourceDevice FROM notifications WHERE timestamp BETWEEN :start AND :end")
-    suspend fun getKeysBetween(start: Long, end: Long): List<NotificationKey>
+    @Query("SELECT id, packageName, timestamp, title, content, sourceDevice FROM notifications WHERE timestamp BETWEEN :start AND :end ORDER BY id")
+    suspend fun getKeysBetween(start: Long, end: Long): List<KeptKey>
 
     @Query("SELECT * FROM notifications WHERE earlierText IS NOT NULL AND timestamp BETWEEN :start AND :end")
     suspend fun getEditedBetween(start: Long, end: Long): List<NotificationEntity>

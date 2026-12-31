@@ -8,8 +8,10 @@ import org.junit.Test
 class RestoreDedupTest {
     private fun key(app: String, at: Long, title: String?, content: String?) = NotificationKey(app, at, title, content)
 
-    private fun newOnly(incoming: List<NotificationKey>, existing: List<NotificationKey> = emptyList()) =
-        RestoreDedup.newOnly(incoming, existing) { it }
+    private fun newOnly(incoming: List<NotificationKey>, existing: List<NotificationKey> = emptyList()): List<NotificationKey> {
+        val places = RestoreDedup.placesOf(incoming, existing.mapIndexed { i, key -> key to i.toLong() })
+        return incoming.filterIndexed { i, _ -> places[i] == null }
+    }
 
     @Test
     fun `restoring a backup onto the archive it came from adds nothing`() {
@@ -32,9 +34,14 @@ class RestoreDedupTest {
     }
 
     @Test
-    fun `a row repeated inside the backup itself is added once`() {
-        val row = key("com.whatsapp", 1_000, "Ayşe", "Akşam sekizde?")
-        assertEquals(listOf(row), newOnly(listOf(row, row.copy())))
+    fun `the photos of an album all come back, and only once`() {
+        // The same moment and the same text: a camera.
+        val photo = key("com.whatsapp", 1_000, "Ayşe", "📷")
+        val album = List(3) { photo.copy() }
+        assertEquals(3, newOnly(album).size)
+        assertEquals(1, newOnly(album, existing = album.take(2)).size)
+        assertEquals(0, newOnly(album, existing = album).size)
+        assertEquals(listOf(7L, 9L, null), RestoreDedup.placesOf(album, listOf(photo to 7L, photo to 9L)))
     }
 
     @Test
@@ -45,7 +52,7 @@ class RestoreDedupTest {
             earlierText = EditHistory.add(EditHistory.add(null, "Sekizde"), "Dokuzda"),
         )
         val backup = listOf("Sekizde", "Dokuzda", "Yarın").map { key("com.whatsapp", 1_000, "Ayşe", it) }
-        fun added(row: NotificationEntity) = newOnly(backup, existing = RestoreDedup.beforeEdits(listOf(row), backup))
+        fun added(row: NotificationEntity) = newOnly(backup, existing = RestoreDedup.beforeEdits(listOf(row), backup).map { it.first })
         assertEquals(listOf(backup.last()), added(row))
         assertEquals("Signal gives it a new time", listOf(backup.last()), added(row.copy(timestamp = 4_000)))
         assertEquals("said again an hour later", backup, added(row.copy(timestamp = 3_600_000)))

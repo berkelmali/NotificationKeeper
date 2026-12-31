@@ -69,7 +69,10 @@ class AppDatabaseUpgradeTest {
         assertNull(row.imagePath)
         assertNull(row.recalledAt)
         assertNull(row.earlierText)
-        runBlocking { assertEquals(true, opened!!.appPreferenceDao().get("com.whatsapp")?.isMonitored) }
+        val app = runBlocking { opened!!.appPreferenceDao().get("com.whatsapp")!! }
+        assertTrue(app.isMonitored)
+        assertFalse("kept in full, as before", app.titleOnly)
+        assertNull("for as long as all the others", app.retentionDays)
     }
 
     @Test

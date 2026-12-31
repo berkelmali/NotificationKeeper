@@ -10,6 +10,7 @@ import '../theme/app_tokens.dart';
 import '../util/chat_time.dart';
 import '../util/copy_notification.dart';
 import '../util/open_app.dart';
+import '../widgets/app_choices_card.dart';
 import '../widgets/app_icon_widget.dart';
 import '../widgets/app_search_field.dart';
 import '../widgets/date_header.dart';
@@ -161,6 +162,12 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
                   ),
                 ],
               ),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(Space.page, Space.sm, Space.page, Space.sm),
+              child: AppChoicesCard(packageName: packageName),
             ),
           ),
           if (notifications.isNotEmpty)

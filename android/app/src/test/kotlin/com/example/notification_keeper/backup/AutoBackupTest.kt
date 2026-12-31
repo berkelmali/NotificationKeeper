@@ -120,6 +120,27 @@ class AutoBackupTest {
     }
 
     @Test
+    fun `it says what was chosen for single apps, and for screenshots`() {
+        fill(1)
+        val keys = BackupWriter.deriveKeys("parola", iterations = 10)
+        assertFalse(read(written(keys), keys).has("appChoices"))
+        runBlocking {
+            val dao = AppDatabase.getDatabase(context).appPreferenceDao()
+            dao.setTitleOnly("com.example.bank", true)
+            dao.setRetention("com.example.bank", 7)
+            dao.setRetention("com.whatsapp", 0)
+        }
+        context.getSharedPreferences("notification_keeper_prefs", Context.MODE_PRIVATE).edit().putBoolean("block_screenshots", true).commit()
+        val backup = read(written(keys), keys)
+        val choices = backup.getJSONObject("appChoices")
+        assertEquals(2, choices.length())
+        assertEquals(7, choices.getJSONObject("com.example.bank").getInt("retentionDays"))
+        assertTrue(choices.getJSONObject("com.example.bank").getBoolean("titleOnly"))
+        assertEquals("{\"retentionDays\":0}", choices.getJSONObject("com.whatsapp").toString())
+        assertTrue(backup.getJSONObject("settings").getBoolean("blockScreenshots"))
+    }
+
+    @Test
     fun `the file is the one the app is tested to restore`() {
         fill(3)
         val keys = BackupWriter.deriveKeys("parola", ByteArray(16) { it.toByte() }, 1_000)

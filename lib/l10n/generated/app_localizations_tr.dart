@@ -2050,7 +2050,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get autoBackupNote =>
-      'Son beş yedek kalır, eskileri silinir. Geri yüklemek için “Yedekten geri yükle”yi kullan. Fotoğraflar ve dosyalar yedekte yoktur.';
+      'Son beş yedek kalır, eskileri silinir. Geri yüklemek için “Yedekten geri yükle”yi kullan.';
 
   @override
   String get autoBackupPassword => 'Parola';
@@ -2403,6 +2403,78 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String fromDevice(String name) {
     return '$name cihazından';
+  }
+
+  @override
+  String get titleOnlyTitle => 'Yalnız başlığı sakla';
+
+  @override
+  String get titleOnlySubtitle =>
+      'Bildirimlerinin metni, fotoğrafı, dosyası ve kodu saklanmaz. Daha önce saklananlar kalır.';
+
+  @override
+  String get appRetentionTitle => 'Saklama süresi';
+
+  @override
+  String get appRetentionExplained =>
+      'Bu uygulamanın daha eski bildirimleri günlük temizlikte silinir. Yıldızlılar ve hatırlatması olanlar kalır.';
+
+  @override
+  String get keepForever => 'Hep';
+
+  @override
+  String get blockScreenshotsTitle => 'Ekran görüntüsünü engelle';
+
+  @override
+  String get blockScreenshotsSubtitle =>
+      'Bu uygulamanın ekran görüntüsü ve kaydı alınamaz, son uygulamalarda içeriği görünmez';
+
+  @override
+  String get backupFilesTitle => 'Fotoğraflar ve dosyalar da';
+
+  @override
+  String get autoBackupFilesNote =>
+      'Saklanan son beş yedeğin her biri o kadar daha yer kaplar.';
+
+  @override
+  String get backupWorking => 'Yedek yazılıyor…';
+
+  @override
+  String get restoreWorking => 'Geri yükleniyor…';
+
+  @override
+  String get backupNoRoom =>
+      'Telefonda fotoğraflı ve dosyalı bir yedek için yeterli boş yer yok.';
+
+  @override
+  String get readingRest => 'Eski bildirimler okunuyor';
+
+  @override
+  String get noText => 'Metin yok';
+
+  @override
+  String keepDays(int days) {
+    return '$days gün';
+  }
+
+  @override
+  String appRetentionLikeAll(String period) {
+    return 'Bütün uygulamalardaki gibi ($period)';
+  }
+
+  @override
+  String backupFilesSize(int count, String size) {
+    return '$count dosya, $size';
+  }
+
+  @override
+  String restoredFiles(int count) {
+    return '$count fotoğraf ve dosya geri yüklendi';
+  }
+
+  @override
+  String restoreFilesMissing(int count) {
+    return '$count dosya geri yüklenemedi';
   }
 
   @override

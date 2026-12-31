@@ -86,6 +86,9 @@ class CaptureMemory(private val capacity: Int = DEFAULT_CAPACITY) {
         seen[key]?.let { if (it.time <= postTime) it.showing = false }
     }
 
+    /** Whether anything is remembered of notification [key]. */
+    fun knows(key: String): Boolean = seen.containsKey(key)
+
     /** The [ids] that were not in the latest post of notification [key], in order. */
     fun unseen(key: String, ids: List<String>): List<String> {
         val before = seen[key]?.ids ?: return ids.distinct()

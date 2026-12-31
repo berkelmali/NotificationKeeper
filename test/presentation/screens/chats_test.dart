@@ -181,9 +181,7 @@ void main() {
     testWidgets('marks what it shows read, also what arrives while it is open', (tester) async {
       stored = [message('bir', read: false), message('iki'), message('üç', read: false)];
       final notifications = await openChat(tester);
-      expect(markedRead, [
-        [1, 3],
-      ]);
+      expect(markedRead.single, unorderedEquals([1, 3]));
 
       stored = [...stored.map((m) => {...m, 'isRead': true}), message('dört', read: false)];
       await notifications.fetchNotifications(silent: true);

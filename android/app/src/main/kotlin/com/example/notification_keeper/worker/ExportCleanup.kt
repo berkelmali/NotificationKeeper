@@ -1,5 +1,6 @@
 package com.example.notification_keeper.worker
 
+import com.example.notification_keeper.backup.MediaBackup
 import java.io.File
 
 /**
@@ -17,8 +18,11 @@ object ExportCleanup {
     /** What this app writes to be shared. */
     private val written = Regex("""notifications_export\.(csv|json)|notification_keeper_backup_\d+\.nkbackup""")
 
-    /** Where chats are written to be shared, and where the share sheet and the file picker keep their copies. */
-    private val folders = listOf("exports", "share_plus", "file_picker")
+    /**
+     * Where chats are written to be shared, where the share sheet and the file
+     * picker keep their copies, and where a restore that was cut off left a file.
+     */
+    private val folders = listOf("exports", "share_plus", "file_picker", MediaBackup.FOLDER)
 
     /** Deletes those last written [olderThanMs] ago or longer; returns how many that were. */
     fun run(cacheDir: File, now: Long, olderThanMs: Long = GRACE_MS): Int {

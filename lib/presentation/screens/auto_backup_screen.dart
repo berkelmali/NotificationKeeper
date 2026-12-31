@@ -27,6 +27,7 @@ class _AutoBackupScreenState extends State<AutoBackupScreen> {
   final _again = TextEditingController();
   AutoBackup? _state;
   int _days = 7;
+  bool _files = false;
 
   /// The form is open: it is off, or the folder or the password is to change.
   bool _setUp = false;
@@ -53,6 +54,7 @@ class _AutoBackupScreenState extends State<AutoBackupScreen> {
     setState(() {
       _state = state;
       _days = state.days;
+      _files = state.files;
     });
   }
 
@@ -107,6 +109,11 @@ class _AutoBackupScreenState extends State<AutoBackupScreen> {
     await _load();
   }
 
+  Future<void> _setFiles(bool on) async {
+    setState(() => _files = on);
+    await _tools.setAutoBackupFiles(on);
+  }
+
   Future<void> _setDays(int days) async {
     setState(() => _days = days);
     if (_state?.on ?? false) await _tools.setAutoBackupDays(days);
@@ -132,6 +139,14 @@ class _AutoBackupScreenState extends State<AutoBackupScreen> {
         selected: {_days},
         onSelectionChanged: _busy ? null : (days) => _setDays(days.first),
       ),
+    );
+
+    final files = SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(l10n.backupFilesTitle),
+      subtitle: Text(l10n.autoBackupFilesNote, style: muted),
+      value: _files,
+      onChanged: _busy ? null : _setFiles,
     );
 
     Widget field(TextEditingController controller, String label, {String? error, VoidCallback? onSubmitted}) => TextField(
@@ -196,6 +211,8 @@ class _AutoBackupScreenState extends State<AutoBackupScreen> {
         ),
         const SizedBox(height: Space.lg),
         interval,
+        const SizedBox(height: Space.sm),
+        files,
         const SizedBox(height: Space.lg),
         OutlinedButton(onPressed: _busy ? null : _stop, child: Text(l10n.autoBackupStop)),
       ];
@@ -208,6 +225,8 @@ class _AutoBackupScreenState extends State<AutoBackupScreen> {
         Text(l10n.autoBackupPasswordNote, style: context.text.bodyMedium?.copyWith(color: cs.error)),
         const SizedBox(height: Space.lg),
         interval,
+        const SizedBox(height: Space.sm),
+        files,
         const SizedBox(height: Space.lg),
         FilledButton.icon(
           onPressed: _busy ? null : _start,

@@ -15,6 +15,7 @@ import '../widgets/chat_arrange_sheet.dart';
 import '../widgets/chat_avatar.dart';
 import '../widgets/highlighted_text.dart';
 import '../widgets/mark_read_button.dart';
+import '../widgets/reading_rest_bar.dart';
 import '../widgets/shimmer_loading.dart';
 import 'conversation_screen.dart';
 
@@ -96,6 +97,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
               const SizedBox(width: Space.sm),
             ],
           ),
+          const ReadingRestBar(),
           if (conversations.isNotEmpty) ...[
             SliverToBoxAdapter(
               child: Padding(

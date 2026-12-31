@@ -2211,3 +2211,63 @@ Bilinen sınırlar:
 - Kodu hâlâ bildirimlerde duran bir telefona yedek geri yüklenirse o mesaj iki kez görünebilir
 
 Denenmeyen: gerçek telefon, köprüden gelen kodun uyarısı iki telefon arasında (testi var).
+
+# Faz 38 — Sürüm 2.9.0: Fotoğraflı yedek, uygulama başına saklama, hızlı açılış
+
+Dört yeni özellik:
+
+- **Yedek artık fotoğrafları ve dosyaları da içerebiliyor.** Yedeklerken kaç dosya ve kaç MB
+  olduğu yazıyor; otomatik yedekte de var, orada kapalı geliyor. Parolalı yedekte her dosya
+  ayrı şifreleniyor: biri bozulursa yalnız o atlanıyor ve kaç dosyanın gelmediği söyleniyor.
+  Bildirim zaten arşivdeyse eksik fotoğrafı tamamlanıyor
+- **Uygulama başına iki ayar**, uygulamanın kendi sayfasında. "Yalnız başlığı sakla" açıkken
+  metin, fotoğraf, dosya ve kod hiç yazılmıyor. "Saklama süresi" genel ayardan önce geliyor,
+  genel temizlik kapalıyken de çalışıyor; yıldızlılar ve hatırlatması olanlar yine kalıyor
+- **Ekran görüntüsü engeli**, kasadan bağımsız bir anahtar. Kasa varsa kapatmak PIN istiyor
+- **Büyük arşiv parça parça okunuyor.** En yeniler hemen geliyor, kalanı arkadan; o arada
+  ince bir çubuk listenin tamamlanmadığını söylüyor. Uygulamaya dönünce yalnız değişenler
+  okunuyor
+
+Denerken bulup düzelttiklerim:
+
+- Görünmeyen sekmedeki hareketli bir çıkartma oynamaya devam ediyor, uygulama açık kaldıkça
+  işlemciyi meşgul ediyordu. Artık görünmeyen sekme duruyor
+- Dönüşte hiçbir şey değişmemişse ekran yeniden çizilmiyordu; "az önce" ve "Bugün" eskiyebilirdi
+- Açılışta ilk liste, bütün arşivin gözden geçirilmesini bekliyordu
+
+Veritabanı v12 oldu: `app_preferences` iki sütun aldı. Tasarım:
+`docs/2.9.0-yedek-ve-uygulama-ayarlari.md`.
+
+| Denetim | Sonuç |
+|---|---|
+| `flutter analyze` | 0 sorun |
+| Flutter testleri | 687 geçti (önce 655) |
+| Kotlin testleri | 348 geçti, 1'i canlı sunucu istediği için atlandı (önce 318) |
+| Sunucu ve iPhone sayfası | 43/43 |
+| Yayın APK'sı | derlendi, 41,8 MB |
+
+Emülatörde (Android 16), 20.000 bildirimlik bir arşivle denenenler:
+
+- 2.8.5'in üstüne güncelleme; bildirimlerin hepsi yerinde
+- Uygulamaya her dönüşte harcanan işlemci süresi 3,9 saniyeden 0,7 saniyeye indi. Açılış
+  ekranından sonra liste yaklaşık 2,9 saniye yerine 0,2–1,3 saniyede geldi
+- Yedek, parolasız ve otomatik (parolalı): temiz bir kurulumda 20.044 bildirimin hepsi ve
+  6 fotoğraf geri geldi. Parolalı dosyada ne bir ad ne bir fotoğraf okunuyor
+- Yanlış parola hiçbir şey yazmadı. Bir baytı değiştirilen yedekten beş fotoğraf geldi, biri
+  gelmedi ve bu söylendi; sağlam yedek yalnız o eksiği tamamladı
+- "Yalnız başlık" açıkken gelen metin, fotoğraf ve kod: ne veritabanında ne günlük dosyasında
+- Bir günlük saklama süresi: eskiyen iki mesaj ve fotoğrafı gitti, yıldızlı olan ve başka
+  uygulamaların eskileri kaldı
+- Ekran görüntüsü engeli: görüntü simsiyah, yeniden başlatınca da; yanlış PIN'i geri çevirdi,
+  doğrusuyla kapandı
+
+Bilinen sınırlar:
+
+- 2.8.5 ve öncesi fotoğraflı bir yedeği açamaz. Yedek görüntüleyici açar ama fotoğrafları
+  göstermez, bunu söyler
+- "Yalnız başlık", eşleşmiş telefona SMS göndermeyi kısaltmaz; o ayrı bir ayar
+- Android'in arka plana verdiği süreye sığmayan bir otomatik yedek yazılmaz, öncekiler durur
+- Kodu hâlâ bildirimlerde duran bir telefona yedek geri yüklenirse o mesaj iki kez görünebilir
+
+Denenmeyen: gerçek telefon, video ve ses kaydı içeren büyük bir yedek (testi var), köprünün
+"yalnız başlık" ile çalışması iki telefon arasında (testi var).

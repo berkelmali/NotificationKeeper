@@ -66,6 +66,17 @@ class SettingsProvider extends ChangeNotifier {
   /// The colour to build the theme from, or null for the app's own.
   int? get wallpaperColor => _useWallpaperColor ? _systemColor : null;
 
+  // Whether Android refuses screenshots of this app. Kept on its side, which
+  // has to know before the first frame.
+  bool _blockScreenshots = false;
+  bool get blockScreenshots => _blockScreenshots;
+
+  Future<void> setBlockScreenshots(bool on) async {
+    _blockScreenshots = on;
+    notifyListeners();
+    await const ToolsRepository().setBlockScreenshots(on);
+  }
+
   // Cards that put notifications together: parcels, and what was spent.
   bool _parcelsCard = false;
   bool _spendingCard = false;
@@ -161,6 +172,12 @@ class SettingsProvider extends ChangeNotifier {
       _systemColor = color;
       notifyListeners();
       await prefs.setInt('systemColor', color);
+    });
+
+    const ToolsRepository().blockScreenshots().then((on) {
+      if (on == _blockScreenshots) return;
+      _blockScreenshots = on;
+      notifyListeners();
     });
 
     // Quiet Hours
@@ -379,6 +396,7 @@ class SettingsProvider extends ChangeNotifier {
         otpShredMinutes: _otpShredMinutes,
         capturePhotos: _capturePhotos,
         instantAlertsEnabled: _instantAlertsEnabled,
+        blockScreenshots: _blockScreenshots,
       );
 
   /// After a restore: takes on what the backup carried, here and on the
@@ -423,6 +441,8 @@ class SettingsProvider extends ChangeNotifier {
       await setInstantAlertsEnabled(alerts);
       await repository.setInstantAlertsEnabled(alerts);
     }
+    // Only ever switched on: switching it off here takes the vault's PIN.
+    if (backup.blockScreenshots == true) await setBlockScreenshots(true);
     notifyListeners();
   }
 
