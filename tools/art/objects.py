@@ -16,7 +16,7 @@ args = sys.argv[sys.argv.index("--") + 1:]
 OUT = os.path.abspath(args[0])
 SIZE = int(args[1]) if len(args) > 1 else 240
 SAMPLES = int(args[2]) if len(args) > 2 else 24
-NAMES = args[3].split(",") if len(args) > 3 else ["lock", "mail", "box", "archive", "bubble"]
+NAMES = args[3].split(",") if len(args) > 3 else ["lock", "mail", "box", "archive", "bubble", "bridge"]
 FRAMES = 12  # of the lock opening
 WANTED = [int(i) for i in args[4].split(",")] if len(args) > 4 else range(FRAMES)
 
@@ -307,6 +307,38 @@ def bubble():
     glass.node_tree.nodes["Principled BSDF"].inputs["IOR"].default_value = 1.6
     ball("bubble", 1, (0, 0, 0), glass)
     shoot("bubble")
+
+
+def bridge():
+    # Twice from the same camera, dark and lit: the app lays one over the other
+    # and uncovers the light as far as the pairing has come.
+    for lit in (False, True):
+        scene((0, -8.2, 1.3), (0, 0, 0), 3.55)
+        studio()
+        f = finishes()
+        glow = f["cyan"] if lit else material("off", "#31448f", metal=.3, rough=.3, coat=.6)
+        for side in (-1, 1):
+            parts = [slab("body", 1.0, 1.9, -.08, .08, f["silver"], .17, .045),
+                     slab("screen", .86, 1.76, -.1, -.06, f["navy"], .11, .012),
+                     slab("speaker", .2, .035, -.108, -.09, f["dark"], .017, .004, z=.79)]
+            for i in range(6):  # the six digits
+                digit = ball("digit", .05, ((i % 3 - 1) * .22, -.105, .11 - .22 * (i // 3)), glow)
+                digit.scale.y = .5
+                parts.append(digit)
+            turn = bpy.data.objects.new("turn", None)
+            bpy.context.scene.collection.objects.link(turn)
+            for p in parts:
+                p.parent = turn
+            turn.location = (side * 1.17, 0, 0)
+            turn.rotation_euler = (math.radians(-3), 0, math.radians(side * 13))
+        # From the side of one phone to the side of the other.
+        half, foot, rise = .7, -.3, .62
+        arch = [(x, -.02, foot + rise * (1 - (x / half) ** 2)) for x in (half * (i / 30 - 1) for i in range(61))]
+        tube("arch", arch, .034, glow)
+        slab("deck", 2 * half, .07, -.11, .11, f["polished"], .03, .012, z=foot)
+        for x, y, z in arch[10:-10:10]:
+            tube("hanger", [(x, y, foot), (x, y, z)], .011, f["polished"])
+        shoot("bridge_lit" if lit else "bridge")
 
 
 for n in NAMES:

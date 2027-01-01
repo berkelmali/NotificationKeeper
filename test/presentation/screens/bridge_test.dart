@@ -13,6 +13,9 @@ import 'package:app/presentation/providers/settings_provider.dart';
 import 'package:app/presentation/screens/bridge_apps_screen.dart';
 import 'package:app/presentation/screens/bridge_screen.dart';
 import 'package:app/presentation/theme/app_theme.dart';
+import 'package:app/presentation/theme/app_tokens.dart';
+import 'package:app/presentation/widgets/bridge_art.dart';
+import 'package:app/presentation/widgets/code_digits.dart';
 
 /// The Device Bridge screen, against a bridge that answers as BridgeChannel.kt does.
 void main() {
@@ -157,6 +160,9 @@ void main() {
     await settle(tester);
   }
 
+  String digits(WidgetTester tester) => tester.widget<CodeDigits>(find.byType(CodeDigits)).digits;
+  BridgeLight light(WidgetTester tester) => tester.widget<BridgeArt>(find.byType(BridgeArt)).light;
+
   Iterable<String> asked() => calls.map((c) => c.$1);
   Object? told(String method) => calls.lastWhere((c) => c.$1 == method).$2;
 
@@ -175,23 +181,69 @@ void main() {
     expect(find.text(l10n.bridgeRoleSendsNote), findsOneWidget);
     await tap(tester, l10n.bridgeShowCode);
     expect(told('describe'), {'name': 'Home phone', 'sends': true, 'receives': false});
-    expect(find.text('042 917'), findsOneWidget);
+    expect(digits(tester), '042917');
+    expect(light(tester), BridgeLight.calling);
     expect(find.textContaining('4:5'), findsOneWidget);
 
     state = {'state': 'comparing', 'number': '118203'};
     await poll(tester);
-    expect(find.text('118 203'), findsOneWidget);
+    expect(digits(tester), '118203');
+    expect(light(tester), BridgeLight.comparing);
     expect(find.text(l10n.bridgeCompareTitle), findsOneWidget);
 
     await tap(tester, l10n.bridgeSame);
     expect(find.text(l10n.bridgeConfirmed), findsOneWidget);
     expect(find.text(l10n.bridgeSame), findsNothing);
+    expect(light(tester), BridgeLight.confirmed);
 
     state = paired();
     await poll(tester);
     expect(find.text(l10n.bridgePairedWith('Evdeki Cihaz')), findsOneWidget);
     expect(find.textContaining(l10n.bridgeBattery(72)), findsOneWidget);
     expect(find.textContaining(l10n.minutesAgo(3)), findsOneWidget);
+    expect(light(tester), BridgeLight.joined);
+  });
+
+  testWidgets('phones that were paired before are shown without the picture', (tester) async {
+    state = paired();
+    await open(tester);
+    expect(find.byType(BridgeArt), findsNothing);
+    await poll(tester, const Duration(seconds: 30));
+    expect(find.byType(BridgeArt), findsNothing);
+  });
+
+  testWidgets('the picture and the digits go on as they were when the connection goes', (tester) async {
+    await open(tester);
+    await tap(tester, l10n.bridgeShowCode);
+    final before = [for (final type in [BridgeArt, CodeDigits]) tester.state(find.byType(type))];
+    error = 'OFFLINE';
+    await poll(tester);
+    expect(find.text(l10n.bridgeOffline), findsOneWidget);
+    expect([for (final type in [BridgeArt, CodeDigits]) tester.state(find.byType(type))], before);
+  });
+
+  testWidgets('a number that was compared does not come in again after the yes', (tester) async {
+    state = {'state': 'comparing', 'number': '118203'};
+    await open(tester);
+    final before = tester.state(find.byType(CodeDigits));
+    await tap(tester, l10n.bridgeSame);
+    expect(tester.state(find.byType(CodeDigits)), before);
+  });
+
+  testWidgets('the last minute of a code stands out', (tester) async {
+    for (final (left, short) in [(200, false), (40, true)]) {
+      state = {
+        'state': 'waiting',
+        'code': '042917',
+        'until': DateTime.now().add(Duration(seconds: left)).millisecondsSinceEpoch,
+      };
+      await open(tester);
+      final bar = tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator));
+      expect(bar.value, closeTo(left / 300, .02));
+      final theme = AppTheme.lightTheme;
+      expect(bar.color, short ? theme.extension<AppTokens>()!.recalled : theme.colorScheme.primary);
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('a code is only sent once all six digits are there', (tester) async {
@@ -206,6 +258,7 @@ void main() {
     await tap(tester, l10n.bridgeConnect);
     expect(told('join'), {'code': '123456'});
     expect(find.text(l10n.bridgeConnecting), findsOneWidget);
+    expect(light(tester), BridgeLight.finding);
   });
 
   testWidgets('numbers that differ end the pairing', (tester) async {
