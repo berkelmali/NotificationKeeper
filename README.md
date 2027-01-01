@@ -8,7 +8,7 @@
 *Built with Flutter, Kotlin, Room DB and Material 3.*
 
 [![CI](https://github.com/berkelmali/NotificationKeeper/actions/workflows/ci.yml/badge.svg)](https://github.com/berkelmali/NotificationKeeper/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-2.9.0-6366F1)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.9.1-6366F1)](CHANGELOG.md)
 [![GitHub License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Dart SDK](https://img.shields.io/badge/Dart%20SDK-%5E3.10.7-02569B?logo=dart)](https://dart.dev)
 [![Kotlin](https://img.shields.io/badge/Kotlin-Android-7F52FF?logo=kotlin)](https://kotlinlang.org)
@@ -423,7 +423,7 @@ NotificationKeeper/
 │   └── main.dart                                   # App entrypoint & theme initialization
 ├── test/                                           # Automated unit and widget tests
 ├── tools/notification_simulator/                   # Test app that posts & unsends photo messages
-├── assets/art/                                     # The 3D pictures: padlock, envelope and bell, boxes, glass
+├── assets/art/                                     # The 3D pictures: padlock, envelope and bell, boxes, glass, the bridge
 ├── tools/art/                                      # Draws them: Blender 5.3 runs objects.py, then pack.py
 ├── tools/chimes/                                   # Makes the alert sounds (Python, numpy)
 ├── tools/backup_viewer/                            # Reads a backup in a browser or on an iPhone, offline
@@ -480,6 +480,7 @@ Test suite includes:
 - **`hidden_apps_backup_test.dart`**: A backup with hidden apps in it is made only after the PIN; restored, they are hidden before any of their notifications are back, and without a PIN the app says how to see them.
 - **`message_samples_test.dart`** / **`MessageSamplesTest.kt`**: 119 messages in the style of banks, carriers and sign-ins (`test/fixtures/messages.tsv`), half of them traps: return codes, postcodes, customer numbers, offers. One that the app reads wrongly belongs in that file first, and then the rule is changed.
 - **`art_test.dart`**: The 3D pictures are there, stay under 1 MB together, and the padlock's strip holds the frames it is cut into.
+- **`bridge_art_test.dart`**: The bridge is lit as far as the pairing is and stays dark while the numbers are compared; nothing moves where the phone asks for no motion; the code is read out digit by digit.
 - **`cards_test.dart`** / **`text_links_test.dart`**: What carriers and banks write, in Turkish and English, and what only looks like it: refunds, refusals, limits, friends who owe money; links without the sentence's punctuation, phone numbers, IBANs whose check digits are right.
 - **`archive_test.dart`** / **`search_query_test.dart`** / **`tools_test.dart`**: Search filters in English and Turkish, tapped or typed; picking several, one undo for all; answering through the notification, and keeping what was typed when it is gone; the week in Statistics.
 - **`rule_test.dart`** / **`rules_test.dart`** / **`reminder_test.dart`**: What a rule fits, over midnight too; making, switching off, deleting and bringing back one; the digest and its times; when a reminder can be set for.

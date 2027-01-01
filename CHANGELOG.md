@@ -2271,3 +2271,30 @@ Bilinen sınırlar:
 
 Denenmeyen: gerçek telefon, video ve ses kaydı içeren büyük bir yedek (testi var), köprünün
 "yalnız başlık" ile çalışması iki telefon arasında (testi var).
+
+# Faz 39 — Sürüm 2.9.1: Cihaz Köprüsü ekranı, resim ve animasyon
+
+Eşleştirme ekranı uygulamanın kalanına benzedi:
+
+- **İki telefon ve aralarında bir köprü**, diğer 3D resimlerle aynı görünüşte. Işık eşleşmenin
+  nerede olduğunu gösteriyor: kod beklerken karşıya akıyor, bu telefonda onaylanınca ortada
+  bekliyor, eşleşince köprü baştan sona yanıyor
+- Sayılar karşılaştırılırken köprü bilerek sönük: yansaydı, sayıya bakmadan "evet" dedirtirdi
+- **Rakamlar ayrı kutularda**, sırayla geliyor ve sonra kıpırdamıyor
+- **Kalan süre bir çubukta da görünüyor**, son dakikada kehribar oluyor
+- Animasyonlar telefonda kapalıysa hiçbir şey hareket etmiyor
+
+Yeni paket ve yeni metin yok; iki resim birlikte 47 KB. Tasarım: `docs/2.9.1-kopru-ekrani.md`.
+
+| Denetim | Sonuç |
+|---|---|
+| `flutter analyze` | 0 sorun |
+| Flutter testleri | 700 geçti (önce 687) |
+| Yayın APK'sı | derlendi, 41,9 MB |
+
+Emülatörde (Android 16), sunucunun yerine geçen bir önizlemeyle denenenler: bütün aşamalar, açık
+ve koyu tema, küçük ekranda 1,6 kat büyük yazı, kapalı animasyonlar. Resim, ekrandaki en basit
+hareketten belirgin biçimde yavaş çizilmiyor.
+
+Denenmeyen: gerçek telefon ve bu sürümle iki telefon arasında eşleşme. Kotlin tarafı değişmedi,
+testleri yeniden çalıştırılmadı.

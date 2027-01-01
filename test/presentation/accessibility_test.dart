@@ -429,6 +429,9 @@ void main() {
       ]) {
         testWidgets('The Device Bridge, $stage, passes the same checks', (tester) async {
           bridge = state;
+          // The light never rests: it stands still where the phone asks for no motion.
+          tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+          addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
           await pumpScreen(tester, const BridgeScreen(), brightness);
           expect(find.byType(CircularProgressIndicator), findsNothing);
           await audit(tester);

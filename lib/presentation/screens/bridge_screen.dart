@@ -12,6 +12,8 @@ import '../providers/notification_provider.dart';
 import '../theme/app_tokens.dart';
 import '../util/allow_notifications.dart';
 import '../widgets/app_card.dart';
+import '../widgets/bridge_art.dart';
+import '../widgets/code_digits.dart';
 import '../widgets/notification_card.dart';
 import '../widgets/settings_tile.dart';
 import 'bridge_apps_screen.dart';
@@ -51,6 +53,9 @@ class _BridgeScreenState extends State<BridgeScreen> {
   bool _testing = false;
   BridgeTest? _tested;
 
+  /// The phones were paired while this screen was open: shown once, not on every visit.
+  bool _justPaired = false;
+
   /// An answer that a later question has overtaken is not shown.
   int _asked = 0;
 
@@ -59,6 +64,12 @@ class _BridgeScreenState extends State<BridgeScreen> {
     super.initState();
     _lifecycle = AppLifecycleListener(onResume: _resume, onHide: () => _next?.cancel());
     _load();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    BridgeArt.prepare(context);
   }
 
   @override
@@ -130,9 +141,13 @@ class _BridgeScreenState extends State<BridgeScreen> {
     try {
       final state = await step();
       if (!mounted || asked != _asked) return false;
+      final paired = state.stage == BridgeStage.paired;
+      final arrived = paired && (_state?.stage.isUnderWay ?? false);
+      if (arrived) HapticFeedback.mediumImpact();
       setState(() {
         _state = state;
         _offline = false;
+        _justPaired = paired && (_justPaired || arrived);
       });
       if (state.stage.isUnderWay) {
         _ask(_soon);
@@ -229,6 +244,15 @@ class _BridgeScreenState extends State<BridgeScreen> {
     if (sure == true) await _do(_bridge.leave);
   }
 
+  BridgeLight? get _light => switch (_state?.stage) {
+        BridgeStage.waiting => BridgeLight.calling,
+        BridgeStage.connecting => BridgeLight.finding,
+        BridgeStage.comparing => BridgeLight.comparing,
+        BridgeStage.confirmed => BridgeLight.confirmed,
+        BridgeStage.paired when _justPaired => BridgeLight.joined,
+        _ => null,
+      };
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -252,6 +276,16 @@ class _BridgeScreenState extends State<BridgeScreen> {
                   _Note(icon: Icons.cloud_off_rounded, text: l10n.bridgeOffline),
                   const SizedBox(height: Space.md),
                 ],
+                if (_light case final light?)
+                  Padding(
+                    // Goes on where it was when a note comes above it.
+                    key: const ValueKey('art'),
+                    padding: const EdgeInsets.only(bottom: Space.lg),
+                    child: Center(
+                      // Smaller where the code needs the height.
+                      child: BridgeArt(light: light, width: MediaQuery.sizeOf(context).height < 700 ? 180 : 280),
+                    ),
+                  ),
                 ...switch (state?.stage) {
                   null => [
                       Text(l10n.bridgeIntro, style: context.text.bodyLarge),
@@ -262,7 +296,7 @@ class _BridgeScreenState extends State<BridgeScreen> {
                     ],
                   BridgeStage.unpaired => _unpaired(l10n, state!),
                   BridgeStage.waiting => _waiting(l10n, state!),
-                  BridgeStage.connecting => [_Waiting(text: l10n.bridgeConnecting), _cancel(l10n)],
+                  BridgeStage.connecting => _connecting(l10n),
                   BridgeStage.comparing || BridgeStage.confirmed => _comparing(l10n, state!),
                   BridgeStage.paired => _paired(l10n, state!),
                   BridgeStage.failed => _failed(l10n, state!),
@@ -289,14 +323,26 @@ class _BridgeScreenState extends State<BridgeScreen> {
         child: TextButton(onPressed: _busy ? null : () => _do(_bridge.leave), child: Text(l10n.cancelAction)),
       );
 
+  List<Widget> _connecting(AppLocalizations l10n) => [
+        AppCard(
+          child: Semantics(
+            liveRegion: true,
+            child: Text(l10n.bridgeConnecting, style: context.text.titleMedium, textAlign: TextAlign.center),
+          ),
+        ),
+        const SizedBox(height: Space.md),
+        _cancel(l10n),
+      ];
+
   List<Widget> _waiting(AppLocalizations l10n, BridgeState state) => [
         AppCard(
+          key: const ValueKey('code'),
           child: Column(
             children: [
               Text(l10n.bridgeCodeTitle, style: context.text.titleMedium, textAlign: TextAlign.center),
               const SizedBox(height: Space.md),
-              _Digits(state.code ?? ''),
-              const SizedBox(height: Space.sm),
+              if (state.code case final code?) CodeDigits(code, key: ValueKey(code)),
+              const SizedBox(height: Space.lg),
               if (state.until case final until?) _TimeLeft(until: until),
             ],
           ),
@@ -309,6 +355,7 @@ class _BridgeScreenState extends State<BridgeScreen> {
     final confirmed = state.stage == BridgeStage.confirmed;
     return [
       AppCard(
+        key: const ValueKey('number'),
         child: Column(
           children: [
             Semantics(
@@ -321,7 +368,7 @@ class _BridgeScreenState extends State<BridgeScreen> {
             ),
             if (state.number case final number?) ...[
               const SizedBox(height: Space.md),
-              _Digits(number),
+              CodeDigits(number, key: ValueKey(number)),
             ],
             if (!confirmed) ...[
               const SizedBox(height: Space.md),
@@ -768,32 +815,6 @@ class _PairFormState extends State<_PairForm> {
   }
 }
 
-/// Six digits to be read off one screen and found on another.
-class _Digits extends StatelessWidget {
-  final String digits;
-
-  const _Digits(this.digits);
-
-  @override
-  Widget build(BuildContext context) {
-    final half = digits.length ~/ 2;
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Text(
-        '${digits.substring(0, half)} ${digits.substring(half)}',
-        // One by one, not as a number in the hundred thousands.
-        semanticsLabel: digits.split('').join(' '),
-        style: context.text.displayMedium?.copyWith(
-          color: context.colors.primary,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 4,
-          fontFeatures: const [FontFeature.tabularFigures()],
-        ),
-      ),
-    );
-  }
-}
-
 class _TimeLeft extends StatefulWidget {
   final DateTime until;
 
@@ -804,6 +825,9 @@ class _TimeLeft extends StatefulWidget {
 }
 
 class _TimeLeftState extends State<_TimeLeft> {
+  /// How long a code lasts, in seconds.
+  static const _whole = 300;
+
   late final Timer _tick = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
 
   @override
@@ -821,33 +845,30 @@ class _TimeLeftState extends State<_TimeLeft> {
   @override
   Widget build(BuildContext context) {
     // The server's clock set the time; a phone that is behind shows no more than it can be.
-    final left = widget.until.difference(DateTime.now()).inSeconds.clamp(0, 300);
-    return Text(
-      AppLocalizations.of(context)!.bridgeCodeLeft('${left ~/ 60}:${(left % 60).toString().padLeft(2, '0')}'),
-      style: context.text.bodyMedium?.copyWith(
-        color: context.colors.onSurfaceVariant,
-        fontFeatures: const [FontFeature.tabularFigures()],
-      ),
+    final left = widget.until.difference(DateTime.now()).inSeconds.clamp(0, _whole);
+    final short = left <= 60;
+    return Column(
+      children: [
+        // The text says the same, and better.
+        ExcludeSemantics(
+          child: LinearProgressIndicator(
+            value: left / _whole,
+            color: short ? context.tokens.recalled : context.colors.primary,
+            backgroundColor: context.colors.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(Radii.sm),
+          ),
+        ),
+        const SizedBox(height: Space.md),
+        Text(
+          AppLocalizations.of(context)!.bridgeCodeLeft('${left ~/ 60}:${(left % 60).toString().padLeft(2, '0')}'),
+          style: context.text.bodyMedium?.copyWith(
+            color: short ? context.tokens.recalled : context.colors.onSurfaceVariant,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
     );
   }
-}
-
-class _Waiting extends StatelessWidget {
-  final String text;
-
-  const _Waiting({required this.text});
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: Space.xl),
-        child: Column(
-          children: [
-            const CircularProgressIndicator(),
-            const SizedBox(height: Space.lg),
-            Semantics(liveRegion: true, child: Text(text, textAlign: TextAlign.center)),
-          ],
-        ),
-      );
 }
 
 /// Something that is not as it should be, and stays so until it is seen to.
