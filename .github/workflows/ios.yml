@@ -1,0 +1,75 @@
+name: iOS build
+
+# The app itself is for Android. This shows that it compiles for an iPhone and
+# what it opens with there. Nothing is signed, and the iOS project is made here.
+on:
+  workflow_dispatch:
+  push:
+    branches: [ci/ios-build]
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    name: IPA, not signed
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.41.3
+          channel: stable
+          cache: true
+      - run: flutter create --platforms=ios --org com.example --project-name notification_keeper .
+      - run: flutter build ios --release --no-codesign
+      - name: Pack the IPA
+        run: |
+          mkdir -p out/Payload
+          cp -R build/ios/iphoneos/Runner.app out/Payload/
+          cd out
+          zip -qry NotificationKeeper-unsigned.ipa Payload
+          ls -lh NotificationKeeper-unsigned.ipa
+          plutil -p Payload/Runner.app/Info.plist | grep -E "CFBundle(Identifier|DisplayName|ShortVersionString|Version)|MinimumOSVersion"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NotificationKeeper-ios-unsigned
+          path: out/NotificationKeeper-unsigned.ipa
+          if-no-files-found: error
+
+  simulator:
+    name: Opens in the simulator
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.41.3
+          channel: stable
+          cache: true
+      - run: flutter create --platforms=ios --org com.example --project-name notification_keeper .
+      - run: flutter build ios --simulator --debug
+      - name: Open it and take a picture
+        run: |
+          app=build/ios/iphonesimulator/Runner.app
+          id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
+          phone=$(xcrun simctl list devices available | grep -E '^ +iPhone' | head -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$phone"
+          xcrun simctl bootstatus "$phone" -b
+          xcrun simctl install "$phone" "$app"
+          xcrun simctl launch "$phone" "$id"
+          sleep 45
+          xcrun simctl io "$phone" screenshot ios.png
+          # Still running, not only started.
+          xcrun simctl spawn "$phone" launchctl list | grep "$id"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-simulator-screenshot
+          path: ios.png
