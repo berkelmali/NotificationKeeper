@@ -63,6 +63,9 @@
     <string name="shortcut_gallery">Gallery</string>
     <!-- The automatic backup -->
     <string name="backup_channel">Backup</string>
+    <string name="self_test_channel">Test</string>
+    <string name="self_test_title">Test notification</string>
+    <string name="self_test_body">It is on its way to this app, and is gone in a moment.</string>
     <string name="backup_failed_title">No automatic backup</string>
     <string name="backup_failed_body">The folder could not be written to. Tap to choose it again.</string>
     <!-- The Device Bridge: what a paired phone sent -->

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../data/repositories/tools_repository.dart';
 import '../../domain/models/notification_model.dart';
@@ -64,7 +65,7 @@ class _ReplyBarState extends State<ReplyBar> with WidgetsBindingObserver {
     if (mounted) setState(() => _sending = false);
     if (!sent) {
       messenger.showSnackBar(SnackBar(content: Text(l10n.replyFailed)));
-      _look();
+      unawaited(_look());
     }
   }
 

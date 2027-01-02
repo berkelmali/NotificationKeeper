@@ -18,6 +18,7 @@ import java.security.SecureRandom
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.zip.GZIPOutputStream
 import javax.crypto.Cipher
 import javax.crypto.CipherOutputStream
 import javax.crypto.Mac
@@ -33,7 +34,10 @@ import javax.crypto.spec.SecretKeySpec
  * memory than a small one.
  */
 object BackupWriter {
-    const val HEADER = "NKENC3"
+    private const val HEADER = "NKENC4"
+
+    /** Those with the keys, and in the same places, of the one written here: the other did not compress its text. */
+    val headers = setOf(HEADER, "NKENC3")
     private const val PLAIN_HEADER = "NKPLAIN1"
     const val ITERATIONS = 120_000
     private const val PAGE = 500
@@ -105,7 +109,8 @@ object BackupWriter {
         val text = Base64OutputStream(signed, Base64.NO_WRAP or Base64.NO_CLOSE)
         val count: Int
         // Closing these writes the last block, and leaves [out] open.
-        JsonWriter(CipherOutputStream(text, cipher).bufferedWriter()).use { count = writeArchive(context, it, now, files) }
+        // Compressed first: what is encrypted looks random, and random does not get smaller.
+        JsonWriter(GZIPOutputStream(CipherOutputStream(text, cipher)).bufferedWriter()).use { count = writeArchive(context, it, now, files) }
         val mac = signed.finish()
         out.write(":${encode(mac)}".toByteArray())
         out.flush()

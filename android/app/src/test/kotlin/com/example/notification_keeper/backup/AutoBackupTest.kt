@@ -21,6 +21,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
+import java.util.zip.GZIPInputStream
 import javax.crypto.Cipher
 import javax.crypto.Mac
 import javax.crypto.spec.IvParameterSpec
@@ -68,10 +69,11 @@ class AutoBackupTest {
         val signed = file.substringBeforeLast(':')
         val mac = Mac.getInstance("HmacSHA256").apply { init(keys.mac) }.doFinal(signed.toByteArray())
         assertArrayEquals(mac, BackupWriter.decode(file.substringAfterLast(':')))
-        val (_, _, _, iv, text) = signed.split(":")
+        val (kind, _, _, iv, text) = signed.split(":")
         return Cipher.getInstance("AES/CBC/PKCS5Padding").run {
             init(Cipher.DECRYPT_MODE, keys.aes, IvParameterSpec(BackupWriter.decode(iv)))
-            JSONObject(String(doFinal(BackupWriter.decode(text))))
+            val plain = doFinal(BackupWriter.decode(text)).inputStream()
+            JSONObject((if (kind == "NKENC4") GZIPInputStream(plain) else plain).reader().readText())
         }
     }
 
@@ -150,6 +152,15 @@ class AutoBackupTest {
         // The time is written as the phone's clock shows it, wherever that is.
         fun content(text: String) = read(text, keys).apply { remove("exportedAt") }.toString()
         assertEquals(content(known.readText()), content(file))
+    }
+
+    @Test
+    fun `it is a fraction of what it was before its text was compressed`() {
+        fill(500)
+        val keys = BackupWriter.deriveKeys("parola", iterations = 10)
+        val file = written(keys)
+        val before = read(file, keys).toString().toByteArray().size * 4 / 3
+        assertTrue("${file.length} of $before", file.length * 5 < before)
     }
 
     private class Folder(vararg names: String) : BackupFolder {

@@ -110,7 +110,7 @@ void main() {
       expect(content, contains('123456'));
     });
 
-    test('writes an encrypted file (NKENC3: header) when a passphrase is given, '
+    test('writes an encrypted file (NKENC4: header) when a passphrase is given, '
         'and the plaintext content is not visible anywhere in the file', () async {
       final service = quickBackups();
       final path = await service.createBackup(
@@ -119,7 +119,7 @@ void main() {
       );
 
       final content = await File(path).readAsString();
-      expect(content.startsWith('NKENC3:'), true);
+      expect(content.startsWith('NKENC4:'), true);
       // The whole point of encryption: sensitive captured content (like an
       // OTP code) must not appear in cleartext in the encrypted file.
       expect(content, isNot(contains('123456')));
@@ -142,17 +142,17 @@ void main() {
       )).readAsString();
 
       // Both are encrypted...
-      expect(first.startsWith('NKENC3:'), true);
-      expect(second.startsWith('NKENC3:'), true);
+      expect(first.startsWith('NKENC4:'), true);
+      expect(second.startsWith('NKENC4:'), true);
       // ...with different IVs, so the payloads cannot match.
-      // NKENC3:<iterations>:<salt>:<iv>:<ciphertext>:<mac> - the IV is field 2.
-      final firstIv = first.substring('NKENC3:'.length).split(':')[2];
-      final secondIv = second.substring('NKENC3:'.length).split(':')[2];
+      // NKENC4:<iterations>:<salt>:<iv>:<ciphertext>:<mac> - the IV is field 2.
+      final firstIv = first.substring('NKENC4:'.length).split(':')[2];
+      final secondIv = second.substring('NKENC4:'.length).split(':')[2];
       expect(firstIv, isNot(equals(secondIv)));
       expect(first, isNot(equals(second)));
     });
 
-    test('writes the current NKENC3 header with a per-file salt, an iteration '
+    test('writes the current NKENC4 header with a per-file salt, an iteration '
         'count and a 32-byte MAC, so the KDF cost can be raised later without '
         'stranding old files',
         () async {
@@ -167,15 +167,15 @@ void main() {
         directoryOverride: tempDir,
       )).readAsString();
 
-      // NKENC3:<iterations>:<salt>:<iv>:<ciphertext>:<mac>
-      final parts = first.substring('NKENC3:'.length).split(':');
+      // NKENC4:<iterations>:<salt>:<iv>:<ciphertext>:<mac>
+      final parts = first.substring('NKENC4:'.length).split(':');
       expect(parts.length, 5);
       expect(int.parse(parts[0]), greaterThanOrEqualTo(100000));
       expect(base64Decode(parts[1]).length, 16);
       expect(base64Decode(parts[4]).length, 32);
 
       // Salt must differ per file, or it is not doing its job.
-      final secondSalt = second.substring('NKENC3:'.length).split(':')[1];
+      final secondSalt = second.substring('NKENC4:'.length).split(':')[1];
       expect(parts[1], isNot(equals(secondSalt)));
     });
 
@@ -380,7 +380,7 @@ void main() {
     });
   });
 
-  group('BackupService integrity (NKENC3)', () {
+  group('BackupService integrity (NKENC4)', () {
     Future<String> encryptedBackup(String passphrase) async {
       final service = quickBackups();
       return File(await service.createBackup(passphrase: passphrase, directoryOverride: tempDir)).readAsString();
@@ -395,12 +395,12 @@ void main() {
     /// Changes one character of [field] (0 = iterations ... 4 = MAC) to
     /// another valid base64 character, so only the MAC can notice.
     String tamper(String content, int field) {
-      final parts = content.substring('NKENC3:'.length).split(':');
+      final parts = content.substring('NKENC4:'.length).split(':');
       final value = parts[field];
       final i = value.length ~/ 2;
       final swapped = value[i] == 'A' ? 'B' : 'A';
       parts[field] = value.replaceRange(i, i + 1, swapped);
-      return 'NKENC3:${parts.join(':')}';
+      return 'NKENC4:${parts.join(':')}';
     }
 
     for (final (field, name) in [(1, 'salt'), (2, 'IV'), (3, 'ciphertext'), (4, 'MAC')]) {
@@ -416,19 +416,19 @@ void main() {
 
     test('a lowered iteration count is refused too (it is covered by the MAC)', () async {
       final original = await encryptedBackup('tamper-proof');
-      final parts = original.substring('NKENC3:'.length).split(':');
+      final parts = original.substring('NKENC4:'.length).split(':');
       parts[0] = '${int.parse(parts[0]) - 1}';
-      final result = await restoreText('NKENC3:${parts.join(':')}', 'tamper-proof');
+      final result = await restoreText('NKENC4:${parts.join(':')}', 'tamper-proof');
 
       expect(result.failure, RestoreFailure.wrongPassphraseOrChanged);
     });
 
     test('an absurd iteration count is refused without hashing for minutes', () async {
       final original = await encryptedBackup('tamper-proof');
-      final parts = original.substring('NKENC3:'.length).split(':');
+      final parts = original.substring('NKENC4:'.length).split(':');
       parts[0] = '2000000000';
       final stopwatch = Stopwatch()..start();
-      final result = await restoreText('NKENC3:${parts.join(':')}', 'tamper-proof');
+      final result = await restoreText('NKENC4:${parts.join(':')}', 'tamper-proof');
 
       expect(result.failure, RestoreFailure.unreadable);
       expect(stopwatch.elapsed, lessThan(const Duration(seconds: 5)));
@@ -468,6 +468,19 @@ void main() {
     });
   });
 
+  test('a long archive is much smaller encrypted than it is as it stands', () async {
+    final row = {'id': 1, 'packageName': 'com.whatsapp', 'title': 'Ayşe', 'timestamp': 1700000000000, 'isGroupSummary': false};
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      (call) async => call.method == 'getAllNotifications'
+          ? [for (var i = 0; i < 500; i++) {...row, 'id': i, 'content': 'Mesaj $i', 'timestamp': 1700000000000 + i * 977}]
+          : call.method == 'getRetentionDays' ? 0 : null,
+    );
+    Future<int> size(String? passphrase) async =>
+        File(await quickBackups().createBackup(passphrase: passphrase, directoryOverride: tempDir)).length();
+    expect(await size('parola') * 5, lessThan(await size(null)));
+  });
+
   group('BackupService restoring what is already there', () {
     test('rows the archive already has are reported as skipped, not restored', () async {
       final service = quickBackups();
@@ -484,7 +497,9 @@ void main() {
 
   // Android writes the automatic backup without the app (BackupWriter.kt). This
   // file came from there; its own tests check that it still writes the same.
-  test('what Android writes on its own is restored like any other backup', () async {
+  // The other is from 2.9.1, which did not compress.
+  for (final name in ['auto_backup', 'auto_backup_2_9_1']) {
+    test('what Android writes on its own is restored like any other backup ($name)', () async {
     final tools = <String, Object?>{};
     const toolsChannel = MethodChannel('com.example.notification_keeper/tools');
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -495,7 +510,7 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(toolsChannel, null));
 
     final service = quickBackups();
-    const path = 'test/fixtures/auto_backup.nkbackup';
+    final path = 'test/fixtures/$name.nkbackup';
     final wrong = await service.restoreBackup(filePath: path, passphrase: 'Parola');
     expect(wrong.failure, RestoreFailure.wrongPassphraseOrChanged);
     expect(nativeCalls, isEmpty);
@@ -517,6 +532,7 @@ void main() {
     expect((tools['setRules'] as Map)['rules'], contains('Kargo'));
     expect((tools['setDigestTimes'] as Map)['times'], [540, 1080]);
   });
+  }
 
   group('Photos, files and choices for single apps', () {
     const toolsChannel = MethodChannel('com.example.notification_keeper/tools');
@@ -626,7 +642,7 @@ void main() {
         nativeCalls.add(call);
         if (call.method == 'hiddenApps') return hidden;
         if (call.method != 'setHiddenApps') return null;
-        if (answer == true) hidden = [...call.arguments['packages'] as List];
+        if (answer == true) hidden = [...(call.arguments['packages'] as List).cast<String>()];
         return answer;
       });
     });

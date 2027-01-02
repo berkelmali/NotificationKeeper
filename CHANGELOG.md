@@ -2298,3 +2298,43 @@ hareketten belirgin biçimde yavaş çizilmiyor.
 
 Denenmeyen: gerçek telefon ve bu sürümle iki telefon arasında eşleşme. Kotlin tarafı değişmedi,
 testleri yeniden çalıştırılmadı.
+
+# Faz 40 — Sürüm 2.9.2: yarı boyutta APK, küçük yedek, dinleyicinin sağlığı
+
+- **APK yarıya indi**: 41,9 MB yerine 20,5 MB. Yerel kitaplıklar artık sıkıştırılmış duruyor.
+  Telefonda kapladığı yer değişmedi, Android kurarken kendine uygun olanı açıyor
+- **Parolalı yedekler sıkıştırılıyor** (`NKENC4`). Eski yedekler açılmaya devam ediyor, yedek
+  görüntüleyici yenisini de açıyor
+- **Bildirimler geliyor mu?** "Neden saklanmadı?" sayfasının üstünde son 7 günün ne kadarında
+  Android'in bildirim ilettiği ve kesintiler uzunluklarıyla yazıyor. Telefonun kapalı olduğu süre
+  sayılmıyor
+- **Deneme bildirimi**: tek dokunuşla uygulama kendine bir bildirim yolluyor ve ulaşıp ulaşmadığını,
+  ulaştıysa kaç saniyede ulaştığını söylüyor. Saklanmıyor, ses çıkarmıyor
+- Zamanlı işlerin ve ana ekran araçlarının artık testi var
+- Satır sonları `.gitattributes` ile sabit; analiz türü belli olmayan değerleri ve sonucu
+  beklenmeyen çağrıları da yakalıyor
+
+Fikir notlarından ikisi bilerek uygulanmadı: R8 zaten açık, dinleyici kapanırken işleri iptal etmek
+ise fotoğrafı yarım kalan ya da iki kez gelen mesaj demek. Tasarım ve gerekçeler:
+`docs/2.9.2-boyut-ve-saglik.md`.
+
+| Denetim | Sonuç |
+|---|---|
+| `flutter analyze` | 0 sorun (daha sıkı kurallarla) |
+| Flutter testleri | 712 geçti (önce 700) |
+| Kotlin testleri | 371 geçti, 1 atlandı |
+| Yayın APK'sı | derlendi, 20,5 MB |
+
+Emülatörde (Android 16) denenen, dağıtılacak APK'nın kendisi, eski sürümün üzerine kurularak: arşiv
+yerinde; deneme bildirimi yarım saniyede ulaştı ve ardında bir şey kalmadı; erişim kapalıyken bunu
+söyledi; 80 saniye kapalı kalan erişim saatleri ve süresiyle kesinti olarak yazıldı; durdurulup bir
+saniyede geri gelen uygulama kesinti sayılmadı; gelen SMS saklandı.
+
+Denenmeyen: gerçek telefon, 32 bitlik telefon ve bir haftalık kullanım.
+
+Bilinen sınırlar:
+
+- **2.9.1 ve öncesi, bu sürümün parolalı yedeğini açamaz.** Önce o telefonda uygulamayı güncelleyin
+- Android 11'den önce telefon bir uygulamayı ne zaman durdurduğunu söylemez; kesintinin başı en çok
+  çeyrek saat yanılabilir
+- Sayım bu sürümle başlar; ilk hafta "son 7 gün" yerine ne zamandan beri sayıldığı yazar

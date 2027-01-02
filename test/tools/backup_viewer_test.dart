@@ -55,11 +55,13 @@ void main() {
   }, skip: node);
 
   test('a backup the phone encrypted opens with its password only', () {
-    const path = 'test/fixtures/auto_backup.nkbackup';
-    expect(open(path, 'Parola')['status'], 'Wrong password, or the file was changed.');
-    final read = open(path, 'parola');
-    expect(read['status'], isEmpty);
-    expect(read['csv'], contains('Mesaj 2 🙂'));
+    for (final name in ['auto_backup', 'auto_backup_2_9_1']) {
+      final path = 'test/fixtures/$name.nkbackup';
+      expect(open(path, 'Parola')['status'], 'Wrong password, or the file was changed.');
+      final read = open(path, 'parola');
+      expect(read['status'], isEmpty);
+      expect(read['csv'], contains('Mesaj 2 🙂'));
+    }
   }, skip: node);
 
   test('photos and files behind the first line are not read, only counted', () {

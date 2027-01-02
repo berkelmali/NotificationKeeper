@@ -29,7 +29,7 @@ import javax.crypto.spec.SecretKeySpec
  * and the same as in a backup without them:
  *
  * ```text
- * <NKPLAIN1:... or NKENC3:...> \n
+ * <NKPLAIN1:... or NKENC4:...> \n
  * for each file:  iv (16) | length (8) | content | seal (32)
  * at the end:     iv (16) | 0 (8)                | seal (32)
  * ```
@@ -233,7 +233,7 @@ object MediaBackup {
         }
         if (start.startsWith("NKPLAIN1:")) return Lock(null, null)
         val parts = start.split(":")
-        if (parts[0] != BackupWriter.HEADER || parts.size < 5 || password.isNullOrEmpty()) return null
+        if (parts[0] !in BackupWriter.headers || parts.size < 5 || password.isNullOrEmpty()) return null
         val iterations = parts[1].toIntOrNull()?.takeIf { it in 1..1_000_000 } ?: return null
         return Lock(BackupWriter.deriveKeys(password, BackupWriter.decode(parts[2]), iterations), BackupWriter.decode(parts[3]))
     }

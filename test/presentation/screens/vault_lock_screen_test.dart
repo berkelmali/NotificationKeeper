@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -248,9 +249,9 @@ void main() {
       await pumpApp(tester, _FakeVault(pin: '1234', relockAfter: Duration.zero));
       await enterPin(tester, '1234');
 
-      navigatorKey.currentState!.push(MaterialPageRoute<void>(
+      unawaited(navigatorKey.currentState!.push(MaterialPageRoute<void>(
         builder: (_) => const Scaffold(body: Text('Recalled photo')),
-      ));
+      )));
       await tester.pumpAndSettle();
       expect(find.text('Recalled photo'), findsOneWidget);
 
@@ -276,9 +277,9 @@ void main() {
 
       await pumpApp(tester, vault);
       await enterPin(tester, '1234');
-      navigatorKey.currentState!.push(MaterialPageRoute<void>(
+      unawaited(navigatorKey.currentState!.push(MaterialPageRoute<void>(
         builder: (_) => const Scaffold(body: Text('Recalled photo')),
-      ));
+      )));
       await tester.pumpAndSettle();
       calls.clear();
 

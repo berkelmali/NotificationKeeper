@@ -3041,7 +3041,7 @@ abstract class AppLocalizations {
   /// No description provided for @captureLogSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'What became of the last notifications'**
+  /// **'The connection, a test, and what became of the last notifications'**
   String get captureLogSubtitle;
 
   /// No description provided for @captureLogIntro.
@@ -4267,6 +4267,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No app is kept yet. Switch some on in the Apps tab first.'**
   String get bridgeAppsEmpty;
+
+  /// No description provided for @healthWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection over the last 7 days: {percent}'**
+  String healthWeek(String percent);
+
+  /// No description provided for @healthSince.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection since {date}: {percent}'**
+  String healthSince(String date, String percent);
+
+  /// No description provided for @healthNoGaps.
+  ///
+  /// In en, this message translates to:
+  /// **'No interruptions. Android delivered all along.'**
+  String get healthNoGaps;
+
+  /// No description provided for @healthGaps.
+  ///
+  /// In en, this message translates to:
+  /// **'Interrupted, the latest first. What was still in the shade afterwards was kept then.'**
+  String get healthGaps;
+
+  /// No description provided for @healthGapNow.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} – now'**
+  String healthGapNow(String from);
+
+  /// No description provided for @healthMoreGaps.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{and 1 earlier one} other{and {count} earlier ones}}'**
+  String healthMoreGaps(int count);
+
+  /// No description provided for @healthHoursMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} h {minutes} min'**
+  String healthHoursMinutes(int hours, int minutes);
+
+  /// No description provided for @selfTestAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a test notification'**
+  String get selfTestAction;
+
+  /// No description provided for @selfTestArrived.
+  ///
+  /// In en, this message translates to:
+  /// **'It arrived after {seconds} s: Android delivers notifications to this app.'**
+  String selfTestArrived(String seconds);
+
+  /// No description provided for @selfTestLost.
+  ///
+  /// In en, this message translates to:
+  /// **'It did not arrive: Android is not delivering notifications to this app.'**
+  String get selfTestLost;
+
+  /// No description provided for @selfTestNoAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification access is off, so nothing reaches this app.'**
+  String get selfTestNoAccess;
+
+  /// No description provided for @selfTestNotAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'This app is not allowed to show notifications, so it cannot send itself one. Those of other apps are kept all the same.'**
+  String get selfTestNotAllowed;
 }
 
 class _AppLocalizationsDelegate

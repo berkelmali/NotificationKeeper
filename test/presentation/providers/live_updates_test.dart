@@ -76,12 +76,12 @@ void main() {
           return true;
         case 'toggleStar':
           await holdWrite?.future;
-          put(call.arguments['id'], starred: call.arguments['isStarred']);
+          put(call.arguments['id'] as int, starred: call.arguments['isStarred'] as bool);
           return true;
         case 'setRead':
           await holdWrite?.future;
           for (final id in (call.arguments['ids'] as List).cast<int>()) {
-            put(id, read: call.arguments['isRead']);
+            put(id, read: call.arguments['isRead'] as bool);
           }
           return true;
       }

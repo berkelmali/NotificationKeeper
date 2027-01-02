@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../theme/app_tokens.dart';
 
@@ -21,7 +22,7 @@ Future<T> withProgress<T>(BuildContext context, String label, Future<T> Function
       ),
     ),
   );
-  navigator.push(route);
+  unawaited(navigator.push(route));
   try {
     return await work();
   } finally {

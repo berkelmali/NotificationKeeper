@@ -144,9 +144,19 @@ async function pbkdf2(password, salt, iterations, bits) {
   return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations }, key, bits));
 }
 
-async function decrypt(key, iv, text) {
+async function decrypt(key, iv, text, compressed) {
   const aes = await crypto.subtle.importKey('raw', key, 'AES-CBC', false, ['decrypt']);
-  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-CBC', iv: bytes(iv) }, aes, bytes(text)));
+  const plain = await crypto.subtle.decrypt({ name: 'AES-CBC', iv: bytes(iv) }, aes, bytes(text));
+  return compressed ? unzip(plain) : new TextDecoder().decode(plain);
+}
+
+async function unzip(data) {
+  const gzip = new DecompressionStream('gzip');
+  const writer = gzip.writable.getWriter();
+  // What is wrong with the data is told where it is read.
+  writer.write(new Uint8Array(data)).catch(() => {});
+  writer.close().catch(() => {});
+  return new Response(gzip.readable).text();
 }
 
 // All but the photos and files, which come after the first line and can be large.
@@ -161,10 +171,11 @@ async function firstLine(file) {
 
 async function read(content, password) {
   if (content.startsWith('NKPLAIN1:')) return content.slice(9);
-  const kind = /^NKENC[123]:/.exec(content)?.[0];
+  const kind = /^NKENC[1234]:/.exec(content)?.[0];
   if (!kind) throw t.notBackup;
   if (!password) throw t.needsPassword;
-  if (!crypto.subtle) throw t.oldBrowser;
+  const compressed = kind === 'NKENC4:';
+  if (!crypto.subtle || (compressed && !globalThis.DecompressionStream)) throw t.oldBrowser;
   const parts = content.trim().slice(7).split(':');
   if (kind === 'NKENC1:') {
     const key = new Uint8Array(await crypto.subtle.digest('SHA-256', utf8.encode(password)));
@@ -180,7 +191,7 @@ async function read(content, password) {
   const hmac = await crypto.subtle.importKey('raw', keys.slice(32), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
   const signed = content.slice(0, content.lastIndexOf(':'));
   if (!await crypto.subtle.verify('HMAC', hmac, bytes(mac), utf8.encode(signed))) throw t.wrong;
-  return decrypt(keys.slice(0, 32), iv, text);
+  return decrypt(keys.slice(0, 32), iv, text, compressed);
 }
 
 // --- The archive ---

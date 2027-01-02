@@ -237,7 +237,7 @@ class _VaultLockScreenState extends State<VaultLockScreen>
   /// they came from waits for it, also when the vault locks again meanwhile. Then
   /// it is still open, and not opened once more.
   Future<void> _unlock({Future<void> Function()? first}) async {
-    HapticFeedback.mediumImpact();
+    unawaited(HapticFeedback.mediumImpact());
     _lockoutTicker?.cancel();
     setState(() {
       _locked = false;
@@ -246,9 +246,9 @@ class _VaultLockScreenState extends State<VaultLockScreen>
       _lockoutLeft = null;
     });
     if (!MediaQuery.disableAnimationsOf(context)) {
-      _opening.forward(from: 0).then((_) {
+      unawaited(_opening.forward(from: 0).then((_) {
         if (mounted) setState(() {});
-      });
+      }));
     }
     _lockState.value = false;
     _letGoBack();
@@ -272,7 +272,7 @@ class _VaultLockScreenState extends State<VaultLockScreen>
   Future<void> _onLocked({bool prompt = true}) async {
     if (!mounted) return;
     final vault = context.read<VaultProvider>();
-    _followLockout();
+    unawaited(_followLockout());
     if (!prompt) return;
     if (!vault.hasPin) return _legacyUnlock();
     _promptBiometricIfReady();
@@ -301,7 +301,7 @@ class _VaultLockScreenState extends State<VaultLockScreen>
       if (result == BiometricUnlockResult.invalidated) _biometricSuspended = true;
       if (result == BiometricUnlockResult.lockout) _error = l10n.vaultFingerprintLockedOut;
     });
-    if (result == BiometricUnlockResult.ok) _unlock();
+    if (result == BiometricUnlockResult.ok) unawaited(_unlock());
   }
 
   Future<void> _legacyUnlock() async {
@@ -320,10 +320,10 @@ class _VaultLockScreenState extends State<VaultLockScreen>
       if (mounted) setState(() => _busy = false);
     }
     if (!ok || !mounted) return;
-    _unlock(first: () async {
+    unawaited(_unlock(first: () async {
       await WidgetsBinding.instance.endOfFrame;
       await _offerPinUpgrade();
-    });
+    }));
   }
 
   Future<void> _submitPin(String pin) async {
@@ -347,7 +347,7 @@ class _VaultLockScreenState extends State<VaultLockScreen>
         }
         if (!mounted) return;
         setState(() => _busy = false);
-        _unlock();
+        unawaited(_unlock());
         break;
       case PinCheckResult.wrong:
         setState(() {
@@ -362,7 +362,7 @@ class _VaultLockScreenState extends State<VaultLockScreen>
           _errorSignal++;
           _lockoutLeft = check.retryIn;
         });
-        _followLockout();
+        unawaited(_followLockout());
         break;
     }
   }
@@ -406,12 +406,12 @@ class _VaultLockScreenState extends State<VaultLockScreen>
 
     // Let them in, then ask for a new PIN. Backing out keeps the old one, so
     // the vault is never switched off by accident.
-    _unlock(first: () async {
+    unawaited(_unlock(first: () async {
       final navigator = widget.navigatorKey.currentState;
       if (navigator == null) return;
       final changed = await VaultSetupScreen.open(navigator.context, mode: VaultSetupMode.reset);
       if (changed == true && mounted) _snack(l10n.vaultPinChanged);
-    });
+    }));
   }
 
   Future<void> _offerPinUpgrade() async {

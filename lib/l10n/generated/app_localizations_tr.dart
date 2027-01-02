@@ -1745,7 +1745,8 @@ class AppLocalizationsTr extends AppLocalizations {
   String get captureLogTitle => 'Neden saklanmadı?';
 
   @override
-  String get captureLogSubtitle => 'Son bildirimlere ne olduğu';
+  String get captureLogSubtitle =>
+      'Bağlantı, deneme ve son bildirimlere ne olduğu';
 
   @override
   String get captureLogIntro =>
@@ -2496,4 +2497,56 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get bridgeAppsEmpty =>
       'Henüz saklanan uygulama yok. Önce Uygulamalar sekmesinde birkaçını aç.';
+
+  @override
+  String healthWeek(String percent) {
+    return 'Son 7 günde bağlantı: $percent';
+  }
+
+  @override
+  String healthSince(String date, String percent) {
+    return '$date tarihinden beri bağlantı: $percent';
+  }
+
+  @override
+  String get healthNoGaps => 'Kesinti yok. Android hep iletti.';
+
+  @override
+  String get healthGaps =>
+      'Kesintiler, en yenisi üstte. Sonrasında hâlâ bildirim çekmecesinde duranlar o zaman saklandı.';
+
+  @override
+  String healthGapNow(String from) {
+    return '$from – şimdi';
+  }
+
+  @override
+  String healthMoreGaps(int count) {
+    return 've daha eski $count kesinti';
+  }
+
+  @override
+  String healthHoursMinutes(int hours, int minutes) {
+    return '$hours sa $minutes dk';
+  }
+
+  @override
+  String get selfTestAction => 'Deneme bildirimi gönder';
+
+  @override
+  String selfTestArrived(String seconds) {
+    return '$seconds sn sonra ulaştı: Android bu uygulamaya bildirim iletiyor.';
+  }
+
+  @override
+  String get selfTestLost =>
+      'Ulaşmadı: Android bu uygulamaya bildirim iletmiyor.';
+
+  @override
+  String get selfTestNoAccess =>
+      'Bildirim erişimi kapalı, bu yüzden uygulamaya hiçbir şey ulaşmıyor.';
+
+  @override
+  String get selfTestNotAllowed =>
+      'Bu uygulamanın bildirim göstermesine izin verilmemiş, bu yüzden kendine deneme gönderemiyor. Diğer uygulamaların bildirimleri yine de saklanır.';
 }

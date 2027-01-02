@@ -7,7 +7,9 @@ import com.example.notification_keeper.data.database.AppDatabase
 import com.example.notification_keeper.service.CodeExtractor
 import com.example.notification_keeper.rules.Planner
 import com.example.notification_keeper.service.CodeTraces
+import com.example.notification_keeper.service.ListenerHealth
 import com.example.notification_keeper.service.NotificationEvents
+import com.example.notification_keeper.service.NotificationListener
 import com.example.notification_keeper.service.ShownAlerts
 import com.example.notification_keeper.service.TextFolding
 import com.example.notification_keeper.widget.CodeWidgetProvider
@@ -141,6 +143,7 @@ class CodeShredWorker(appContext: Context, workerParams: WorkerParameters) :
 
     override suspend fun doWork(): Result {
         return try {
+            ListenerHealth.note(applicationContext, NotificationListener.connected)
             CodeShredder.shredExpired(applicationContext)
             // What was deleted while somebody was reading.
             AppDatabase.emptyLog(applicationContext)

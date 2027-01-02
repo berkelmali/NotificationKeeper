@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -143,7 +144,7 @@ class SettingsScreen extends StatelessWidget {
                             value: settings.instantAlertsEnabled,
                             onChanged: (value) async {
                               await settings.setInstantAlertsEnabled(value);
-                              repo.setInstantAlertsEnabled(value);
+                              unawaited(repo.setInstantAlertsEnabled(value));
                               // Switched on: Android has to agree before any alert shows.
                               if (value) await settings.askForAlertPermission();
                             },
@@ -230,14 +231,14 @@ class SettingsScreen extends StatelessWidget {
                                   },
                                 );
                                 if (time != null) {
-                                  settings.setQuietHoursStart(time);
-                                  repo.setQuietHours(
+                                  unawaited(settings.setQuietHoursStart(time));
+                                  unawaited(repo.setQuietHours(
                                     settings.quietHoursEnabled,
                                     time.hour,
                                     time.minute,
                                     settings.quietHoursEnd.hour,
                                     settings.quietHoursEnd.minute,
-                                  );
+                                  ));
                                 }
                               },
                             ),
@@ -276,14 +277,14 @@ class SettingsScreen extends StatelessWidget {
                                   },
                                 );
                                 if (time != null) {
-                                  settings.setQuietHoursEnd(time);
-                                  repo.setQuietHours(
+                                  unawaited(settings.setQuietHoursEnd(time));
+                                  unawaited(repo.setQuietHours(
                                     settings.quietHoursEnabled,
                                     settings.quietHoursStart.hour,
                                     settings.quietHoursStart.minute,
                                     time.hour,
                                     time.minute,
-                                  );
+                                  ));
                                 }
                               },
                             ),
@@ -537,7 +538,7 @@ class SettingsScreen extends StatelessWidget {
               final success = await repo.deleteAllNotifications();
               if (context.mounted) {
                 if (success) {
-                  context.read<NotificationProvider>().arrangeChats(const ChatBook());
+                  unawaited(context.read<NotificationProvider>().arrangeChats(const ChatBook()));
                   _reloadArchive(context);
                 }
                 ScaffoldMessenger.of(
@@ -560,7 +561,7 @@ class SettingsScreen extends StatelessWidget {
     var withFiles = kept.count > 0;
     if (!context.mounted) return;
 
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: context.colors.surfaceContainerHigh,
@@ -632,7 +633,7 @@ class SettingsScreen extends StatelessWidget {
           ),
         ],
       ),
-    );
+    ));
   }
 
   /// New feature: restore from a previously created backup file.
@@ -645,7 +646,7 @@ class SettingsScreen extends StatelessWidget {
     if (!context.mounted) return;
     final passphraseController = TextEditingController();
 
-    showDialog(
+    unawaited(showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: context.colors.surfaceContainerHigh,
@@ -694,10 +695,10 @@ class SettingsScreen extends StatelessWidget {
               if (context.mounted) {
                 if (restoreResult.isSuccess) {
                   final archive = context.read<NotificationProvider>();
-                  archive.arrangeChats(archive.book.plus(restoreResult.chats));
+                  unawaited(archive.arrangeChats(archive.book.plus(restoreResult.chats)));
                   _reloadArchive(context);
                   // The backup switched its kept apps back on.
-                  context.read<AppListProvider>().fetchApps();
+                  unawaited(context.read<AppListProvider>().fetchApps());
                 }
                 final hasPin = context.read<VaultProvider>().hasPin;
                 final offerVault = restoreResult.hiddenApps.isNotEmpty && !hasPin;
@@ -717,7 +718,7 @@ class SettingsScreen extends StatelessWidget {
           ),
         ],
       ),
-    );
+    ));
   }
 
   Future<void> _forgetPickedFile() async {

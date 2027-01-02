@@ -519,7 +519,7 @@
   "remindPick": "Zaman seç",
   "filterReminders": "Hatırlatmalar",
   "captureLogTitle": "Neden saklanmadı?",
-  "captureLogSubtitle": "Son bildirimlere ne olduğu",
+  "captureLogSubtitle": "Bağlantı, deneme ve son bildirimlere ne olduğu",
   "captureLogIntro": "Bu uygulamaya bildirilen son 200 bildirim, metinleri olmadan. Kaydedilmez, uygulama yeniden başlayınca sıfırlanır. Burada da olmayan bir bildirim uygulamaya hiç ulaşmamıştır.",
   "captureLogEmpty": "Uygulama başladığından beri bir şey gelmedi.",
   "captureKept": "Saklandı",
@@ -723,5 +723,17 @@
   "bridgeStartAgain": "Baştan başla",
   "bridgeSave": "Kaydet",
   "bridgeCodeIncomplete": "6 hanenin hepsini gir",
-  "bridgeAppsEmpty": "Henüz saklanan uygulama yok. Önce Uygulamalar sekmesinde birkaçını aç."
+  "bridgeAppsEmpty": "Henüz saklanan uygulama yok. Önce Uygulamalar sekmesinde birkaçını aç.",
+  "healthWeek": "Son 7 günde bağlantı: {percent}",
+  "healthSince": "{date} tarihinden beri bağlantı: {percent}",
+  "healthNoGaps": "Kesinti yok. Android hep iletti.",
+  "healthGaps": "Kesintiler, en yenisi üstte. Sonrasında hâlâ bildirim çekmecesinde duranlar o zaman saklandı.",
+  "healthGapNow": "{from} – şimdi",
+  "healthMoreGaps": "ve daha eski {count} kesinti",
+  "healthHoursMinutes": "{hours} sa {minutes} dk",
+  "selfTestAction": "Deneme bildirimi gönder",
+  "selfTestArrived": "{seconds} sn sonra ulaştı: Android bu uygulamaya bildirim iletiyor.",
+  "selfTestLost": "Ulaşmadı: Android bu uygulamaya bildirim iletmiyor.",
+  "selfTestNoAccess": "Bildirim erişimi kapalı, bu yüzden uygulamaya hiçbir şey ulaşmıyor.",
+  "selfTestNotAllowed": "Bu uygulamanın bildirim göstermesine izin verilmemiş, bu yüzden kendine deneme gönderemiyor. Diğer uygulamaların bildirimleri yine de saklanır."
 }

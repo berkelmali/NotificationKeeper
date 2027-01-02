@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -301,7 +302,7 @@ class _NoisePopScreenState extends State<NoisePopScreen> with SingleTickerProvid
   }
 
   Future<void> _turnDown(String packageName) async {
-    HapticFeedback.selectionClick();
+    unawaited(HapticFeedback.selectionClick());
     await _repository.openAppNotificationSettings(packageName);
   }
 

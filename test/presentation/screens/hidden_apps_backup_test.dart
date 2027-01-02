@@ -109,7 +109,7 @@ void main() {
     messenger.setMockMethodCallHandler(tools, (call) async {
       if (call.method == 'hiddenApps') return hidden;
       if (call.method == 'setHiddenApps') {
-        hidden = [...call.arguments['packages'] as List];
+        hidden = [...(call.arguments['packages'] as List).cast<String>()];
         return true;
       }
       return null;

@@ -88,6 +88,11 @@ android {
         packaging { jniLibs { excludes += "lib/x86_64/**" } }
     }
 
+    // Nearly all of the APK is native libraries, for two kinds of processor.
+    // Compressed, the download is half as large. Android unpacks the one kind the
+    // phone needs, so installed it takes no more than both did unpacked.
+    packaging { jniLibs { useLegacyPackaging = true } }
+
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")
@@ -132,6 +137,7 @@ dependencies {
     // upgrades, real notifications for the listener.
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.16.1")
+    testImplementation("androidx.work:work-testing:2.9.1")
 
     // The few things only a phone has, such as its Keystore (android/app/src/androidTest)
     androidTestImplementation("androidx.test:runner:1.6.2")

@@ -51,6 +51,9 @@
     <string name="shortcut_gallery">Galeri</string>
     <!-- The automatic backup -->
     <string name="backup_channel">Yedek</string>
+    <string name="self_test_channel">Deneme</string>
+    <string name="self_test_title">Deneme bildirimi</string>
+    <string name="self_test_body">Bu uygulamaya gidiyor, birazdan kaybolur.</string>
     <string name="backup_failed_title">Otomatik yedek alınamadı</string>
     <string name="backup_failed_body">Klasöre yazılamadı. Yeniden seçmek için dokun.</string>
     <!-- The Device Bridge: what a paired phone sent -->
