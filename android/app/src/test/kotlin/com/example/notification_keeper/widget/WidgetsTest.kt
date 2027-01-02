@@ -1,5 +1,6 @@
 package com.example.notification_keeper.widget
 
+import android.app.Application
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.appwidget.AppWidgetProviderInfo
@@ -34,8 +35,13 @@ class WidgetsTest {
     @After
     fun stop() = AppDatabase.forget()
 
-    private fun place(id: Int, widget: Class<out AppWidgetProvider>) =
+    private fun place(id: Int, widget: Class<out AppWidgetProvider>) {
+        // Android brings an update to the widget it is for. Robolectric brings it to
+        // both, and the other one would draw itself in this one's place.
+        shadowOf(context as Application).registeredReceivers.map { it.broadcastReceiver }
+            .filter { it is AppWidgetProvider && it.javaClass != widget }.forEach(context::unregisterReceiver)
         shadowOf(manager).addBoundWidget(id, AppWidgetProviderInfo().apply { provider = ComponentName(context, widget) })
+    }
 
     private fun keep(title: String, text: String, app: String = "com.whatsapp", code: String? = null) = runBlocking {
         AppDatabase.getDatabase(context).notificationDao().insert(
@@ -51,9 +57,9 @@ class WidgetsTest {
     private fun vault(on: Boolean) = context.getSharedPreferences("notification_keeper_prefs", Context.MODE_PRIVATE).edit()
         .putBoolean(NotificationWidgetProvider.PREF_VAULT_ON, on).commit()
 
-    /** They are drawn in the background, the first after the database was opened: waits until [what] is so. */
+    /** They are drawn in the background: waits until [what] is so. */
     private fun until(seen: () -> Any?, what: Any?) {
-        repeat(1_200) {
+        repeat(400) {
             shadowOf(Looper.getMainLooper()).idle()
             if (runCatching(seen).getOrNull() == what) return
             Thread.sleep(25)
