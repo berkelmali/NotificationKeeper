@@ -117,6 +117,19 @@ class MediaBackupTest {
     }
 
     @Test
+    fun `the files of a backup from before its text was compressed come back too`() {
+        fill()
+        val items = items()
+        write("parola")
+        // They are locked and sealed as they were: only the text changed, and its name.
+        val bytes = backup.readBytes()
+        backup.writeBytes("NKENC3".toByteArray() + bytes.copyOfRange(6, bytes.size))
+        startOver()
+        assertEquals(6, restore(items, "parola").added)
+        checkAll()
+    }
+
+    @Test
     fun `without the files it is the backup it always was, and with them its first line is`() {
         fill()
         write(null, withFiles = false)

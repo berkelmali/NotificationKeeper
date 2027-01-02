@@ -11,6 +11,29 @@ class CaptureLogEntry {
   const CaptureLogEntry({required this.at, required this.packageName, required this.outcome});
 }
 
+/// For how much of the last week Android delivered notifications to the app.
+class ListenerWeek {
+  /// Whether it does so now.
+  final bool connected;
+
+  /// From when this counts: a week ago, or when it was first looked at.
+  final DateTime from;
+
+  /// Of the time the phone was on, from 0 to 1.
+  final double upFor;
+
+  /// When nothing was delivered, the latest first. The last one goes on while
+  /// it is not [connected].
+  final List<({DateTime from, DateTime to})> gaps;
+
+  const ListenerWeek({required this.connected, required this.from, required this.upFor, this.gaps = const []});
+}
+
+/// What became of a notification the app sent itself.
+enum SelfTestOutcome { arrived, lost, noAccess, notAllowed }
+
+typedef SelfTest = ({SelfTestOutcome outcome, Duration? took});
+
 /// The automatic backup, as it is set up.
 class AutoBackup {
   final bool on;
@@ -158,6 +181,35 @@ class ToolsRepository {
               outcome: entry['outcome'] as String,
             ),
       ];
+
+  /// How well Android has been delivering. Null where the phone cannot say.
+  Future<ListenerWeek?> listenerWeek() async {
+    final week = await _ask<Map<Object?, Object?>>('listenerWeek');
+    if (week == null) return null;
+    DateTime at(Object? ms) => DateTime.fromMillisecondsSinceEpoch(ms as int);
+    return ListenerWeek(
+      connected: week['connected'] as bool,
+      from: at(week['from']),
+      upFor: week['upFor'] as double,
+      gaps: [for (final gap in (week['gaps'] as List<Object?>).cast<List<Object?>>()) (from: at(gap[0]), to: at(gap[1]))],
+    );
+  }
+
+  /// Sends a notification through Android to the app itself, and waits for it.
+  Future<SelfTest?> selfTest() async {
+    final result = await _ask<Map<Object?, Object?>>('selfTest');
+    if (result == null) return null;
+    final took = result['tookMs'] as int?;
+    return (
+      outcome: switch (result['outcome']) {
+        'ARRIVED' => SelfTestOutcome.arrived,
+        'NO_ACCESS' => SelfTestOutcome.noAccess,
+        'NOT_ALLOWED' => SelfTestOutcome.notAllowed,
+        _ => SelfTestOutcome.lost,
+      },
+      took: took == null ? null : Duration(milliseconds: took),
+    );
+  }
 
   // --- Codes, answers, colours ---
 

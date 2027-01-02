@@ -1833,7 +1833,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get captureLogTitle => 'Why was it not kept?';
 
   @override
-  String get captureLogSubtitle => 'What became of the last notifications';
+  String get captureLogSubtitle =>
+      'The connection, a test, and what became of the last notifications';
 
   @override
   String get captureLogIntro =>
@@ -2643,4 +2644,62 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get bridgeAppsEmpty =>
       'No app is kept yet. Switch some on in the Apps tab first.';
+
+  @override
+  String healthWeek(String percent) {
+    return 'Connection over the last 7 days: $percent';
+  }
+
+  @override
+  String healthSince(String date, String percent) {
+    return 'Connection since $date: $percent';
+  }
+
+  @override
+  String get healthNoGaps => 'No interruptions. Android delivered all along.';
+
+  @override
+  String get healthGaps =>
+      'Interrupted, the latest first. What was still in the shade afterwards was kept then.';
+
+  @override
+  String healthGapNow(String from) {
+    return '$from – now';
+  }
+
+  @override
+  String healthMoreGaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'and $count earlier ones',
+      one: 'and 1 earlier one',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String healthHoursMinutes(int hours, int minutes) {
+    return '$hours h $minutes min';
+  }
+
+  @override
+  String get selfTestAction => 'Send a test notification';
+
+  @override
+  String selfTestArrived(String seconds) {
+    return 'It arrived after $seconds s: Android delivers notifications to this app.';
+  }
+
+  @override
+  String get selfTestLost =>
+      'It did not arrive: Android is not delivering notifications to this app.';
+
+  @override
+  String get selfTestNoAccess =>
+      'Notification access is off, so nothing reaches this app.';
+
+  @override
+  String get selfTestNotAllowed =>
+      'This app is not allowed to show notifications, so it cannot send itself one. Those of other apps are kept all the same.';
 }

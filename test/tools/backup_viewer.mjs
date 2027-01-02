@@ -32,7 +32,7 @@ vm.runInNewContext(script, {
     documentElement: {}, forms: [form], addEventListener() {},
   },
   navigator: { language: 'en-US', userAgent: '' }, location: { protocol: 'file:' }, matchMedia: () => ({ matches: false }),
-  crypto: webcrypto, atob, TextEncoder, TextDecoder, Option: class {}, setTimeout() {},
+  crypto: webcrypto, atob, TextEncoder, TextDecoder, DecompressionStream, Response, Option: class {}, setTimeout() {},
   Blob: class { constructor(parts) { saved.push(parts.join('')); } }, URL: { createObjectURL: () => '' },
 });
 

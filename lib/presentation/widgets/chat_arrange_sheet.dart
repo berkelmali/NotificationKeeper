@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../domain/models/conversation.dart';
@@ -37,7 +38,7 @@ class ChatArrangeSheet extends StatelessWidget {
       builder: (_) => _RenameDialog(chat: chat),
     );
     if (name == null) return;
-    provider.arrangeChats(provider.book.named(chat.key, name.trim() == chat.title ? '' : name));
+    unawaited(provider.arrangeChats(provider.book.named(chat.key, name.trim() == chat.title ? '' : name)));
   }
 
   Future<void> _merge(NotificationProvider provider, AppLocalizations l10n) async {
@@ -46,7 +47,7 @@ class ChatArrangeSheet extends StatelessWidget {
     );
     if (other == null) return;
     final before = provider.book;
-    provider.arrangeChats(before.merged(chat.key, other.key));
+    unawaited(provider.arrangeChats(before.merged(chat.key, other.key)));
     showUndo(
       _messenger,
       l10n.chatMerged(other.name, chat.name),

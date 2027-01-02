@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -99,7 +100,7 @@ class _AppPickerScreenState extends State<AppPickerScreen> {
   Future<void> _keep() async {
     final appList = context.read<AppListProvider>();
     final settings = context.read<SettingsProvider>();
-    HapticFeedback.mediumImpact();
+    unawaited(HapticFeedback.mediumImpact());
     setState(() => _saving = true);
     await appList.monitorApps(_selected);
     await settings.setAppPickerDone(true);

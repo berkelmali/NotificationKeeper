@@ -143,7 +143,7 @@ class _BridgeScreenState extends State<BridgeScreen> {
       if (!mounted || asked != _asked) return false;
       final paired = state.stage == BridgeStage.paired;
       final arrived = paired && (_state?.stage.isUnderWay ?? false);
-      if (arrived) HapticFeedback.mediumImpact();
+      if (arrived) unawaited(HapticFeedback.mediumImpact());
       setState(() {
         _state = state;
         _offline = false;

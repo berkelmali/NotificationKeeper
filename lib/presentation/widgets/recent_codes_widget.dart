@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -141,7 +142,7 @@ class _CodeChipState extends State<_CodeChip> {
 
   Future<void> _copy() async {
     await SensitiveClipboard.copy(widget.code);
-    HapticFeedback.selectionClick();
+    unawaited(HapticFeedback.selectionClick());
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()

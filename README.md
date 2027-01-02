@@ -8,7 +8,7 @@
 *Built with Flutter, Kotlin, Room DB and Material 3.*
 
 [![CI](https://github.com/berkelmali/NotificationKeeper/actions/workflows/ci.yml/badge.svg)](https://github.com/berkelmali/NotificationKeeper/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-2.9.1-6366F1)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.9.2-6366F1)](CHANGELOG.md)
 [![GitHub License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Dart SDK](https://img.shields.io/badge/Dart%20SDK-%5E3.10.7-02569B?logo=dart)](https://dart.dev)
 [![Kotlin](https://img.shields.io/badge/Kotlin-Android-7F52FF?logo=kotlin)](https://kotlinlang.org)
@@ -125,6 +125,7 @@ Four tabs, each answering one question:
 - **Digest**: What rules hold back is told about together, at the times you choose, instead of one sound at a time.
 - **Remind Me**: Any notification can come back in half an hour, tonight, tomorrow or at a time you pick, and once more an hour later with one tap. No exact-alarm permission: it can be up to ten minutes late, or an hour while the phone lies untouched and sleeps deeply. While Android blocks the app's notifications, reminders and the digest wait instead of getting lost, and the app says so.
 - **Why Was It Not Kept?**: What became of the last 200 notifications: kept, app switched off, paused, a progress bar, a group header… Without their texts, in memory only. One that is not even listed there never reached the app.
+- **Does It Work?**: Above that list, for how much of the last 7 days Android delivered notifications, and when it did not: a phone that stops the app in the background leaves a gap there. Time the phone was off does not count. *Send a test notification* sends one through Android to the app itself and says whether, and how fast, it arrived. It is not kept and makes no sound.
 
 ### 🧹 8. Automated Data Hygiene & Retention
 - **WorkManager Auto-Cleanup**: Set automated background retention policies (Keep Forever, 3, 7, 30, or 90 days).
@@ -256,7 +257,7 @@ flowchart TD
 ## 🔒 Security & Privacy-First Architecture
 
 1. **Offline Unless You Pair a Phone**: Without the [Device Bridge](supabase/README.md) the app connects to nothing; a build without a server configured cannot. With it, notifications go to your other phone encrypted end to end (AES-256-GCM, keys agreed between the two phones). Its [permissions](supabase/README.md#what-the-app-asks-android-for) for SMS and calls are asked for only when you use it. No tracking SDKs, no analytics endpoints, no third-party ads. Android's own cloud backup of apps, which is on unless an app says otherwise, leaves the archive out; moving straight from one phone to another takes it along (Android 12 and later).
-2. **Encrypted Backups**: Backup files (`.nkbackup`) can be encrypted with AES-256-CBC under keys derived with **PBKDF2-HMAC-SHA256 (120,000 iterations, random 16-byte salt)**, plus a randomly generated IV per backup, and authenticated with **HMAC-SHA256 over the whole file (encrypt-then-MAC)**, checked in constant time before anything is decrypted. The salt and iteration count travel in the file (inside the MAC), so the cost can be raised later without stranding existing backups — and files written by older versions (2.0.0 without a MAC, unsalted SHA-256 before that) still restore.
+2. **Encrypted Backups**: Backup files (`.nkbackup`) can be encrypted with AES-256-CBC under keys derived with **PBKDF2-HMAC-SHA256 (120,000 iterations, random 16-byte salt)**, plus a randomly generated IV per backup, and authenticated with **HMAC-SHA256 over the whole file (encrypt-then-MAC)**, checked in constant time before anything is decrypted. The text is compressed before it is encrypted. The salt and iteration count travel in the file (inside the MAC), so the cost can be raised later without stranding existing backups — and files written by older versions (uncompressed up to 2.9.1, without a MAC in 2.0.0, unsalted SHA-256 before that) still restore. An encrypted backup from 2.9.2 or later needs 2.9.2 or later to be restored.
 3. **Vault**: A PIN of its own (salted PBKDF2-HMAC-SHA256, persisted attempt limit), with fingerprint unlock through `BiometricPrompt` and a `CryptoObject` over an Android Keystore key that is invalidated whenever a biometric is enrolled — only the fingers that were on the phone when fingerprint unlock was switched on can open it until the PIN is entered again. Re-locks after 30 seconds in the background, or as soon or late as chosen.
 4. **Sandboxed Media**: Kept photos are stored in `context.filesDir/notification_images/`, videos, voice messages and documents in `context.filesDir/notification_files/` — isolated from the public gallery and invisible to other apps. The chat app's folder is only read through the access Android's folder picker grants, which can be taken back at any time.
 5. **Ephemeral Secrets**: With the [Code Shredder](#-13-code-shredder--ephemeral-verification-codes) enabled, captured verification codes are destroyed in place once they expire, so an old archive stops being a liability. Nothing of them is left in the app's alerts, its memory of what it has seen, or the database's log.
@@ -283,7 +284,6 @@ flowchart TD
 - **Parcels and spending are read from texts.** A carrier or a bank that words it differently is missed, and a payment nobody wrote about is not in the total.
 - **The automatic backup's password is not stored, but what is derived from it is**, wrapped by an Android Keystore key, since a backup made while nobody is there has to be encrypted with something.
 - Backups made **without a passphrase** carry no integrity check — anyone can read and change them. Set a passphrase for a file that will leave the phone.
-- The **workers and the widget have no automated tests**; they are covered by manual device testing only. The listener, the database upgrades and the logic around them do (see [Testing](#-testing)).
 
 ---
 
@@ -366,6 +366,8 @@ NotificationKeeper/
 │       │   │   ├── rules/Rule.kt                       # What the user wants done with which notifications
 │       │   │   ├── rules/Planner.kt                    # Digests and reminders, one alarm for whatever is next
 │       │   │   ├── service/CaptureLog.kt               # What became of the last notifications, in memory
+│       │   │   ├── service/ListenerHealth.kt           # For how much of the week Android delivered
+│       │   │   ├── service/SelfTest.kt                 # A notification the app sends itself
 │       │   │   ├── service/TitleOnly.kt                # What is left of a notification kept by title alone
 │       │   │   ├── service/HiddenApps.kt               # Apps that are shown nowhere without the PIN
 │       │   │   ├── service/CodeTraces.kt               # What else is left of a destroyed code
@@ -448,7 +450,7 @@ flutter test
 Test suite includes:
 - **`notification_model_test.dart`**: Model deserialization, copyWith, tags, OTP flags, plus the Recall Radar / Code Shredder columns (including rows written before the v7 migration), and what counts as a link.
 - **`notification_provider_test.dart`**: Archive filtering, the `recalled` filter mode, the guarantee that the shred pass runs *before* the archive is read — and never blocks it if it fails — that an older reload finishing last never hides what just arrived, that the app chips put the busiest apps first, and that chats stay as they were arranged after a restart.
-- **`backup_service_test.dart`**: AES-256 round-trip, per-backup random salt and IV, the MAC refusing a file with one changed character in its salt, IV, ciphertext or MAC (and a lowered iteration count), the iteration-count cap, restoring 2.0.0 (`NKENC2`) and legacy (pre-PBKDF2) backups, invalid passphrase rejection, a backup written by Android on its own (`test/fixtures`), skipped duplicates, corruption handling, and the Settings choices and chat names a backup carries (backups made before 2.0.4 carry only the keywords and cleanup).
+- **`backup_service_test.dart`**: AES-256 round-trip, per-backup random salt and IV, the MAC refusing a file with one changed character in its salt, IV, ciphertext or MAC (and a lowered iteration count), the iteration-count cap, restoring 2.9.1 (`NKENC3`), 2.0.0 (`NKENC2`) and legacy (pre-PBKDF2) backups, invalid passphrase rejection, a backup written by Android on its own (`test/fixtures`), skipped duplicates, corruption handling, and the Settings choices and chat names a backup carries (backups made before 2.0.4 carry only the keywords and cleanup).
 - **`settings_provider_test.dart`**: SharedPreferences persistence for retention days, keyword radar, biometric flags, and the code-shred window; when the app asks Android for notification permission (once at first start, again when alerts are switched on, never while they are off) and when it says alerts are blocked; taking on a restored backup, in Settings and on the native side, with a keyword added afterwards joining the restored ones.
 - **`app_info_model_test.dart`** / **`stats_model_test.dart`**: App preferences, pauses, and the statistics aggregates (including a given day's count, for today versus yesterday).
 - **`conversation_test.dart`**: What counts as a message (group summaries never do), grouping by app and chat name — with "(2 messages)" counters stripped in any common language, but no other number in a name — a group read as one chat whoever wrote last, a name with a colon left alone, and chats sorted by their latest message.
@@ -472,6 +474,7 @@ Test suite includes:
 - **`noise_pop_screen_test.dart`**: Pop the noise — which apps become bubbles and how big, scoring, the summary and its "turn down" button, playing again, and that the game stops asking for frames once it is over.
 - **`animated_counter_test.dart`** / **`app_navigation_bar_test.dart`**: Counting up, reduced motion, same-width digits; the four tabs, the unread badge (capped at 99+), the selected tab announced to screen readers, and an indicator that stops sliding when animations are removed.
 - **`tab_stack_test.dart`**: What moves in a tab stands still while another one is on show.
+- **`listener_health_card_test.dart`**: The connection over the last week is never rounded up, gaps are told with their length, no week is claimed before there was one, and every way a test notification can end says what it means.
 - **`listener_status_provider_test.dart`**: Nothing happens while Android delivers; a dropped listener is bound again; the warning shows only when that did not help, clears as soon as Android binds, and stays away while notification access is off.
 - **`accessibility_test.dart`**: The design audit — Chats, a chat with a deleted message, Notifications, Apps, Statistics, Settings, the notifications-not-arriving banner, and a group with an emoji, a deletion and a photo, each rendered in the dark and the light theme in Turkish with realistic data, against Flutter's text-contrast (WCAG AA), 48 dp touch-target and tap-label guidelines.
 - **`privacy_test.dart`**: Hidden apps are nowhere until they are asked for and gone again at once, also one that was deleted and brought back; the automatic backup wants a long enough password twice, and tells no folder picked from one that cannot be written to; a link nothing opens is copied; this month's spending next to last month's.
@@ -517,13 +520,15 @@ The Kotlin code extractor, keyword matcher, code shredder masking, alert plan, c
 - **`MediaBackupTest.kt`**: Photos and files come back on another phone, with a password and without; one that was changed is left out alone, a file cut off gives what was written, those of another backup are refused, and a name in a backup cannot lead out of the app's folder.
 - **`TitleOnlyTest.kt`** / **`RetentionTest.kt`**: Of an app kept by title alone no text, photo, file or code is stored, and a chat's messages are still told apart; an app's own time counts before the general one, and what is starred or to be reminded of stays.
 - **`ArchiveWatchTest.kt`** / **`ScreenGuardTest.kt`**: Everything that can change about a row is noticed, once; screenshots are blocked by the switch, and before Android 13 by the vault as well.
+- **`ListenerHealthTest.kt`** / **`SelfTestTest.kt`**: What counts as an interruption — a stopped app, a dropped listener, not a restart or the night the phone was off — over a clock that is put back too; the test notification arrives by the listener, is not kept and does not stay.
+- **`WorkersTest.kt`** / **`WidgetsTest.kt`**: The daily cleanup, the code shredder and the clipboard as WorkManager runs them; the widgets as they look on the home screen, without hidden apps, behind the vault, and with a code that is copied but never shown.
 - **`AppDatabaseUpgradeTest.kt`**: Archives made by the first version and by version 7 come through every upgrade in a real SQLite with nothing lost, and end up like a new one.
 
 `flutter analyze` is clean — zero infos, warnings or errors.
 
 **Continuous integration** ([`ci.yml`](.github/workflows/ci.yml)) runs on every pull request and every push to `main`: `flutter analyze`, `flutter test`, a check that the checked-in translations match `flutter gen-l10n`, and the Kotlin unit tests.
 
-> The workers and the widget have no automated tests; they are tried on an emulator before a release.
+> The automated tests run without a phone. What only Android itself does, such as when it starts a worker or draws a widget, is tried on an emulator before a release.
 
 ---
 

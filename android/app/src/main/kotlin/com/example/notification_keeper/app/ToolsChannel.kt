@@ -19,7 +19,9 @@ import com.example.notification_keeper.media.KeptFiles
 import com.example.notification_keeper.rules.Planner
 import com.example.notification_keeper.service.CaptureLog
 import com.example.notification_keeper.service.HiddenApps
+import com.example.notification_keeper.service.ListenerHealth
 import com.example.notification_keeper.service.NotificationListener
+import com.example.notification_keeper.service.SelfTest
 import com.example.notification_keeper.widget.NotificationWidgetProvider
 import com.example.notification_keeper.worker.ClipboardClearWorker
 import com.example.notification_keeper.worker.CodeShredder
@@ -137,6 +139,15 @@ class ToolsChannel(private val activity: MainActivity, private val scope: Corout
             "captureLog" -> result.success(
                 CaptureLog.entries().map { mapOf("at" to it.at, "packageName" to it.packageName, "outcome" to it.outcome.name) }
             )
+            "listenerWeek" -> answer(result) {
+                val connected = NotificationListener.connected
+                val week = ListenerHealth.week(context, connected)
+                mapOf(
+                    "connected" to connected, "from" to week.from, "upFor" to week.upFor,
+                    "gaps" to week.gaps.map { listOf(it.first, it.last) },
+                )
+            }
+            "selfTest" -> answer(result) { SelfTest.run(context).let { mapOf("outcome" to it.outcome.name, "tookMs" to it.tookMs) } }
             // --- Codes, answers, colours ---
             "shredAllCodes" -> answer(result) {
                 val shown = call.argument<Boolean>("withHidden") == true

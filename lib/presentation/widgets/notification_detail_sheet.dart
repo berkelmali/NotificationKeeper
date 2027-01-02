@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -323,7 +324,7 @@ class NotificationDetailSheet extends StatelessWidget {
                           ),
                         );
                         if (tag != null && context.mounted) {
-                          Provider.of<NotificationProvider>(context, listen: false).addTag(n.id, tag);
+                          unawaited(Provider.of<NotificationProvider>(context, listen: false).addTag(n.id, tag));
                         }
                       },
                       onRemoveTag: (tag) =>

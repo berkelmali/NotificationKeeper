@@ -146,7 +146,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver, Si
     if (enabled) _startLiveUpdates();
     // Access on is not the same as notifications arriving: make sure Android
     // is actually delivering (and ask it to, if it stopped).
-    if (enabled && mounted) context.read<ListenerStatusProvider>().check();
+    if (enabled && mounted) unawaited(context.read<ListenerStatusProvider>().check());
     if (mounted) {
       // Given back: what was kept since went unheard here.
       final back = enabled && !_hasPermission && _firstLoad != null;
@@ -157,7 +157,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver, Si
       if (enabled) {
         _loadOnce();
         if (back) _refreshData();
-        _openRequested();
+        unawaited(_openRequested());
       }
     }
     return enabled;
@@ -194,10 +194,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver, Si
     final chat = archive.chatWith(id);
     final navigator = Navigator.of(context);
     if (chat != null) {
-      navigator.pushAndRemoveUntil(ConversationScreen.route(chat, messageId: id), (route) => route.isFirst);
+      unawaited(navigator.pushAndRemoveUntil(ConversationScreen.route(chat, messageId: id), (route) => route.isFirst));
     } else {
       navigator.popUntil((route) => route.isFirst);
-      NotificationDetailSheet.show(context, notification);
+      unawaited(NotificationDetailSheet.show(context, notification));
     }
   }
 

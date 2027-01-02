@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../data/services/sensitive_clipboard.dart';
@@ -12,7 +13,7 @@ class CodeChip extends StatelessWidget {
   Future<void> _copy(BuildContext context) async {
     final l10n = AppLocalizations.of(context)!;
     final messenger = ScaffoldMessenger.of(context);
-    HapticFeedback.selectionClick();
+    unawaited(HapticFeedback.selectionClick());
     await SensitiveClipboard.copy(code);
     messenger
       ..hideCurrentSnackBar()

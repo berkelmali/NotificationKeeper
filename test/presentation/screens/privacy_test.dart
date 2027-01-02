@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -117,7 +118,7 @@ void main() {
       expect(provider.conversations, hasLength(2));
       provider.filterByApp('com.secret');
       // Without waiting for anything: the app is being left.
-      provider.showHidden(false);
+      unawaited(provider.showHidden(false));
       expect(provider.allNotifications.map((n) => n.id), [1]);
       expect(provider.selectedApp, isNull);
       expect(provider.notifications, hasLength(1));
@@ -127,7 +128,7 @@ void main() {
       final provider = await archive();
       await provider.showHidden(true);
       provider.deleteWithUndo(2);
-      provider.showHidden(false);
+      unawaited(provider.showHidden(false));
       expect(provider.undoDelete(2), isTrue);
       expect(provider.allNotifications.map((n) => n.id), [1]);
     });

@@ -7,8 +7,10 @@ import '../providers/app_registry.dart';
 import '../providers/notification_provider.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/app_icon_widget.dart';
+import '../widgets/listener_health_card.dart';
 
-/// "Why is this one not here?": what became of the last notifications.
+/// "Why is this one not here?": whether Android delivers at all, and what
+/// became of the last notifications.
 class CaptureLogScreen extends StatefulWidget {
   const CaptureLogScreen({super.key});
 
@@ -22,6 +24,9 @@ class CaptureLogScreen extends StatefulWidget {
 class _CaptureLogScreenState extends State<CaptureLogScreen> {
   List<CaptureLogEntry>? _entries;
 
+  /// Pulling down looks at the connection again too.
+  int _loads = 0;
+
   @override
   void initState() {
     super.initState();
@@ -32,7 +37,10 @@ class _CaptureLogScreenState extends State<CaptureLogScreen> {
     final entries = await const ToolsRepository().captureLog();
     if (!mounted) return;
     final archive = context.read<NotificationProvider>();
-    setState(() => _entries = [for (final e in entries) if (!archive.isHidden(e.packageName)) e]);
+    setState(() {
+      _entries = [for (final e in entries) if (!archive.isHidden(e.packageName)) e];
+      _loads++;
+    });
   }
 
   static String _reason(AppLocalizations l10n, String outcome) => switch (outcome) {
@@ -69,6 +77,7 @@ class _CaptureLogScreenState extends State<CaptureLogScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    ListenerHealthCard(key: ValueKey(_loads)),
                     Text(l10n.captureLogIntro, style: muted),
                     if (entries != null && entries.isEmpty) ...[
                       const SizedBox(height: Space.xl),

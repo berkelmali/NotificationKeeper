@@ -22,7 +22,8 @@ import '../repositories/tools_repository.dart';
 ///
 /// ```text
 /// NKPLAIN1:<json>
-/// NKENC3:<iterations>:<b64 salt>:<b64 iv>:<b64 ciphertext>:<b64 mac>   (current)
+/// NKENC4:<iterations>:<b64 salt>:<b64 iv>:<b64 ciphertext>:<b64 mac>   (current)
+/// NKENC3:<iterations>:<b64 salt>:<b64 iv>:<b64 ciphertext>:<b64 mac>   (read-only)
 /// NKENC2:<iterations>:<b64 salt>:<b64 iv>:<b64 ciphertext>             (read-only)
 /// NKENC1:<b64 iv>:<b64 ciphertext>                                     (legacy, read-only)
 /// ```
@@ -31,9 +32,12 @@ import '../repositories/tools_repository.dart';
 /// each encrypted by itself, and are written and read by Android alone
 /// (MediaBackup.kt): they need not fit into memory.
 ///
+/// What `NKENC4` encrypts is the JSON compressed with gzip; `NKENC3` encrypted it
+/// as it is, and is the same otherwise. The plain one stays readable text.
+///
 /// ## Integrity
 ///
-/// `NKENC3` ends with an HMAC-SHA256 over everything before it - header,
+/// `NKENC4` ends with an HMAC-SHA256 over everything before it - header,
 /// iteration count, salt, IV and ciphertext (encrypt-then-MAC). It is checked,
 /// in constant time, before anything is decrypted, so a file that was changed
 /// in any way is refused as a whole. `NKENC2` had no MAC: a changed file was
@@ -41,8 +45,8 @@ import '../repositories/tools_repository.dart';
 ///
 /// ## Key derivation
 ///
-/// `NKENC3` and `NKENC2` derive their keys with PBKDF2-HMAC-SHA256 over a
-/// random 16-byte salt; `NKENC3` takes 64 bytes, the first half for AES-256 and
+/// All but `NKENC1` derive their keys with PBKDF2-HMAC-SHA256 over a random
+/// 16-byte salt; those with a MAC take 64 bytes, the first half for AES-256 and
 /// the second for the MAC. The old `NKENC1` format used a bare SHA-256 of the
 /// passphrase: one hash invocation, no salt, so an attacker holding a backup
 /// file could try candidate passphrases at the speed of raw hashing, and a
@@ -72,8 +76,11 @@ class BackupService {
   /// Salted PBKDF2 key derivation, no MAC (2.0.0). Read, never written.
   static const String _unauthenticatedEncHeader = 'NKENC2:';
 
-  /// Current header: salted PBKDF2 key derivation plus an HMAC.
-  static const String _encHeader = 'NKENC3:';
+  /// Salted PBKDF2 key derivation plus an HMAC (2.0.1 to 2.9.1). Read, never written.
+  static const String _uncompressedEncHeader = 'NKENC3:';
+
+  /// Current header: the same, with the JSON compressed.
+  static const String _encHeader = 'NKENC4:';
 
   static const int _backupFormatVersion = 1;
 
@@ -103,7 +110,7 @@ class BackupService {
   enc.Key _deriveKey(String passphrase, Uint8List salt, int iterations) =>
       enc.Key(_pbkdf2(passphrase, salt, iterations, 32));
 
-  /// `NKENC3`'s AES key and MAC key, from one 64-byte derivation.
+  /// The AES key and the MAC key of `NKENC3` and `NKENC4`, from one 64-byte derivation.
   ({enc.Key aes, Uint8List mac}) _deriveKeys(String passphrase, Uint8List salt, int iterations) {
     final bytes = _pbkdf2(passphrase, salt, iterations, 64);
     return (aes: enc.Key(Uint8List.sublistView(bytes, 0, 32)), mac: Uint8List.sublistView(bytes, 32));
@@ -210,7 +217,7 @@ class BackupService {
       // along in the file, so generating them fresh costs nothing.
       final iv = enc.IV.fromSecureRandom(16);
       final encrypter = enc.Encrypter(enc.AES(keys.aes, mode: enc.AESMode.cbc));
-      final encrypted = encrypter.encrypt(jsonString, iv: iv);
+      final encrypted = encrypter.encryptBytes(gzip.encode(utf8.encode(jsonString)), iv: iv);
       final signed = '$_encHeader$_iterations:'
           '${base64Encode(salt)}:${iv.base64}:${encrypted.base64}';
       fileContent = '$signed:${base64Encode(_mac(keys.mac, signed))}';
@@ -290,11 +297,12 @@ class BackupService {
     final rawContent = await _firstLine(file);
     String jsonString;
 
-    final isCurrentFormat = rawContent.startsWith(_encHeader);
+    final isCompressed = rawContent.startsWith(_encHeader);
+    final isSignedFormat = isCompressed || rawContent.startsWith(_uncompressedEncHeader);
     final isUnauthenticatedFormat = rawContent.startsWith(_unauthenticatedEncHeader);
     final isLegacyFormat = rawContent.startsWith(_legacyEncHeader);
 
-    if (isCurrentFormat || isUnauthenticatedFormat || isLegacyFormat) {
+    if (isSignedFormat || isUnauthenticatedFormat || isLegacyFormat) {
       if (passphrase == null || passphrase.isEmpty) {
         return BackupRestoreResult.failure(RestoreFailure.passphraseNeeded);
       }
@@ -303,8 +311,8 @@ class BackupService {
         final enc.IV iv;
         final String ciphertext;
 
-        if (isCurrentFormat) {
-          // NKENC3:<iterations>:<salt>:<iv>:<ciphertext>:<mac>
+        if (isSignedFormat) {
+          // NKENC4:<iterations>:<salt>:<iv>:<ciphertext>:<mac>
           final macStart = rawContent.lastIndexOf(':');
           final signed = rawContent.substring(0, macStart);
           final parts = signed.substring(_encHeader.length).split(':');
@@ -345,7 +353,8 @@ class BackupService {
         }
 
         final encrypter = enc.Encrypter(enc.AES(key, mode: enc.AESMode.cbc));
-        jsonString = encrypter.decrypt64(ciphertext, iv: iv);
+        final text = encrypter.decryptBytes(enc.Encrypted.fromBase64(ciphertext), iv: iv);
+        jsonString = utf8.decode(isCompressed ? gzip.decode(text) : text);
       } catch (e) {
         return BackupRestoreResult.failure(RestoreFailure.wrongPassphraseOrChanged);
       }

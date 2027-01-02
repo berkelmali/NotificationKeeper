@@ -74,6 +74,7 @@ class NotificationListener : NotificationListenerService() {
         super.onListenerConnected()
         connected = true
         instance = this
+        ListenerHealth.note(this, delivers = true)
         NotificationEvents.emit(NotificationEvents.LISTENER)
         // What arrived while Android was not delivering is still in the shade,
         // unless it was read or withdrawn meanwhile: take it now.
@@ -87,6 +88,7 @@ class NotificationListener : NotificationListenerService() {
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
         connected = false
+        ListenerHealth.note(this, delivers = false)
         if (instance === this) instance = null
         NotificationEvents.emit(NotificationEvents.LISTENER)
         // Android's own advice for a dropped listener. It only undoes a
@@ -99,7 +101,11 @@ class NotificationListener : NotificationListenerService() {
         }
     }
 
+    // What it is still working on is not cancelled: each is short, and one cut
+    // off between a row and its photo, or before it is remembered, would lose the
+    // photo or come twice.
     override fun onDestroy() {
+        if (connected) ListenerHealth.note(this, delivers = false)
         connected = false
         if (instance === this) instance = null
         if (alive === this) alive = null
@@ -107,6 +113,8 @@ class NotificationListener : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
+        ListenerHealth.note(this, delivers = true)
+        if (sbn.packageName == packageName) return SelfTest.passed(sbn)
         if (!isWorthKeeping(sbn)) return
         serviceScope.launch {
             try {

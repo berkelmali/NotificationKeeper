@@ -169,6 +169,14 @@ void main() {
             {'at': ago(Duration.zero), 'packageName': 'com.whatsapp', 'outcome': 'KEPT'},
             {'at': ago(const Duration(minutes: 1)), 'packageName': 'com.android.shell', 'outcome': 'NOT_MONITORED'},
           ],
+        'listenerWeek' => {
+            'connected': true,
+            'from': ago(const Duration(days: 7)),
+            'upFor': 0.9871,
+            'gaps': [
+              for (var day = 1; day < 6; day++) [ago(Duration(days: day, hours: 3)), ago(Duration(days: day))],
+            ],
+          },
         _ => null,
       },
     );

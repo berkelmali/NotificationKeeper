@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -203,10 +204,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(listed(tester), ['Aile', 'Mehmet', 'Ayşe', 'Ayşe Yılmaz']);
 
-    notifications.arrangeChats(notifications.book.merged(
+    unawaited(notifications.arrangeChats(notifications.book.merged(
       notifications.chatWith(1)!.key,
       notifications.chatWith(2)!.key,
-    ));
+    )));
     await tester.pumpAndSettle();
     await arrange(tester, 'Ayşe', l10n.chatSeparateAction);
     expect(listed(tester), ['Aile', 'Mehmet', 'Ayşe', 'Ayşe Yılmaz']);
@@ -262,10 +263,10 @@ void main() {
 
   testWidgets('what was deleted, and what has a link, can be seen on its own', (tester) async {
     await pump(tester);
-    notifications.arrangeChats(notifications.book.merged(
+    unawaited(notifications.arrangeChats(notifications.book.merged(
       notifications.chatWith(1)!.key,
       notifications.chatWith(2)!.key,
-    ));
+    )));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Ayşe'));
     await tester.pumpAndSettle();

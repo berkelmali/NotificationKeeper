@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../data/repositories/notification_repository.dart';
@@ -167,18 +168,18 @@ class SettingsProvider extends ChangeNotifier {
     _useWallpaperColor = prefs.getBool('useWallpaperColor') ?? false;
     _systemColor = prefs.getInt('systemColor');
     // It changes with the wallpaper. What it was last time will do until Android answers.
-    const ToolsRepository().systemColor().then((color) async {
+    unawaited(const ToolsRepository().systemColor().then((color) async {
       if (color == null || color == _systemColor) return;
       _systemColor = color;
       notifyListeners();
       await prefs.setInt('systemColor', color);
-    });
+    }));
 
-    const ToolsRepository().blockScreenshots().then((on) {
+    unawaited(const ToolsRepository().blockScreenshots().then((on) {
       if (on == _blockScreenshots) return;
       _blockScreenshots = on;
       notifyListeners();
-    });
+    }));
 
     // Quiet Hours
     _quietHoursEnabled = prefs.getBool('quietHoursEnabled') ?? false;

@@ -1,0 +1,17 @@
+# Text is stored with LF, and checked out as each computer likes it.
+* text=auto
+
+# Written by Flutter, always with LF: otherwise they look changed on Windows after every build.
+lib/l10n/generated/** text eol=lf
+
+# Run by a shell, which takes a CR for part of the command.
+*.sh text eol=lf
+gradlew text eol=lf
+*.bat text eol=crlf
+
+# Compared byte by byte, or not text at all.
+*.nkbackup binary
+*.webp binary
+*.png binary
+*.wav binary
+*.jar binary

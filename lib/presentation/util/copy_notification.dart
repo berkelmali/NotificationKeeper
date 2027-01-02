@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../data/services/sensitive_clipboard.dart';
@@ -10,7 +11,7 @@ Future<void> copyNotifications(BuildContext context, List<NotificationModel> not
   final messenger = ScaffoldMessenger.of(context);
   final inOrder = [...notifications]..sort((a, b) => a.timestamp.compareTo(b.timestamp));
   final text = [for (final n in inOrder) '${n.title ?? ''}\n${n.content ?? ''}'.trim()].join('\n\n');
-  HapticFeedback.selectionClick();
+  unawaited(HapticFeedback.selectionClick());
   if (inOrder.any((n) => n.extractedCode != null)) {
     await SensitiveClipboard.copy(text);
   } else {
@@ -27,7 +28,7 @@ Future<void> copyNotification(BuildContext context, NotificationModel n) async {
   final l10n = AppLocalizations.of(context)!;
   final messenger = ScaffoldMessenger.of(context);
   final text = '${n.title ?? ''}\n${n.content ?? ''}'.trim();
-  HapticFeedback.selectionClick();
+  unawaited(HapticFeedback.selectionClick());
   if (n.extractedCode != null) {
     await SensitiveClipboard.copy(text);
   } else {
